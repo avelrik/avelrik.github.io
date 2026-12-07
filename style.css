@@ -77,3 +77,5 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
 
 /* the hidden attribute has to beat the display rules above */
 [hidden]{display:none !important}
+#play-out.note{background:var(--accent-soft);color:var(--fg);border-left:3px solid var(--accent);
+  border-radius:0 10px 10px 0}
