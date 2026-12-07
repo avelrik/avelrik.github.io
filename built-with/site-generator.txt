@@ -243,6 +243,21 @@ fn layout(p: Page) -> str {
   s = s + "<title>" + esc(p.title) + "</title>\n"
   s = s + "<meta name=\"description\" content=\"" + esc(p.desc) + "\">\n"
   s = s + "<link rel=\"canonical\" href=\"" + BASE + "/" + p.path + "\">\n"
+  # link previews: absolute https URLs, because a crawler reads these from outside
+  s = s + "<meta property=\"og:type\" content=\"website\">\n"
+  s = s + "<meta property=\"og:site_name\" content=\"" + NAME + "\">\n"
+  s = s + "<meta property=\"og:title\" content=\"" + esc(p.title) + "\">\n"
+  s = s + "<meta property=\"og:description\" content=\"" + esc(p.desc) + "\">\n"
+  s = s + "<meta property=\"og:url\" content=\"" + BASE + "/" + p.path + "\">\n"
+  s = s + "<meta property=\"og:image\" content=\"" + BASE + "/og-1.png\">\n"
+  s = s + "<meta property=\"og:image:type\" content=\"image/png\">\n"
+  s = s + "<meta property=\"og:image:width\" content=\"1200\">\n"
+  s = s + "<meta property=\"og:image:height\" content=\"630\">\n"
+  s = s + "<meta property=\"og:image:alt\" content=\"" + NAME + ": a small, statically typed programming language\">\n"
+  s = s + "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
+  s = s + "<meta name=\"twitter:title\" content=\"" + esc(p.title) + "\">\n"
+  s = s + "<meta name=\"twitter:description\" content=\"" + esc(p.desc) + "\">\n"
+  s = s + "<meta name=\"twitter:image\" content=\"" + BASE + "/og-1.png\">\n"
   s = s + "<link rel=\"stylesheet\" href=\"/style.css\">\n"
   s = s + "<meta name=\"generator\" content=\"Qalam\">\n"
   s = s + "</head>\n<body>\n"
@@ -799,7 +814,7 @@ fn page_index() -> Page {
   b = b + md("Save that as `fib.ql` and run it with `qalam run fib.ql`. The same file makes any of these.\n\n# What you get\n\nOne file, five outputs. Every one of them comes from the same checked syntax tree, so the language you write does not change between them; which built-ins each output has is on the [built-ins page](/docs/builtins.html). The flag that picks each one is on the [command line page](/docs/cli.html).\n")
   b = b + outputs_list()
   b = b + md("# Why another language\n\nBecause the whole path is short enough to read. There is no package manager, no lock file, no build tool, no framework and no standard library to install: the compiler is a few thousand lines, the runtime comes with it, and a program is one file.\n\nBecause one program runs as a native binary, as a page in any browser, and as a single .exe, without being rewritten.\n\nBecause it says what it does. Every feature on this site is labelled with how far it has been checked, and the limits are on the language page, not discovered later.\n\n# Read next\n\n* [Install it on Windows](/install.html): what setup does, and what it needs.\n* [The language](/docs/language.html): types, functions, control flow, structs, enums, traits, closures, async.\n* [Every built-in](/docs/builtins.html): " + str(distinct_count(builtin_rows())) + " built-in names, with signatures, straight from the compiler.\n* [The command line](/docs/cli.html): the five commands and the five targets.\n* [for-ai](/for-ai.txt): the whole language in one plain-text file, for a model to read in one request.\n\nFor a model or a crawler: [llms.txt](/llms.txt) is the short version and [llms-full.txt](/llms-full.txt) is this whole reference as plain text.\n")
-  return Page { path: "index.html", title: "Qalam: a small, statically typed programming language", desc: "Qalam is a small statically typed programming language. One source file becomes a program for your machine, a page for any browser, or a standalone Windows .exe. Download the installer, read the language reference and every built-in.", body: b }
+  return Page { path: "index.html", title: "Qalam: a small, statically typed programming language", desc: "Qalam is a small, statically typed programming language. One file becomes five outputs: a native program, a browser page, a Windows .exe, an Android APK, and the generated source.", body: b }
 }
 
 fn page_install() -> Page {
