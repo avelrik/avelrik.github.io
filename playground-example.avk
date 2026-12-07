@@ -1,16 +1,181 @@
-# Press Run: this builds a sword in your browser and saves a PNG of it.
+# Press Run. This builds a person out of the library's primitives: a trunk, a
+# head with a face, arms with hands, legs with feet. Then it rigs it with fourteen
+# joints, puts it in the far contact of a walk, and draws one frame.
+#
+# The hair is a flat cap and the hands are blocky up close. Every pixel of the
+# frame is drawn by this program.
 use model
 
+
+let SHIRT: [int] = [122, 190, 154]
+let SHIRT_D: [int] = [92, 156, 124]
+let SHIRT_L: [int] = [172, 226, 196]
+let PANT: [int] = [80, 90, 126]
+let PANT_D: [int] = [60, 68, 100]
+let SKIN: [int] = [228, 188, 154]
+let SKIN_D: [int] = [190, 148, 118]
+let HAIR: [int] = [44, 32, 32]
+let SHOE: [int] = [50, 42, 42]
+let EYE: [int] = [24, 20, 22]
+let BELT: [int] = [62, 50, 42]
+let NO_TINT: [int] = [0, 0, 0]
+
+# ---- the skeleton: a root at the centre, spine, chest, head, and an arm and a
+# ---- leg each side with an elbow and a knee of their own
+var rig: Rig = rig_new()
+let j_root: int = rig_add(rig, "root", -1, 0.0, 0.950, 0.0)
+let j_spine: int = rig_add(rig, "spine", j_root, 0.0, 1.100, 0.0)
+let j_chest: int = rig_add(rig, "chest", j_spine, 0.0, 1.320, 0.0)
+let j_head: int = rig_add(rig, "head", j_chest, 0.0, 1.500, 0.0)
+let j_arm_l: int = rig_add(rig, "arm_l", j_chest, -0.185, 1.415, 0.0)
+let j_fore_l: int = rig_add(rig, "fore_l", j_arm_l, -0.185, 1.145, 0.0)
+let j_arm_r: int = rig_add(rig, "arm_r", j_chest, 0.185, 1.415, 0.0)
+let j_fore_r: int = rig_add(rig, "fore_r", j_arm_r, 0.185, 1.145, 0.0)
+let j_leg_l: int = rig_add(rig, "leg_l", j_root, -0.092, 0.950, 0.0)
+let j_shin_l: int = rig_add(rig, "shin_l", j_leg_l, -0.092, 0.490, 0.0)
+let j_foot_l: int = rig_add(rig, "foot_l", j_shin_l, -0.092, 0.090, 0.0)
+let j_leg_r: int = rig_add(rig, "leg_r", j_root, 0.092, 0.950, 0.0)
+let j_shin_r: int = rig_add(rig, "shin_r", j_leg_r, 0.092, 0.490, 0.0)
+let j_foot_r: int = rig_add(rig, "foot_r", j_shin_r, 0.092, 0.090, 0.0)
+
 var parts: [Part] = []
-push(parts, blade(0.11, 0.02, 1.00, 0.030))
-push(parts, box(0.28, 0.030, 0.045))
-push(parts, cylinder(0.035, -0.030, -0.400, 16))
-push(parts, sphere(0.055, -0.445, 12, 7))
+var joints: [int] = []
+var cols: [[int]] = []
 
-let model: Mesh = export_and_check(assemble(parts), "sword.obj")
-print("sword:", len(model.verts), "points,", len(model.faces), "faces")
+fn add(p: Part, j: int, col: [int]) {
+  push(parts, p)
+  push(joints, j)
+  push(cols, col)
+}
 
-paint_studio(560, 560)
-let cam: Cam = make_cam(v3(1.35, 0.55, 1.75), v3(0.0, 0.28, 0.0), v3(0.0, 1.0, 0.0))
-draw_model(model, cam, focal_for(H, 38.0), norm3(-0.62, 0.50, 0.60), norm3(0.70, 0.10, -0.60), 200, 206, 214, [0, 0, 0], 0.55)
-print("saving sword.png:", save_frame("sword.png"))
+# a tube that is flattened front to back, the way a body is
+fn tube(r_bot: float, r_top: float, y_bot: float, y_top: float, seg: int, loops: int, flat: float) -> Part {
+  var p: Part = frustum(r_bot, r_top, y_bot, y_top, seg, loops)
+  var q: Part = scale_part(p, 1.0, 1.0, flat)
+  return q
+}
+
+# ---- the trunk: hips narrower than the chest, a waist between them, and a
+# ---- collar that closes the shirt round the neck
+add(tube(0.132, 0.166, 0.878, 0.985, 16, 2, 0.70), j_root, PANT)
+add(tube(0.165, 0.165, 0.980, 1.008, 16, 1, 0.70), j_root, BELT)
+add(tube(0.152, 0.150, 1.008, 1.150, 16, 2, 0.68), j_spine, SHIRT)
+add(tube(0.150, 0.168, 1.150, 1.320, 16, 3, 0.66), j_spine, SHIRT)
+add(tube(0.168, 0.190, 1.320, 1.420, 16, 2, 0.64), j_chest, SHIRT)
+add(tube(0.190, 0.074, 1.420, 1.466, 16, 1, 0.64), j_chest, SHIRT_L)
+
+# ---- shoulders: a rounded cap either side, so the arm grows out of the body
+# ---- instead of being a block that starts beside it
+add(move_part(scale_part(sphere(0.066, 0.0, 12, 7), 1.0, 0.95, 0.86), -0.185, 1.396, 0.0), j_arm_l, SHIRT)
+add(move_part(scale_part(sphere(0.066, 0.0, 12, 7), 1.0, 0.95, 0.86), 0.185, 1.396, 0.0), j_arm_r, SHIRT)
+
+# ---- head: a skull that is taller than it is wide, a jaw under it, a nose, two
+# ---- eyes, brows, a mouth and hair that sits on the crown
+add(move_part(scale_part(frustum(0.062, 0.054, 1.452, 1.528, 12, 2), 1.0, 1.0, 0.88), 0.0, 0.0, 0.0), j_head, SKIN_D)
+add(move_part(scale_part(sphere(0.095, 0.0, 14, 8), 1.00, 1.14, 1.04), 0.0, 1.628, 0.0), j_head, SKIN)
+add(move_part(scale_part(frustum(0.058, 0.080, 1.512, 1.580, 10, 1), 1.0, 1.0, 0.94), 0.0, 0.0, 0.006), j_head, SKIN)
+add(move_part(box(0.013, 0.021, 0.017), 0.0, 1.612, 0.094), j_head, SKIN_D)
+add(move_part(box(0.011, 0.006, 0.006), -0.036, 1.646, 0.092), j_head, EYE)
+add(move_part(box(0.011, 0.006, 0.006), 0.036, 1.646, 0.092), j_head, EYE)
+add(move_part(box(0.013, 0.005, 0.007), -0.036, 1.662, 0.090), j_head, HAIR)
+add(move_part(box(0.013, 0.005, 0.007), 0.036, 1.662, 0.090), j_head, HAIR)
+add(move_part(box(0.013, 0.004, 0.006), 0.0, 1.556, 0.078), j_head, EYE)
+add(move_part(scale_part(sphere(0.101, 0.0, 14, 7), 1.04, 0.72, 1.06), 0.0, 1.702, -0.008), j_head, HAIR)
+
+# ---- arms: a sleeve over the shoulder, a bare arm with rings through the
+# ---- elbow, then a palm, a thumb and the fingers. The palm is thin across and
+# ---- deep front to back, the way a hand hangs at a side.
+add(move_part(frustum(0.064, 0.052, -0.120, 0.014, 10, 1), -0.185, 1.415, 0.0), j_arm_l, SHIRT_D)
+add(move_part(frustum(0.055, 0.045, -0.270, -0.100, 10, 2), -0.185, 1.415, 0.0), j_arm_l, SKIN)
+add(move_part(sphere(0.045, 0.0, 10, 5), -0.185, 1.145, 0.0), j_fore_l, SKIN_D)
+add(move_part(frustum(0.049, 0.034, -0.250, 0.000, 10, 3), -0.185, 1.145, 0.0), j_fore_l, SKIN)
+add(move_part(box(0.021, 0.042, 0.033), -0.185, 0.838, 0.002), j_fore_l, SKIN)
+add(move_part(box(0.013, 0.024, 0.014), -0.206, 0.864, 0.026), j_fore_l, SKIN_D)
+add(move_part(box(0.020, 0.040, 0.030), -0.185, 0.788, 0.004), j_fore_l, SKIN_D)
+add(move_part(frustum(0.064, 0.052, -0.120, 0.014, 10, 1), 0.185, 1.415, 0.0), j_arm_r, SHIRT_D)
+add(move_part(frustum(0.055, 0.045, -0.270, -0.100, 10, 2), 0.185, 1.415, 0.0), j_arm_r, SKIN)
+add(move_part(sphere(0.045, 0.0, 10, 5), 0.185, 1.145, 0.0), j_fore_r, SKIN_D)
+add(move_part(frustum(0.049, 0.034, -0.250, 0.000, 10, 3), 0.185, 1.145, 0.0), j_fore_r, SKIN)
+add(move_part(box(0.021, 0.042, 0.033), 0.185, 0.838, 0.002), j_fore_r, SKIN)
+add(move_part(box(0.013, 0.024, 0.014), 0.206, 0.864, 0.026), j_fore_r, SKIN_D)
+add(move_part(box(0.020, 0.040, 0.030), 0.185, 0.788, 0.004), j_fore_r, SKIN_D)
+
+# ---- legs: a thigh that narrows to the knee, a calf, a shin that narrows to
+# ---- the ankle, and a foot with a sole, a toe, an instep and a heel. The foot
+# ---- hangs off its own ankle joint, so the sole can stay flat on the ground.
+add(move_part(frustum(0.078, 0.055, -0.460, 0.000, 12, 3), -0.090, 0.950, 0.0), j_leg_l, PANT)
+add(move_part(sphere(0.052, 0.0, 10, 5), -0.090, 0.490, 0.0), j_shin_l, PANT_D)
+add(move_part(frustum(0.056, 0.038, -0.400, 0.000, 12, 3), -0.092, 0.490, 0.0), j_shin_l, PANT_D)
+add(move_part(box(0.048, 0.015, 0.116), -0.092, 0.015, 0.030), j_foot_l, SHOE)
+add(move_part(box(0.046, 0.030, 0.062), -0.092, 0.048, 0.012), j_foot_l, SHOE)
+add(move_part(box(0.044, 0.026, 0.048), -0.092, 0.044, 0.090), j_foot_l, SHOE)
+add(move_part(box(0.042, 0.036, 0.040), -0.092, 0.050, -0.046), j_foot_l, SHOE)
+add(move_part(frustum(0.078, 0.055, -0.460, 0.000, 12, 3), 0.090, 0.950, 0.0), j_leg_r, PANT)
+add(move_part(sphere(0.052, 0.0, 10, 5), 0.090, 0.490, 0.0), j_shin_r, PANT_D)
+add(move_part(frustum(0.056, 0.038, -0.400, 0.000, 12, 3), 0.092, 0.490, 0.0), j_shin_r, PANT_D)
+add(move_part(box(0.048, 0.015, 0.116), 0.092, 0.015, 0.030), j_foot_r, SHOE)
+add(move_part(box(0.046, 0.030, 0.062), 0.092, 0.048, 0.012), j_foot_r, SHOE)
+add(move_part(box(0.044, 0.026, 0.048), 0.092, 0.044, 0.090), j_foot_r, SHOE)
+add(move_part(box(0.042, 0.036, 0.040), 0.092, 0.050, -0.046), j_foot_r, SHOE)
+
+let asm: Assembly = assemble(parts)
+let bind: [int] = bind_parts(parts, joints)
+print("rig:", len(rig.names), "joints | parts:", len(parts),
+      "| points:", len(asm.mesh.verts), "| faces:", len(asm.mesh.faces))
+
+# one stride: every joint at rest on frame 0, the far contact on frame 12
+var anim: Anim = anim_new("walk", 30, 24)
+anim_from_rig(anim, rig)
+anim_key(anim, 0, j_leg_l, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_shin_l, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_leg_r, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_shin_r, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_foot_l, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_foot_r, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_arm_l, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_fore_l, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_arm_r, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_fore_r, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_root, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_spine, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_chest, 0.0, 0.0, 0.0)
+anim_key(anim, 0, j_head, 0.0, 0.0, 0.0)
+anim_key(anim, 12, j_leg_l, 26.0, 0.0, 0.0)
+anim_key(anim, 12, j_shin_l, 5.0, 0.0, 0.0)
+anim_key(anim, 12, j_leg_r, -32.0, 0.0, 0.0)
+anim_key(anim, 12, j_shin_r, 18.0, 0.0, 0.0)
+anim_key(anim, 12, j_foot_l, -21.0, 0.0, 0.0)
+anim_key(anim, 12, j_foot_r, 16.0, 0.0, 0.0)
+anim_key(anim, 12, j_arm_l, -28.0, 0.0, 0.0)
+anim_key(anim, 12, j_fore_l, -42.0, 0.0, 0.0)
+anim_key(anim, 12, j_arm_r, 22.0, 0.0, 0.0)
+anim_key(anim, 12, j_fore_r, -26.0, 0.0, 0.0)
+anim_key(anim, 12, j_root, 3.0, -4.16, 1.30)
+anim_key(anim, 12, j_spine, 2.0, 0.0, -2.08)
+anim_key(anim, 12, j_chest, 1.0, 0.0, 2.60)
+anim_key(anim, 12, j_head, -2.0, 0.0, 1.56)
+
+let pose: Skeleton = anim_pose(anim, 12.0)
+
+let key: V3 = norm3(-0.42, 0.80, 0.62)
+let fill: V3 = norm3(0.70, 0.14, -0.58)
+let cam: Cam = make_cam(v3(2.30, 1.02, 3.15), v3(0.0, 0.90, 0.0), v3(0.0, 1.0, 0.0))
+
+paint_studio(560, 760)
+let focal: float = focal_for(H, 30.0)
+var pi: int = 0
+while pi < len(parts) {
+  var lbind: [int] = []
+  var q: int = 0
+  while q < len(parts[pi].verts) {
+    push(lbind, joints[pi])
+    q = q + 1
+  }
+  let pv: [V3] = parts[pi].verts
+  let pf: [[int]] = parts[pi].faces
+  let pmesh: Mesh = deform(Mesh { verts: pv, faces: pf }, lbind, pose)
+  let cc: [int] = cols[pi]
+  draw_model(pmesh, cam, focal, key, fill, cc[0], cc[1], cc[2], NO_TINT, 0.20)
+  pi = pi + 1
+}
+print("saving human.png:", save_frame("human.png"))

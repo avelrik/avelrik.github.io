@@ -989,7 +989,7 @@ fn page_playground() -> Page {
   b = b + "<p class=\"lede\">Write a program here and press Run. The compiler is a file from this site and it runs in this tab: nothing you type is uploaded, and the program runs in a frame that can reach neither this page nor the network.</p>\n"
 
   b = b + "<div class=\"play\">\n"
-  b = b + "<p class=\"play-row\"><label for=\"play-code\">Program</label> <span class=\"play-examples\">Examples: <button type=\"button\" data-example=\"text\">printing</button> <button type=\"button\" data-example=\"draw\">drawing and recording</button></span></p>\n"
+  b = b + "<p class=\"play-row\"><label for=\"play-code\">Program</label> <span class=\"play-examples\">Examples: <button type=\"button\" data-example=\"human\">a rigged human</button> <button type=\"button\" data-example=\"sword\">a sword</button> <button type=\"button\" data-example=\"tower\">a watchtower</button> <button type=\"button\" data-example=\"text\">printing</button> <button type=\"button\" data-example=\"draw\">drawing and recording</button></span></p>\n"
   b = b + "<textarea id=\"play-code\" rows=\"15\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\" aria-label=\"Avelrik program\"></textarea>\n"
   b = b + "<p class=\"play-hint\">A program runs from its top-level statements, the same as <code>" + CMD + " run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>\n"
   b = b + "<p class=\"play-row\"><button type=\"button\" id=\"play-run\" class=\"btn\">Run</button> <span id=\"play-status\" class=\"play-status\"></span></p>\n"
@@ -1004,8 +1004,17 @@ fn page_playground() -> Page {
   b = b + "<p><strong>Only the page and web targets run in a browser.</strong> A Windows .exe, an Android APK or a native binary is built by a compiler on a machine you control, and <a href=\"/install.html\">the Windows setup</a> is that compiler. It is the same compiler that runs here, so a program that compiles on this page compiles there. The other targets are not offered here rather than hidden.</p>\n"
   b = b + "<p>The frame has no network. The page gives it no fetch, so a program that calls <code>ask()</code>, or anything else that needs the internet, fails there and says why.</p>\n"
 
-  b = b + "<h2>The two examples</h2>\n"
-  b = b + "<p>The box above starts with the first. The second draws a circle and records four seconds of it, then hands you the webm to save.</p>\n"
+  b = b + "<h2>The examples</h2>\n"
+  b = b + "<p>The box above starts with the first: a person, built part by part, rigged with fourteen joints, put in a walk pose and drawn. The others are one click away. The sword and the watchtower are the two models from the <a href=\"/3d.html\">3D page</a>; the last two are a three-line print and a drawing that records four seconds of itself.</p>\n"
+  b = b + "<script type=\"text/plain\" id=\"example-human\">\n"
+  b = b + file_read("site/snippets/playground.avk")
+  b = b + "</script>\n"
+  b = b + "<script type=\"text/plain\" id=\"example-sword\">\n"
+  b = b + file_read("site/snippets/example-sword.avk")
+  b = b + "</script>\n"
+  b = b + "<script type=\"text/plain\" id=\"example-tower\">\n"
+  b = b + file_read("site/snippets/example-tower.avk")
+  b = b + "</script>\n"
   b = b + "<script type=\"text/plain\" id=\"example-text\">\n"
   b = b + "# Prints three lines. Press Run.\n"
   b = b + "let parts: [str] = [\"no server\", \"no upload\", \"no account\"]\n"

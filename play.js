@@ -121,7 +121,7 @@
     });
   }
 
-  var first = document.getElementById('example-text');
+  var first = document.getElementById('example-human');
   if (first) { codeEl.value = first.textContent.replace(/^\n/, ''); }
   /* the program the playground starts with, kept as its own file so the same
      text can be compiled by the release's own test suite */
