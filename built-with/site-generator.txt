@@ -32,14 +32,14 @@ let COMMIT = "db9bd17"
 # promo-poster.jpg), the length in whole seconds, and the program that rendered it.
 # Empty PROMO means no promo section on the home page at all, which is the state
 # until the rendered film exists.
-let PROMO = ""
+let PROMO = "promo"
 let PROMO_SECS = "13.5"
 let PROMO_FRAMES = "405"
-let PROMO_SRC = "media/promo/promo.avk"
+let PROMO_SRC = ""
 let PROMO_COMMIT = ""
 # where the audio track came from, in one sentence, and empty until the compiler
 # agent confirms it: the page must not guess about the sound
-let PROMO_AUDIO = ""
+let PROMO_AUDIO = "The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language."
 
 # The file actually served at /download/. It is now the Avelrik-named 1.0.0
 # build, so the two notes below are empty and no warning appears anywhere.
@@ -257,6 +257,12 @@ fn page_url(p: Page) -> str {
   return BASE + "/" + p.path
 }
 
+# the link preview for the page the film sits on is the film's own card
+fn og_image(p: Page) -> str {
+  if p.path == "index.html" and len(PROMO) > 0 { return BASE + "/og-promo.png" }
+  return BASE + "/og-1.png"
+}
+
 fn layout(p: Page) -> str {
   var s = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
   s = s + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
@@ -269,7 +275,7 @@ fn layout(p: Page) -> str {
   s = s + "<meta property=\"og:title\" content=\"" + esc(p.title) + "\">\n"
   s = s + "<meta property=\"og:description\" content=\"" + esc(p.desc) + "\">\n"
   s = s + "<meta property=\"og:url\" content=\"" + page_url(p) + "\">\n"
-  s = s + "<meta property=\"og:image\" content=\"" + BASE + "/og-1.png\">\n"
+  s = s + "<meta property=\"og:image\" content=\"" + og_image(p) + "\">\n"
   s = s + "<meta property=\"og:image:type\" content=\"image/png\">\n"
   s = s + "<meta property=\"og:image:width\" content=\"1200\">\n"
   s = s + "<meta property=\"og:image:height\" content=\"630\">\n"
@@ -277,7 +283,7 @@ fn layout(p: Page) -> str {
   s = s + "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
   s = s + "<meta name=\"twitter:title\" content=\"" + esc(p.title) + "\">\n"
   s = s + "<meta name=\"twitter:description\" content=\"" + esc(p.desc) + "\">\n"
-  s = s + "<meta name=\"twitter:image\" content=\"" + BASE + "/og-1.png\">\n"
+  s = s + "<meta name=\"twitter:image\" content=\"" + og_image(p) + "\">\n"
   s = s + "<link rel=\"stylesheet\" href=\"/style.css\">\n"
   s = s + "<meta name=\"generator\" content=\"Avelrik\">\n"
   s = s + "</head>\n<body>\n"
@@ -837,16 +843,16 @@ fn outputs_list() -> str {
 fn promo_block() -> str {
   if len(PROMO) == 0 { return "" }
   var b = "<section class=\"promo\">\n"
-  b = b + "<video controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.jpg\" aria-label=\"" + NAME + " promo film, starts muted, unmute it in the player\">\n"
-  b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\" media=\"(max-width: 760px)\">\n"
-  b = b + "<source src=\"/media/promo-1080.mp4\" type=\"video/mp4\">\n"
+  b = b + "<video autoplay controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.png\" aria-label=\"" + NAME + " promo film, starts muted, unmute it in the player\">\n"
+  b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\">\n"
   b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
   b = b + "</video>\n"
-  var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames, rendered by " + NAME + " itself: the frames come from <code>" + PROMO_SRC + "</code>"
+  var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in " + NAME + " itself"
+  if len(PROMO_SRC) > 0 { cap = cap + ": the frames come from <code>" + PROMO_SRC + "</code>" }
   if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
   cap = cap + ", and ffmpeg only encodes them."
   if len(PROMO_AUDIO) > 0 { cap = cap + " " + PROMO_AUDIO }
-  cap = cap + " It has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it.</p>\n"
+  cap = cap + " The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href=\"/media/promo-1080.mp4\" download>1080p master</a> is the same film at full size.</p>\n"
   b = b + cap
   b = b + "</section>\n"
   return b
