@@ -1,8 +1,8 @@
 # Avelrik
 
-> Avelrik is a small, statically typed programming language. One source file compiles to C, to JavaScript and to WebAssembly. Version 1.0.0. The compiler is a few thousand lines of JavaScript; the runtime is C that ships with it. There is no package manager, no framework and no standard library to install.
+> Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version 1.0.0. The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.
 
-Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the JavaScript backend only. Targets: js, c, wasm, windows, android. Commands: run, build, test, check, pack.
+Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: page, source, native, module, web, windows and android. Commands: run, build, test, check, pack.
 
 ## Reference
 
@@ -16,4 +16,4 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](https://avelrik.github.io/download/setup.exe): the Windows 10/11 x64 installer, 938 KB.
+* [The Windows setup](https://avelrik.github.io/download/setup.exe): the Windows 10/11 x64 installer, 937 KB.

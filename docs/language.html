@@ -32,7 +32,7 @@
 <section id="s1">
 <h2>What Avelrik is</h2>
 <p>Avelrik is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.</p>
-<p>The point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines of JavaScript, and the C runtime travels with it.</p>
+<p>The point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines, and the runtime it needs travels with it.</p>
 <p>It is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later.</p>
 </section>
 <section id="s2">
@@ -48,14 +48,14 @@
 <p>Then run it:</p>
 <pre><code>avelrik run fib.avk</code></pre>
 <p>The same file can be built instead of run:</p>
-<pre><code>avelrik build fib.avk --target c -o fib &amp;&amp; gcc -O2 fib.c -o fib -lm
-avelrik build fib.avk --target js -o fib.js &amp;&amp; node fib.js
-avelrik build fib.avk --target wasm -o fib.wasm</code></pre>
-<p><code>avelrik run</code> does the compile and the run in one step: it uses gcc when gcc is there and the JavaScript backend when it is not.</p>
+<pre><code>avelrik build fib.avk --target native -o fib
+avelrik build fib.avk --target page -o fib.page &amp;&amp; node fib.page
+avelrik build fib.avk --target module -o fib.module</code></pre>
+<p><code>avelrik run</code> does the compile and the run in one step: it uses the system compiler when it is there and the page backend when it is not.</p>
 </section>
 <section id="s3">
 <h2>Types and variables</h2>
-<p>The types are <code>int</code> (64-bit natively, 53-bit exact in JavaScript), <code>float</code>, <code>bool</code>, <code>str</code>, arrays <code>[T]</code>, maps <code>map[K, V]</code>, structs and enums.</p>
+<p>The types are <code>int</code> (64-bit natively, 53-bit exact on the page target), <code>float</code>, <code>bool</code>, <code>str</code>, arrays <code>[T]</code>, maps <code>map[K, V]</code>, structs and enums.</p>
 <p><code>let</code> declares something that cannot change, <code>var</code> declares something that can. The compiler infers the type, and an empty array needs one written down.</p>
 <pre><code>let name = &quot;Avelrik&quot;        # a str, fixed
 var count = 0              # an int, can change
@@ -106,7 +106,7 @@ print(&quot;pi is &quot; + fmt(3.14159, 2))</code></pre>
 push(xs, 1)
 print(len(xs), xs[0])
 print(pop(xs))</code></pre>
-<p>An index outside the array stops the program with a line number rather than reading something else. <code>--unsafe</code> removes that check in the C backend and nothing else.</p>
+<p>An index outside the array stops the program with a line number rather than reading something else. <code>--unsafe</code> removes that check in the native backend and nothing else.</p>
 </section>
 <section id="s8">
 <h2>Maps</h2>
@@ -163,7 +163,7 @@ match s {
 </section>
 <section id="s13">
 <h2>Async</h2>
-<p><code>async fn</code> returns a promise and <code>await</code> unwraps one. This runs on the JavaScript backend only; the C and WebAssembly backends refuse it with a clear error rather than doing something half-right.</p>
+<p><code>async fn</code> returns a promise and <code>await</code> unwraps one. This runs on the page backend only; the native and module backends refuse it with a clear error rather than doing something half-right.</p>
 <pre><code>async fn slow(n: int) -&gt; int {
   await sleep(100)
   return n * 2
@@ -184,9 +184,9 @@ print(await a, await b)</code></pre>
 <ul>
 <li>No modules or imports: one file is one program.</li>
 <li>No map literals, no <code>m[k]</code> indexing, no generic structs, no default method bodies on traits.</li>
-<li>Async exists on the JavaScript backend only.</li>
-<li>The WebAssembly heap never frees: a program that allocates in a loop grows until it stops.</li>
-<li>Ints are 64-bit natively and 53-bit exact in JavaScript, so results can differ above 2^53.</li>
+<li>Async exists on the page backend only.</li>
+<li>The module heap never frees: a program that allocates in a loop grows until it stops.</li>
+<li>Ints are 64-bit natively and 53-bit exact on the page target, so results can differ above 2^53.</li>
 <li><code>len</code> and <code>substr</code> count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no <code>index_of</code> and no string indexing.</li>
 <li>The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.</li>
 <li>Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.</li>

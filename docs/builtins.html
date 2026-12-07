@@ -59,15 +59,15 @@
 <tr><td class="sig">fmt(x: float, digits: int) -&gt; str</td><td>A float written with a fixed number of decimals.</td></tr>
 <tr><td class="sig">clock() -&gt; float</td><td>Seconds since the program started, for timing.</td></tr>
 <tr><td class="sig">random() -&gt; float</td><td>A pseudo-random number from 0 up to 1.</td></tr>
-<tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. JavaScript and WebAssembly only.</td></tr>
-<tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. JavaScript and WebAssembly only.</td></tr>
-<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. JavaScript only.</td></tr>
-<tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process in JavaScript.</td></tr>
+<tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. Browser targets only.</td></tr>
+<tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. Browser targets only.</td></tr>
+<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
+<tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target.</td></tr>
 <tr><td class="sig">exit(code: int) -&gt; void</td><td>Stops the program with that exit code.</td></tr>
 <tr><td class="sig">assert(cond: bool, msg: str) -&gt; void</td><td>Stops the program with that message when cond is false.</td></tr>
 </tbody></table>
 <h2>Canvas and browser</h2>
-<p>The canvas: accepted by <code>--target js</code> and <code>--target wasm</code>, and with <code>--gui</code> the same calls draw into a native window.</p>
+<p>The canvas: accepted by the page and module targets, and with <code>--gui</code> the same calls draw into a native window.</p>
 <p>The text field is real: one line of text with an insertion point. <code>text_input()</code> reads the buffer, <code>text_set(s)</code> replaces it and puts the insertion point at the end, <code>text_clear()</code> empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with <code>text_width</code>. <code>text_height()</code> on this target is the font size in pixels, not the height of a line of text. <code>len()</code> of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.</p>
 <p><code>font(url)</code> loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
@@ -98,7 +98,7 @@
 <tr><td class="sig">frame(update) -&gt; void</td><td>Calls fn update(dt: float) once per animation frame, with the seconds since the last one. It is the last line of a canvas program.</td></tr>
 </tbody></table>
 <h2>Native window</h2>
-<p>The native window, from <code>--target windows --gui</code> or <code>--target c --gui</code>. These need a C toolchain.</p>
+<p>The native window, from <code>--target windows --gui</code> or <code>--target source --gui</code>. These need the system toolchain.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
 <tr><td class="sig">image_load(str) -&gt; int</td><td>Reads a PNG and returns a handle for it, or -1 when the file cannot be read.</td></tr>
 <tr><td class="sig">image_width(int) -&gt; int</td><td>The width of a loaded image in pixels.</td></tr>
@@ -132,7 +132,7 @@
 <tr><td class="sig">image_tint(int, int, int, num) -&gt; void</td><td>Multiplies the colour of the image draws that follow. Alpha runs 0 to 1, and 1.0 leaves them untouched.</td></tr>
 </tbody></table>
 <h2>Files</h2>
-<p>Plain files. Native builds only: the JavaScript and WebAssembly targets reject them, because a page has no file system.</p>
+<p>Plain files. Native builds only: the page and module targets reject them, because a page has no file system.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
 <tr><td class="sig">file_read(str) -&gt; str</td><td>The whole file as a string, or an empty string when it cannot be read.</td></tr>
 <tr><td class="sig">file_write(str, str) -&gt; bool</td><td>Writes the string to that path, replacing what was there. True when it worked.</td></tr>

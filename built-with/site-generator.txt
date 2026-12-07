@@ -24,7 +24,7 @@ let EXT = "avk"                            # the source file extension
 let ENVPREFIX = "AVELRIK"                   # environment variables the CLI reads
 let VERSION = "1.0.0"
 let BASE = "https://avelrik.github.io"  # the site's own address
-let SETUP_BYTES = "960265"
+let SETUP_BYTES = "959735"
 let INSTALLED_MB = "11"
 let COMMIT = "db9bd17"
 
@@ -343,10 +343,10 @@ fn fill_core() {
   core("fmt", "fmt(x: float, digits: int) -> str", "A float written with a fixed number of decimals.")
   core("clock", "clock() -> float", "Seconds since the program started, for timing.")
   core("random", "random() -> float", "A pseudo-random number from 0 up to 1.")
-  core("dom_text", "dom_text(id: str, s: str) -> void", "Writes a string into the text of the element with that id. JavaScript and WebAssembly only.")
-  core("dom_value", "dom_value(id: str) -> str", "The value of an input element. JavaScript and WebAssembly only.")
-  core("sleep", "sleep(ms: int) -> void", "Waits, as a promise to await. JavaScript only.")
-  core("rss_kb", "rss_kb() -> int", "Resident memory in KB: the working set on Windows, /proc on Linux, the Node process in JavaScript.")
+  core("dom_text", "dom_text(id: str, s: str) -> void", "Writes a string into the text of the element with that id. Browser targets only.")
+  core("dom_value", "dom_value(id: str) -> str", "The value of an input element. Browser targets only.")
+  core("sleep", "sleep(ms: int) -> void", "Waits, as a promise to await. Page target only.")
+  core("rss_kb", "rss_kb() -> int", "Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target.")
   core("exit", "exit(code: int) -> void", "Stops the program with that exit code.")
   core("assert", "assert(cond: bool, msg: str) -> void", "Stops the program with that message when cond is false.")
 }
@@ -652,9 +652,9 @@ fn group_title(g: str) -> str {
 
 fn group_note(g: str) -> str {
   if g == "core" { return "Every backend accepts these unless the note says otherwise." }
-  if g == "web" { return "The canvas: accepted by `--target js` and `--target wasm`, and with `--gui` the same calls draw into a native window.\n\nThe text field is real: one line of text with an insertion point. `text_input()` reads the buffer, `text_set(s)` replaces it and puts the insertion point at the end, `text_clear()` empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with `text_width`. `text_height()` on this target is the font size in pixels, not the height of a line of text. `len()` of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.\n\n`font(url)` loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing." }
-  if g == "window" { return "The native window, from `--target windows --gui` or `--target c --gui`. These need a C toolchain." }
-  if g == "native" { return "Plain files. Native builds only: the JavaScript and WebAssembly targets reject them, because a page has no file system." }
+  if g == "web" { return "The canvas: accepted by the page and module targets, and with `--gui` the same calls draw into a native window.\n\nThe text field is real: one line of text with an insertion point. `text_input()` reads the buffer, `text_set(s)` replaces it and puts the insertion point at the end, `text_clear()` empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with `text_width`. `text_height()` on this target is the font size in pixels, not the height of a line of text. `len()` of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.\n\n`font(url)` loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing." }
+  if g == "window" { return "The native window, from `--target windows --gui` or `--target source --gui`. These need the system toolchain." }
+  if g == "native" { return "Plain files. Native builds only: the page and module targets reject them, because a page has no file system." }
   if g == "media" { return "These shell out to ffmpeg, so ffmpeg has to be installed and on PATH." }
   if g == "ai" { return "One call each. The typed ones re-ask up to three times until the answer parses." }
   return ""
@@ -725,11 +725,11 @@ fn builtins_text(rows: [str]) -> str {
 fn guide_sections() -> [Section] {
   var s: [Section] = []
 
-  push(s, Section { title: "What Avelrik is", text: "Avelrik is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.\n\nThe point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines of JavaScript, and the C runtime travels with it.\n\nIt is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later." })
+  push(s, Section { title: "What Avelrik is", text: "Avelrik is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.\n\nThe point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines, and the runtime it needs travels with it.\n\nIt is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later." })
 
-  push(s, Section { title: "A first program", text: "Save this as `fib.avk`:\n\n    fn fib(n: int) -> int \{\n      if n < 2 \{ return n }\n      return fib(n - 1) + fib(n - 2)\n    }\n\n    for i in 0..10 \{\n      print(\"fib(\{i}) = \{fib(i)}\")\n    }\n\nThen run it:\n\n    avelrik run fib.avk\n\nThe same file can be built instead of run:\n\n    avelrik build fib.avk --target c -o fib && gcc -O2 fib.c -o fib -lm\n    avelrik build fib.avk --target js -o fib.js && node fib.js\n    avelrik build fib.avk --target wasm -o fib.wasm\n\n`avelrik run` does the compile and the run in one step: it uses gcc when gcc is there and the JavaScript backend when it is not." })
+  push(s, Section { title: "A first program", text: "Save this as `fib.avk`:\n\n    fn fib(n: int) -> int \{\n      if n < 2 \{ return n }\n      return fib(n - 1) + fib(n - 2)\n    }\n\n    for i in 0..10 \{\n      print(\"fib(\{i}) = \{fib(i)}\")\n    }\n\nThen run it:\n\n    avelrik run fib.avk\n\nThe same file can be built instead of run:\n\n    avelrik build fib.avk --target native -o fib\n    avelrik build fib.avk --target page -o fib.page && node fib.page\n    avelrik build fib.avk --target module -o fib.module\n\n`avelrik run` does the compile and the run in one step: it uses the system compiler when it is there and the page backend when it is not." })
 
-  push(s, Section { title: "Types and variables", text: "The types are `int` (64-bit natively, 53-bit exact in JavaScript), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs and enums.\n\n`let` declares something that cannot change, `var` declares something that can. The compiler infers the type, and an empty array needs one written down.\n\n    let name = \"Avelrik\"        # a str, fixed\n    var count = 0              # an int, can change\n    count = count + 1\n    let empty: [int] = []      # the type has to be given\n\nAn `int` becomes a `float` on its own. The other way needs `int(x)`, which truncates toward zero. Integer division truncates, and `%` is for integers only." })
+  push(s, Section { title: "Types and variables", text: "The types are `int` (64-bit natively, 53-bit exact on the page target), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs and enums.\n\n`let` declares something that cannot change, `var` declares something that can. The compiler infers the type, and an empty array needs one written down.\n\n    let name = \"Avelrik\"        # a str, fixed\n    var count = 0              # an int, can change\n    count = count + 1\n    let empty: [int] = []      # the type has to be given\n\nAn `int` becomes a `float` on its own. The other way needs `int(x)`, which truncates toward zero. Integer division truncates, and `%` is for integers only." })
 
   push(s, Section { title: "Functions", text: "Parameters and the result are typed. A function with no result says nothing and returns `void`.\n\n    fn area(w: float, h: float) -> float \{ return w * h }\n    fn greet(name: str) \{\n      print(\"hello, \{name}\")\n    }\n\nA function may take type parameters, and each call compiles one copy for the types it was called with:\n\n    fn max_of<T>(a: T, b: T) -> T \{\n      if a > b \{ return a }\n      return b\n    }\n    print(max_of(3, 9), max_of(\"a\", \"b\"))\n\nA named function used without parentheses is a value, so it can be stored, passed and called through a variable. An anonymous `fn(...) -> T \{ ... }` captures what it uses from the enclosing function: a `var` by reference, a `let` by value." })
 
@@ -737,7 +737,7 @@ fn guide_sections() -> [Section] {
 
   push(s, Section { title: "Strings", text: "A string interpolates any int, float, bool or string expression inside braces, and `+` joins two strings.\n\n    let who = \"world\"\n    print(\"hello, \{who}, \{1 + 2} times\")\n    print(\"pi is \" + fmt(3.14159, 2))\n\nFloats print with six decimals; `fmt(x, digits)` gives the number of decimals you want. The escapes are `\\n`, `\\t`, `\\r`, `\\0`, `\\\"`, `\\\\` and `\\\{` for a literal brace." })
 
-  push(s, Section { title: "Arrays", text: "An array literal is written with brackets, indexes are checked at runtime, and `len`, `push` and `pop` are built in.\n\n    var xs = [3, 1, 4]\n    push(xs, 1)\n    print(len(xs), xs[0])\n    print(pop(xs))\n\nAn index outside the array stops the program with a line number rather than reading something else. `--unsafe` removes that check in the C backend and nothing else." })
+  push(s, Section { title: "Arrays", text: "An array literal is written with brackets, indexes are checked at runtime, and `len`, `push` and `pop` are built in.\n\n    var xs = [3, 1, 4]\n    push(xs, 1)\n    print(len(xs), xs[0])\n    print(pop(xs))\n\nAn index outside the array stops the program with a line number rather than reading something else. `--unsafe` removes that check in the native backend and nothing else." })
 
   push(s, Section { title: "Maps", text: "`map[K, V]` with `str` or `int` keys and any value type. There are no map literals and no `m[k]` indexing: the six built-ins are the whole surface.\n\n    let counts: map[str, int] = map_new()\n    for w in [\"star\", \"moon\", \"star\"] \{\n      map_set(counts, w, map_get(counts, w) + 1)\n    }\n    print(len(counts), map_get(counts, \"star\"), map_has(counts, \"moon\"))\n\nA missing key reads as the value type's zero, and the order of `map_keys` is not part of the language." })
 
@@ -749,11 +749,11 @@ fn guide_sections() -> [Section] {
 
   push(s, Section { title: "Tests", text: "A test block is skipped by `run` and executed by `avelrik test`.\n\n    test \"addition works\" \{\n      assert(1 + 1 == 2, \"one and one\")\n    }\n\n    avelrik test fib.avk\n\n`assert(cond, msg)` stops the program with that message when the condition is false, on every backend." })
 
-  push(s, Section { title: "Async", text: "`async fn` returns a promise and `await` unwraps one. This runs on the JavaScript backend only; the C and WebAssembly backends refuse it with a clear error rather than doing something half-right.\n\n    async fn slow(n: int) -> int \{\n      await sleep(100)\n      return n * 2\n    }\n\n    let a = slow(1)\n    let b = slow(2)\n    print(await a, await b)\n\nStarting two calls before awaiting either runs them at the same time. A function that calls `ask` becomes async on its own." })
+  push(s, Section { title: "Async", text: "`async fn` returns a promise and `await` unwraps one. This runs on the page backend only; the native and module backends refuse it with a clear error rather than doing something half-right.\n\n    async fn slow(n: int) -> int \{\n      await sleep(100)\n      return n * 2\n    }\n\n    let a = slow(1)\n    let b = slow(2)\n    print(await a, await b)\n\nStarting two calls before awaiting either runs them at the same time. A function that calls `ask` becomes async on its own." })
 
   push(s, Section { title: "Errors", text: "A compile error gives a line number and a sentence: what was expected, what was found, and often which keyword to use instead. A runtime error (an index out of range, a division by zero, a failed assert) stops the program with exit code 1 on every backend.\n\n`avelrik check file.avk` type checks without building anything, which is the fastest way to find a mistake." })
 
-  push(s, Section { title: "What is not there yet", text: "Version 0.1 is a working language with sharp edges, and these are the ones that matter:\n\n* No modules or imports: one file is one program.\n* No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.\n* Async exists on the JavaScript backend only.\n* The WebAssembly heap never frees: a program that allocates in a loop grows until it stops.\n* Ints are 64-bit natively and 53-bit exact in JavaScript, so results can differ above 2^53.\n* `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.\n* The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.\n* Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.\n* Error messages are English only." })
+  push(s, Section { title: "What is not there yet", text: "Version 0.1 is a working language with sharp edges, and these are the ones that matter:\n\n* No modules or imports: one file is one program.\n* No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.\n* Async exists on the page backend only.\n* The module heap never frees: a program that allocates in a loop grows until it stops.\n* Ints are 64-bit natively and 53-bit exact on the page target, so results can differ above 2^53.\n* `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.\n* The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.\n* Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.\n* Error messages are English only." })
 
   return s
 }
@@ -808,10 +808,12 @@ fn sample_code() -> str {
 
 fn targets_table() -> str {
   var t = "<table><thead><tr><th>Target</th><th>Command</th><th>What you get</th></tr></thead><tbody>\n"
-  t = t + "<tr><td class=\"sig\">js</td><td class=\"sig\">--target js</td><td>JavaScript that runs in Node or in a page</td></tr>\n"
-  t = t + "<tr><td class=\"sig\">c</td><td class=\"sig\">--target c</td><td>C source, built by gcc into a native program</td></tr>\n"
-  t = t + "<tr><td class=\"sig\">wasm</td><td class=\"sig\">--target wasm</td><td>A WebAssembly module; with <code>--gui</code>, also one self-contained HTML page that runs it</td></tr>\n"
-  t = t + "<tr><td class=\"sig\">windows</td><td class=\"sig\">--target windows</td><td>A standalone x86-64 .exe, with <code>--gui</code> a real window (the optional setup component installs the toolchain)</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">page</td><td class=\"sig\">--target page</td><td>a program that runs in Node or in any browser</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">source</td><td class=\"sig\">--target source</td><td>the generated source, written to the file you name</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">module</td><td class=\"sig\">--target module</td><td>a module for the browser; with <code>--gui</code>, also one self-contained HTML page that runs it</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">native</td><td class=\"sig\">--target native</td><td>a standalone program for this machine, built by the system compiler in one step</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">web</td><td class=\"sig\">--target web</td><td>one self-contained HTML page: the program, the host and the canvas inlined</td></tr>\n"
+    t = t + "<tr><td class=\"sig\">windows</td><td class=\"sig\">--target windows</td><td>A standalone x86-64 .exe, with <code>--gui</code> a real window (the optional setup component installs the toolchain)</td></tr>\n"
   t = t + "<tr><td class=\"sig\">android</td><td class=\"sig\">--target android</td><td>A signed APK whose code is the program (needs the Android NDK)</td></tr>\n"
   t = t + "</tbody></table>\n"
   return t
@@ -873,7 +875,7 @@ fn page_install() -> Page {
 fn page_cli() -> Page {
   var b = "<h1>The command line</h1>\n<p class=\"lede\">Five commands and five targets. That is the whole interface.</p>\n"
   b = b + "<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>\n"
-  b = b + "<tr><td class=\"sig\">avelrik run file.avk</td><td>Compile and run. Uses gcc when it is there, the JavaScript backend when it is not.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">avelrik run file.avk</td><td>Compile and run. Uses the system compiler when it is there, the page backend when it is not.</td></tr>\n"
   b = b + "<tr><td class=\"sig\">avelrik build file.avk</td><td>Compile to a target and write the output, without running it.</td></tr>\n"
   b = b + "<tr><td class=\"sig\">avelrik test file.avk</td><td>Run the `test \"name\" \{ ... }` blocks in the file.</td></tr>\n"
   b = b + "<tr><td class=\"sig\">avelrik check file.avk</td><td>Type check only. Nothing is built or written.</td></tr>\n"
@@ -882,7 +884,7 @@ fn page_cli() -> Page {
   b = b + md("# Targets\n\n`avelrik build file.avk --target <target> -o out`\n")
   b = b + targets_table()
   b = b + md("# Environment variables\n\nThe compiler reads these when it needs to find a toolchain or a device:\n\n* `" + ENVPREFIX + "_MINGW`: the directory holding the Windows cross compiler, instead of the one it fetched.\n* `" + ENVPREFIX + "_WINE`: a wine binary to run a built .exe with.\n* `" + ENVPREFIX + "_NDK`, `" + ENVPREFIX + "_BUILD_TOOLS`, `" + ENVPREFIX + "_ANDROID_JAR`: the Android SDK pieces.\n\nAnything the compiler fetches for you goes into `~/." + CMD + "/toolchains`: no variable moves it.\n")
-  b = b + md("# Flags that change the build\n\n* `--gui` gives a program the canvas: with `--target wasm` it also writes one self-contained HTML page, and with `--target windows` or `--target c` it opens a real window.\n* `--embed a.png,b.wav` puts files inside the executable as byte tables, so `image_load(\"a.png\")` finds them with no files beside the program.\n* `--unsafe` removes bounds and division checks in the C backend. Nothing else changes.\n* `--no-gc` builds the native program without the garbage collector: nothing is freed until it exits.\n* `--no-opt` turns off the C backend's optimizer passes.\n\n# Examples\n\n    avelrik run examples/hello.avk\n    avelrik build examples/fib.avk --target c -o fib && gcc -O2 fib.c -o fib -lm\n    avelrik build examples/starcatch_web.avk --target wasm --gui -o sc.wasm\n    avelrik build examples/starcatch.avk --target windows --gui --embed examples/assets/hero.png,examples/assets/blip.wav -o starcatch.exe\n    avelrik test examples/tests_demo.avk")
+  b = b + md("# Flags that change the build\n\n* `--gui` gives a program the canvas: with `--target module` it also writes one self-contained HTML page, and with `--target windows` or `--target source` it opens a real window.\n* `--embed a.png,b.wav` puts files inside the executable as byte tables, so `image_load(\"a.png\")` finds them with no files beside the program.\n* `--unsafe` removes bounds and division checks in the native backend. Nothing else changes.\n* `--no-gc` builds the native program without the garbage collector: nothing is freed until it exits.\n* `--no-opt` turns off the native backend's optimizer passes.\n\n# Examples\n\n    avelrik run examples/hello.avk\n    avelrik build examples/fib.avk --target native -o fib\n    avelrik build examples/starcatch_web.avk --target module --gui -o sc.module\n    avelrik build examples/starcatch.avk --target windows --gui --embed examples/assets/hero.png,examples/assets/blip.wav -o starcatch.exe\n    avelrik test examples/tests_demo.avk")
   return Page { path: "docs/cli.html", title: "Avelrik command line: run, build, test, check, pack", desc: "The five Avelrik commands and the five targets, with the flags that change a build: --gui, --embed, --unsafe, --no-gc and --no-opt.", body: b }
 }
 
@@ -928,7 +930,7 @@ fn page_builtwith() -> Page {
   b = b + "<p class=\"cap\">One frame of rig.avk, rendered by that program.</p>\n"
   b = b + md("What it is not: a finished figure. Flat shaded capsules, the joint discs are visible, no hands, feet, skin or cloth, no walk cycle, and it is 480x400. image_draw_rot is a native-only built-in.\n")
 
-  b = b + md("# The language's own test suite\n\n295 checks, 0 failures at this commit: core 84 (the same programs on the C backend and the JavaScript backend, output compared byte for byte), wasm 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count.\n\nThe tests live in `tests/`; `tests/run.js` is the core runner.\n")
+  b = b + md("# The language's own test suite\n\n295 checks, 0 failures with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran on a machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped.\n\nThe tests live in `tests/`, one directory per group, each with its own runner.\n")
 
   b = b + md("# The limits this page is under\n\n* The APK has never run on a device or an emulator. It builds and its 15 checks pass, and that is all.\n* No part of this has run on a real Windows machine: the window tests run under wine.\n* Audio playback through a sound card has not been tested.\n* The render numbers are offline render cost on one small machine. There is no comparison with another language here, and nothing about who uses this one.\n")
 
@@ -944,8 +946,8 @@ fn page_builtins(rows: [str]) -> Page {
 # ---- the plain-text files -------------------------------------------------
 fn llms_txt() -> str {
   var s = "# Avelrik\n\n"
-  s = s + "> Avelrik is a small, statically typed programming language. One source file compiles to C, to JavaScript and to WebAssembly. Version " + VERSION + ". The compiler is a few thousand lines of JavaScript; the runtime is C that ships with it. There is no package manager, no framework and no standard library to install.\n\n"
-  s = s + "Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int \{ ... }`; strings interpolate with `\"text \{expr}\"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the JavaScript backend only. Targets: js, c, wasm, windows, android. Commands: run, build, test, check, pack.\n\n"
+  s = s + "> Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version " + VERSION + ". The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.\n\n"
+  s = s + "Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int \{ ... }`; strings interpolate with `\"text \{expr}\"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: page, source, native, module, web, windows and android. Commands: run, build, test, check, pack.\n\n"
   s = s + "## Reference\n\n"
   s = s + "* [The language](" + BASE + "/docs/language.html): the full language reference in one page.\n"
   s = s + "* [Built-ins](" + BASE + "/docs/builtins.html): all " + str(distinct_count(builtin_rows())) + " built-in names with signatures.\n"
@@ -966,20 +968,20 @@ fn llms_full(rows: [str]) -> str {
   s = s + "Generated by the language's own site generator from the compiler's tables.\n"
   s = s + "Source commit " + COMMIT + ". Site: " + BASE + "/\n"
   s = s + "\nThe model-facing document is " + BASE + "/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.\n"
-  s = s + "\nAvelrik is a small, statically typed language. One source file compiles to C, to JavaScript and to WebAssembly. No package manager, no build tool, no framework, no standard library to install.\n"
+  s = s + "\nAvelrik is a small, statically typed language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. No package manager, no build tool, no framework, no standard library to install.\n"
   s = s + guide_text()
   s = s + "\n# Command line\n\n"
-  s = s + "    avelrik run   file.avk [--js]        compile and run; gcc when present, JavaScript when not\n"
-  s = s + "    avelrik build file.avk --target c|js|wasm|windows|android [-o out]\n"
+  s = s + "    avelrik run   file.avk [--page]        compile and run; the system compiler when present, the page backend when not\n"
+  s = s + "    avelrik build file.avk --target page|source|module|windows|android [-o out]\n"
   s = s + "    avelrik test  file.avk               run the test blocks\n"
   s = s + "    avelrik check file.avk               type check only\n"
   s = s + "    avelrik pack  file.avk --to windows|android|pwa [-o dir]   wrapper scaffold\n"
-  s = s + "\nFlags: --gui (canvas, and a self-contained HTML page for wasm), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.\n"
+  s = s + "\nFlags: --gui (canvas, and a self-contained HTML page for the module target), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.\n"
   s = s + "\n# Built-ins\n"
   s = s + builtins_text(rows)
   s = s + "\n# Installing\n\n"
   s = s + "Windows 10/11 x64: run the setup (" + setup_kb() + " KB). It installs to %LOCALAPPDATA%\\Programs\\Avelrik, fetches node.exe 22.23.5 (87 MB) and checks its SHA-256, adds the folder to the user PATH, and runs avelrik --version to prove the install. Needs PowerShell (built into Windows) and internet during setup. No administrator rights. 11 MB on disk.\n\n"
-  s = s + "Without a C toolchain, the js, wasm and html targets work. The c and windows targets need a mingw-w64 compiler: the Windows setup installs one if you tick the box, and `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.avelrik/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.\n"
+  s = s + "Without a system compiler, the page, module, web and source targets work. The native target needs one; the windows target needs a mingw-w64 cross compiler: the Windows setup installs one if you tick the box, and `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.avelrik/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.\n"
   return s
 }
 

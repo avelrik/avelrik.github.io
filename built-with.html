@@ -57,8 +57,8 @@
 <p class="cap">One frame of rig.avk, rendered by that program.</p>
 <p>What it is not: a finished figure. Flat shaded capsules, the joint discs are visible, no hands, feet, skin or cloth, no walk cycle, and it is 480x400. image_draw_rot is a native-only built-in.</p>
 <h2>The language's own test suite</h2>
-<p>295 checks, 0 failures at this commit: core 84 (the same programs on the C backend and the JavaScript backend, output compared byte for byte), wasm 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count.</p>
-<p>The tests live in <code>tests/</code>; <code>tests/run.js</code> is the core runner.</p>
+<p>295 checks, 0 failures with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran on a machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped.</p>
+<p>The tests live in <code>tests/</code>, one directory per group, each with its own runner.</p>
 <h2>The limits this page is under</h2>
 <ul>
 <li>The APK has never run on a device or an emulator. It builds and its 15 checks pass, and that is all.</li>

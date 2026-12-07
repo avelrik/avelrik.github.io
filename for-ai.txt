@@ -18,7 +18,7 @@ Comments are `#` or `//`. Statements end at a newline or `;`. Strings are `"..."
 
 ## Types and declarations
 
-`int` (64-bit; exact only to 2^53 on the JavaScript target), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs, enums, traits. `let` is fixed, `var` is mutable. `int` widens to `float`; `int(x)` truncates; integer division truncates; `%` is integers only.
+`int` (64-bit; exact only to 2^53 on the page target), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs, enums, traits. `let` is fixed, `var` is mutable. `int` widens to `float`; `int(x)` truncates; integer division truncates; `%` is integers only.
 
     fn area(w: float, h: float) -> float { return w * h }
     fn max_of<T>(a: T, b: T) -> T { if a > b { return a } return b }
@@ -58,9 +58,9 @@ Exact signatures. `num` means int or float. Anything not in this list does not e
 
 **Every target (30):** print(values...) -> void; len(x) -> int; push(a: [T], v: T) -> void; pop(a: [T]) -> T; map_new() -> map[K, V]; map_get(m, k) -> V; map_set(m, k, v) -> void; map_has(m, k) -> bool; map_del(m, k) -> void; map_keys(m) -> [str]; str(x) -> str; int(x) -> int; float(x) -> float; sqrt(x) -> float; sin(x) -> float; cos(x) -> float; floor(x) -> float; exp(x) -> float; log(x) -> float; pow(a, b) -> float; abs(x) -> float; min(a, b) -> float; max(a, b) -> float; substr(s, a, b) -> str; fmt(x, digits) -> str; clock() -> float; random() -> float; rss_kb() -> int; exit(code) -> void; assert(cond, msg) -> void
 
-**Browser only (`--target js`, `--target wasm`):** text_size(num) -> void; text_width(str) -> float; text_height() -> float; text_input() -> str; text_set(str) -> void; text_clear() -> void; font(str) -> void; mouse_x() -> float; mouse_y() -> float; mouse_clicked() -> bool; image(str, num, num, num, num) -> void; record(num) -> void; gray() -> void; dom_text(id, s) -> void; dom_value(id) -> str; sleep(ms) -> void (JavaScript target only)
+**Browser only (`--target page`, `--target module`):** text_size(num) -> void; text_width(str) -> float; text_height() -> float; text_input() -> str; text_set(str) -> void; text_clear() -> void; font(str) -> void; mouse_x() -> float; mouse_y() -> float; mouse_clicked() -> bool; image(str, num, num, num, num) -> void; record(num) -> void; gray() -> void; dom_text(id, s) -> void; dom_value(id) -> str; sleep(ms) -> void (page target only)
 
-**Native window only (`--target windows --gui`, `--target c --gui`):** image_load(str) -> int; image_width(int) -> int; image_height(int) -> int; image_draw(int, num, num) -> void; image_draw_scaled(int, num, num, num, num, bool, bool) -> void; image_draw_part(int, num, num, num, num, num, num, num, num, bool, bool) -> void; image_draw_rot(int, num, num, num, num, num, bool, bool) -> void; image_tint(int, int, int, num) -> void; sound_load(str) -> int; sound_play(int, num) -> void; sound_loop(int, num) -> void; sound_stop(int) -> void; sound_stop_all() -> void; sound_playing(int) -> bool; sound_volume(int, num) -> void; mouse_down(int) -> bool; mouse_clicked(int) -> bool; mouse_in(num, num, num, num) -> bool; clicked_in(num, num, num, num) -> bool; text_width(str) -> int; text_height(str) -> int; text_input() -> str; text_set(str) -> void; text_clear() -> void; hit_rect(num, num, num, num, num, num) -> bool; window_title(str) -> void; fullscreen(bool) -> void; vsync(bool) -> void
+**Native window only (`--target windows --gui`, `--target source --gui`):** image_load(str) -> int; image_width(int) -> int; image_height(int) -> int; image_draw(int, num, num) -> void; image_draw_scaled(int, num, num, num, num, bool, bool) -> void; image_draw_part(int, num, num, num, num, num, num, num, num, bool, bool) -> void; image_draw_rot(int, num, num, num, num, num, bool, bool) -> void; image_tint(int, int, int, num) -> void; sound_load(str) -> int; sound_play(int, num) -> void; sound_loop(int, num) -> void; sound_stop(int) -> void; sound_stop_all() -> void; sound_playing(int) -> bool; sound_volume(int, num) -> void; mouse_down(int) -> bool; mouse_clicked(int) -> bool; mouse_in(num, num, num, num) -> bool; clicked_in(num, num, num, num) -> bool; text_width(str) -> int; text_height(str) -> int; text_input() -> str; text_set(str) -> void; text_clear() -> void; hit_rect(num, num, num, num, num, num) -> bool; window_title(str) -> void; fullscreen(bool) -> void; vsync(bool) -> void
 
 **Files, native only (5):** file_read(str) -> str; file_write(str, str) -> bool; file_append(str, str) -> bool; file_exists(str) -> bool; file_delete(str) -> bool
 
@@ -75,11 +75,11 @@ Exact signatures. `num` means int or float. Anything not in this list does not e
 - `text_size(px)` exists on the browser only. The native window draws in one fixed-width font, so a program that sets a text size will not build for the window.
 - Assets are separate files at runtime on the native window: `image_load("hero.png")` needs `hero.png` beside the program, or `--embed hero.png` on the build line to put it inside the .exe.
 - The browser and the native window both loop with `frame(update)`, where `fn update(dt: float)` is your function. There is one `frame()` per program.
-- `dom_text`/`dom_value` do not exist on the native targets, `file_*` do not exist on the web targets, and `sleep` is JavaScript only.
+- `dom_text`/`dom_value` do not exist on the native targets, `file_*` do not exist on the web targets, and `sleep` is page target only.
 
 ## What does not exist
 
-No imports or modules (one file is one program). No sets. No map literals and no `m[k]` indexing; use the six `map_*` built-ins. No closures inside closures and no recursive closures. No `async`/`await` on the native or wasm targets, only the JavaScript target. No `index_of` and no string indexing; use `substr`. No trait default methods, no associated types, no generic structs. No exceptions: a runtime error stops the program with a line number. No `match` as an expression and no pattern guards. No `if` as an expression: declare the variable first and assign inside the branches. No standard library: if a function is not in the list above, it does not exist.
+No imports or modules (one file is one program). No sets. No map literals and no `m[k]` indexing; use the six `map_*` built-ins. No closures inside closures and no recursive closures. No `async`/`await` on the native or module targets, only the page target. No `index_of` and no string indexing; use `substr`. No trait default methods, no associated types, no generic structs. No exceptions: a runtime error stops the program with a line number. No `match` as an expression and no pattern guards. No `if` as an expression: declare the variable first and assign inside the branches. No standard library: if a function is not in the list above, it does not exist.
 
 The idiom instead of an if-expression:
 
@@ -89,7 +89,7 @@ The idiom instead of an if-expression:
 
 ## Example 1: hello, a native program and a page
 
-    # avelrik build hello.avk --target js -o hello.js && node hello.js
+    # avelrik build hello.avk --target page -o hello.page && node hello.page
     print("hello, avelrik")
     let xs = [3, 1, 4]
     var total = 0
@@ -109,7 +109,7 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 
 ## Example 2: a browser canvas game loop with input
 
-    # avelrik build canvas.avk --target wasm --gui -o canvas.html
+    # avelrik build canvas.avk --target module --gui -o canvas.html
     canvas(320, 240)
     var x = 160.0
     var y = 120.0
@@ -165,7 +165,7 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 
 ## Example 4: a file and media job
 
-    # avelrik build job.avk --target c -o job && gcc -O2 job.c -o job -lm
+    # avelrik build job.avk --target native -o job
     let report = "report.txt"
     file_write(report, "alpha\nbeta\n")
     file_append(report, "gamma\n")
@@ -182,6 +182,6 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 
 1. Every function you call appears in the built-in list, on the target the user asked for.
 2. Every `match` covers every variant or ends with `_`.
-3. No `m[k]`, no imports, no `async` outside the JavaScript target, no string indexing.
+3. No `m[k]`, no imports, no `async` outside the page target, no string indexing.
 4. Loops use `frame(update)` for anything animated, not your own infinite loop.
 5. No `if` used as a value. There are no if-expressions: declare the variable with `var` and assign inside the branches.

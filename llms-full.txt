@@ -4,13 +4,13 @@ Source commit db9bd17. Site: https://avelrik.github.io/
 
 The model-facing document is https://avelrik.github.io/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.
 
-Avelrik is a small, statically typed language. One source file compiles to C, to JavaScript and to WebAssembly. No package manager, no build tool, no framework, no standard library to install.
+Avelrik is a small, statically typed language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. No package manager, no build tool, no framework, no standard library to install.
 
 # What Avelrik is
 
 Avelrik is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.
 
-The point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines of JavaScript, and the C runtime travels with it.
+The point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines, and the runtime it needs travels with it.
 
 It is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later.
 
@@ -33,15 +33,15 @@ Then run it:
 
 The same file can be built instead of run:
 
-    avelrik build fib.avk --target c -o fib && gcc -O2 fib.c -o fib -lm
-    avelrik build fib.avk --target js -o fib.js && node fib.js
-    avelrik build fib.avk --target wasm -o fib.wasm
+    avelrik build fib.avk --target native -o fib
+    avelrik build fib.avk --target page -o fib.page && node fib.page
+    avelrik build fib.avk --target module -o fib.module
 
-`avelrik run` does the compile and the run in one step: it uses gcc when gcc is there and the JavaScript backend when it is not.
+`avelrik run` does the compile and the run in one step: it uses the system compiler when it is there and the page backend when it is not.
 
 # Types and variables
 
-The types are `int` (64-bit natively, 53-bit exact in JavaScript), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs and enums.
+The types are `int` (64-bit natively, 53-bit exact on the page target), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs and enums.
 
 `let` declares something that cannot change, `var` declares something that can. The compiler infers the type, and an empty array needs one written down.
 
@@ -106,7 +106,7 @@ An array literal is written with brackets, indexes are checked at runtime, and `
     print(len(xs), xs[0])
     print(pop(xs))
 
-An index outside the array stops the program with a line number rather than reading something else. `--unsafe` removes that check in the C backend and nothing else.
+An index outside the array stops the program with a line number rather than reading something else. `--unsafe` removes that check in the native backend and nothing else.
 
 # Maps
 
@@ -177,7 +177,7 @@ A test block is skipped by `run` and executed by `avelrik test`.
 
 # Async
 
-`async fn` returns a promise and `await` unwraps one. This runs on the JavaScript backend only; the C and WebAssembly backends refuse it with a clear error rather than doing something half-right.
+`async fn` returns a promise and `await` unwraps one. This runs on the page backend only; the native and module backends refuse it with a clear error rather than doing something half-right.
 
     async fn slow(n: int) -> int {
       await sleep(100)
@@ -202,9 +202,9 @@ Version 0.1 is a working language with sharp edges, and these are the ones that 
 
 * No modules or imports: one file is one program.
 * No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.
-* Async exists on the JavaScript backend only.
-* The WebAssembly heap never frees: a program that allocates in a loop grows until it stops.
-* Ints are 64-bit natively and 53-bit exact in JavaScript, so results can differ above 2^53.
+* Async exists on the page backend only.
+* The module heap never frees: a program that allocates in a loop grows until it stops.
+* Ints are 64-bit natively and 53-bit exact on the page target, so results can differ above 2^53.
 * `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.
 * The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.
 * Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.
@@ -212,13 +212,13 @@ Version 0.1 is a working language with sharp edges, and these are the ones that 
 
 # Command line
 
-    avelrik run   file.avk [--js]        compile and run; gcc when present, JavaScript when not
-    avelrik build file.avk --target c|js|wasm|windows|android [-o out]
+    avelrik run   file.avk [--page]        compile and run; the system compiler when present, the page backend when not
+    avelrik build file.avk --target page|source|module|windows|android [-o out]
     avelrik test  file.avk               run the test blocks
     avelrik check file.avk               type check only
     avelrik pack  file.avk --to windows|android|pwa [-o dir]   wrapper scaffold
 
-Flags: --gui (canvas, and a self-contained HTML page for wasm), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.
+Flags: --gui (canvas, and a self-contained HTML page for the module target), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.
 
 # Built-ins
 Built-in reference: 105 built-in names, 113 rows, from the compiler's own tables and type checker. Per target: 33 in the core, on every target, +25 for the browser canvas, +30 for the native window, +5 for native files, +16 for media, +4 for AI calls. A name that exists on two targets has a row on each: mouse_clicked (web and window), text_width (web and window), rect_outline (web and window), key_pressed (web and window), text_input (web and window), text_set (web and window), text_clear (web and window), text_height (web and window).
@@ -281,20 +281,20 @@ Every backend accepts these unless the note says otherwise.
     random() -> float
       A pseudo-random number from 0 up to 1.
     dom_text(id: str, s: str) -> void
-      Writes a string into the text of the element with that id. JavaScript and WebAssembly only.
+      Writes a string into the text of the element with that id. Browser targets only.
     dom_value(id: str) -> str
-      The value of an input element. JavaScript and WebAssembly only.
+      The value of an input element. Browser targets only.
     sleep(ms: int) -> void
-      Waits, as a promise to await. JavaScript only.
+      Waits, as a promise to await. Page target only.
     rss_kb() -> int
-      Resident memory in KB: the working set on Windows, /proc on Linux, the Node process in JavaScript.
+      Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target.
     exit(code: int) -> void
       Stops the program with that exit code.
     assert(cond: bool, msg: str) -> void
       Stops the program with that message when cond is false.
 
 ## Canvas and browser
-The canvas: accepted by `--target js` and `--target wasm`, and with `--gui` the same calls draw into a native window.
+The canvas: accepted by the page and module targets, and with `--gui` the same calls draw into a native window.
 
 The text field is real: one line of text with an insertion point. `text_input()` reads the buffer, `text_set(s)` replaces it and puts the insertion point at the end, `text_clear()` empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with `text_width`. `text_height()` on this target is the font size in pixels, not the height of a line of text. `len()` of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.
 
@@ -352,7 +352,7 @@ The text field is real: one line of text with an insertion point. `text_input()`
       Calls fn update(dt: float) once per animation frame, with the seconds since the last one. It is the last line of a canvas program.
 
 ## Native window
-The native window, from `--target windows --gui` or `--target c --gui`. These need a C toolchain.
+The native window, from `--target windows --gui` or `--target source --gui`. These need the system toolchain.
 
     image_load(str) -> int
       Reads a PNG and returns a handle for it, or -1 when the file cannot be read.
@@ -416,7 +416,7 @@ The native window, from `--target windows --gui` or `--target c --gui`. These ne
       Multiplies the colour of the image draws that follow. Alpha runs 0 to 1, and 1.0 leaves them untouched.
 
 ## Files
-Plain files. Native builds only: the JavaScript and WebAssembly targets reject them, because a page has no file system.
+Plain files. Native builds only: the page and module targets reject them, because a page has no file system.
 
     file_read(str) -> str
       The whole file as a string, or an empty string when it cannot be read.
@@ -479,6 +479,6 @@ One call each. The typed ones re-ask up to three times until the answer parses.
 
 # Installing
 
-Windows 10/11 x64: run the setup (938 KB). It installs to %LOCALAPPDATA%\Programs\Avelrik, fetches node.exe 22.23.5 (87 MB) and checks its SHA-256, adds the folder to the user PATH, and runs avelrik --version to prove the install. Needs PowerShell (built into Windows) and internet during setup. No administrator rights. 11 MB on disk.
+Windows 10/11 x64: run the setup (937 KB). It installs to %LOCALAPPDATA%\Programs\Avelrik, fetches node.exe 22.23.5 (87 MB) and checks its SHA-256, adds the folder to the user PATH, and runs avelrik --version to prove the install. Needs PowerShell (built into Windows) and internet during setup. No administrator rights. 11 MB on disk.
 
-Without a C toolchain, the js, wasm and html targets work. The c and windows targets need a mingw-w64 compiler: the Windows setup installs one if you tick the box, and `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.avelrik/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.
+Without a system compiler, the page, module, web and source targets work. The native target needs one; the windows target needs a mingw-w64 cross compiler: the Windows setup installs one if you tick the box, and `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.avelrik/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.
