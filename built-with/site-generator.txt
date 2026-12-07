@@ -35,8 +35,8 @@ let COMMIT = "e4d2be85"
 let PROMO = "promo"
 let PROMO_SECS = "13.5"
 let PROMO_FRAMES = "405"
-let PROMO_SRC = "media/promo/promo.avk"
-let PROMO_COMMIT = "4fe13bb"
+let PROMO_SRC = "models/film3d.avk"
+let PROMO_COMMIT = ""
 # where the audio track came from, in one sentence, and empty until the compiler
 # agent confirms it: the page must not guess about the sound
 let PROMO_AUDIO = "The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language."
@@ -885,7 +885,7 @@ fn promo_block() -> str {
   var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in " + NAME + " itself"
   if len(PROMO_SRC) > 0 { cap = cap + ": the frames come from <code>" + PROMO_SRC + "</code>" }
   if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
-  cap = cap + ", and ffmpeg only encodes them."
+  cap = cap + ", and ffmpeg only joins and encodes them. The figure in it is the model library's own: built from the primitives, rigged with fourteen joints and posed with its walk."
   if len(PROMO_AUDIO) > 0 { cap = cap + " " + PROMO_AUDIO }
   cap = cap + " The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href=\"/media/promo-1080.mp4\" download>1080p master</a> is the same film at full size.</p>\n"
   b = b + cap
