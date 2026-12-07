@@ -24,7 +24,7 @@ let EXT = "avk"                            # the source file extension
 let ENVPREFIX = "AVELRIK"                   # environment variables the CLI reads
 let VERSION = "1.1.0"
 let BASE = "https://avelrik.github.io"  # the site's own address
-let SETUP_BYTES = "331896"
+let SETUP_BYTES = "331425"
 let INSTALLED_MB = "11"
 let COMMIT = "e4d2be85"
 
