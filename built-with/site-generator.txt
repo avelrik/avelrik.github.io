@@ -33,9 +33,13 @@ let COMMIT = "db9bd17"
 # Empty PROMO means no promo section on the home page at all, which is the state
 # until the rendered film exists.
 let PROMO = ""
-let PROMO_SECS = "12"
+let PROMO_SECS = "13.5"
+let PROMO_FRAMES = "405"
 let PROMO_SRC = "media/promo/promo.avk"
 let PROMO_COMMIT = ""
+# where the audio track came from, in one sentence, and empty until the compiler
+# agent confirms it: the page must not guess about the sound
+let PROMO_AUDIO = ""
 
 # The file actually served at /download/. It is now the Avelrik-named 1.0.0
 # build, so the two notes below are empty and no warning appears anywhere.
@@ -824,21 +828,23 @@ fn outputs_list() -> str {
   return t
 }
 
-# The promo section: a silent, looping film rendered by the language itself.
+# The promo section: a looping film with sound, rendered by the language itself.
 # It sits under the download button, never above it, and the poster means the
 # page paints an image while the film is still loading. No script is involved:
 # muted, loop and playsinline are attributes the browser honours on their own.
 fn promo_block() -> str {
   if len(PROMO) == 0 { return "" }
   var b = "<section class=\"promo\">\n"
-  b = b + "<video controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.jpg\" aria-label=\"" + NAME + " promo film, silent\">\n"
+  b = b + "<video controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.jpg\" aria-label=\"" + NAME + " promo film, starts muted, unmute it in the player\">\n"
   b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\" media=\"(max-width: 760px)\">\n"
   b = b + "<source src=\"/media/promo-1080.mp4\" type=\"video/mp4\">\n"
   b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
   b = b + "</video>\n"
-  var cap = "<p class=\"cap\">Silent, " + PROMO_SECS + " seconds, rendered by " + NAME + " itself: every frame comes from <code>" + PROMO_SRC + "</code>"
+  var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames, rendered by " + NAME + " itself: the frames come from <code>" + PROMO_SRC + "</code>"
   if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
-  cap = cap + ", and ffmpeg only encodes the frames.</p>\n"
+  cap = cap + ", and ffmpeg only encodes them."
+  if len(PROMO_AUDIO) > 0 { cap = cap + " " + PROMO_AUDIO }
+  cap = cap + " It has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it.</p>\n"
   b = b + cap
   b = b + "</section>\n"
   return b
