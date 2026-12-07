@@ -237,18 +237,25 @@ fn footer() -> str {
   return s
 }
 
+# the address a page is served at: the home page is the bare root, not index.html,
+# so the canonical and og:url name the URL people actually share
+fn page_url(p: Page) -> str {
+  if p.path == "index.html" { return BASE + "/" }
+  return BASE + "/" + p.path
+}
+
 fn layout(p: Page) -> str {
   var s = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
   s = s + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
   s = s + "<title>" + esc(p.title) + "</title>\n"
   s = s + "<meta name=\"description\" content=\"" + esc(p.desc) + "\">\n"
-  s = s + "<link rel=\"canonical\" href=\"" + BASE + "/" + p.path + "\">\n"
+  s = s + "<link rel=\"canonical\" href=\"" + page_url(p) + "\">\n"
   # link previews: absolute https URLs, because a crawler reads these from outside
   s = s + "<meta property=\"og:type\" content=\"website\">\n"
   s = s + "<meta property=\"og:site_name\" content=\"" + NAME + "\">\n"
   s = s + "<meta property=\"og:title\" content=\"" + esc(p.title) + "\">\n"
   s = s + "<meta property=\"og:description\" content=\"" + esc(p.desc) + "\">\n"
-  s = s + "<meta property=\"og:url\" content=\"" + BASE + "/" + p.path + "\">\n"
+  s = s + "<meta property=\"og:url\" content=\"" + page_url(p) + "\">\n"
   s = s + "<meta property=\"og:image\" content=\"" + BASE + "/og-1.png\">\n"
   s = s + "<meta property=\"og:image:type\" content=\"image/png\">\n"
   s = s + "<meta property=\"og:image:width\" content=\"1200\">\n"
