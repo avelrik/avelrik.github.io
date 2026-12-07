@@ -2,6 +2,8 @@
 
 Every rule, signature and sample below was taken from the Avelrik compiler, and every sample compiles. Paste the preamble, then your request.
 
+**How to use this file:** paste all of it, then say what you want built. A model that has only this file will ask what to build first; that is expected, not a broken prompt.
+
 ## Preamble (paste this first)
 
 > Answer in Avelrik only, using the syntax below. Avelrik is not C, not JavaScript, not Python: do not carry over their syntax, standard library or build steps. If this spec does not cover something, say so instead of inventing it.
@@ -184,3 +186,4 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 2. Every `match` covers every variant or ends with `_`.
 3. No `m[k]`, no imports, no `async` outside the JavaScript target, no string indexing.
 4. Loops use `frame(update)` for anything animated, not your own infinite loop.
+5. No `if` used as a value. There are no if-expressions: declare the variable with `var` and assign inside the branches.
