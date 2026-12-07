@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install Avelrik on Windows</title>
+<meta name="description" content="Download the Avelrik setup for Windows 10 and 11: one file, no administrator rights, and avelrik on your PATH. What setup does, what it needs, and what works before you add the optional compiler.">
+<link rel="canonical" href="https://avelrik.github.io/install.html">
+<link rel="stylesheet" href="/style.css">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/install.html" aria-current="page">Install</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/for-ai">For AI</a></nav></div></header>
+<main>
+<h1>Install Avelrik on Windows</h1>
+<p class="lede">One download, one setup program, and `avelrik` works in a new terminal.</p>
+<div class="actions"><a class="btn" href="/download/setup.exe">Download the setup<small>918 KB</small></a></div>
+<div class="note warn">This file is the current build, made before the 1.0.0 release and before the name change: it installs the command as qalam into %LOCALAPPDATA%\Programs\Qalam, so read every avelrik command on this page as qalam until the Avelrik-named 1.0.0 setup replaces it. The compiler inside is the one this site documents.</div>
+<div class="note">Version 1.0.0, the first release.</div>
+<p>The setup file is 918 KB, and it holds two things: the language, and an optional compiler for .exe builds that you can tick while it runs.</p>
+<h2>What setup does</h2>
+<ul>
+<li>Copies the compiler, its runtime sources and the examples into <code>%LOCALAPPDATA%\Programs\Avelrik</code>. That is 11 MB on disk, of which 9.7 MB is the assembler the compiler needs for one of its outputs.</li>
+<li>Downloads the program the compiler runs on, 87 MB, and checks it against a SHA-256 that is compiled into the setup. If the file does not match, setup stops and installs nothing from it.</li>
+<li>Adds that folder to your user PATH once, so <code>avelrik</code> works from any terminal.</li>
+<li>Writes an entry into Add or Remove Programs and an uninstaller beside the compiler.</li>
+<li>Runs <code>avelrik --version</code> before it touches your PATH, then runs the <code>avelrik</code> command again once the PATH is set. If either one fails, setup stops with the exact output instead of leaving you with a broken install.</li>
+</ul>
+<h2>The optional compiler for .exe builds</h2>
+<p>The second box on the component page, unticked by default, installs the toolchain that turns a program into a Windows .exe.</p>
+<ul>
+<li>182 MB to download, 737 MB on disk, checked against a SHA-256 pinned in the setup.</li>
+<li>It goes into <code>%USERPROFILE%\.avelrik\toolchains</code>, your own folder: not on PATH, nothing system-wide. The compiler finds it there on its own.</li>
+<li>If that download fails, setup says so and the rest is still installed and working. Run it again later with <code>%LOCALAPPDATA%\Programs\Avelrik\app\scripts\fetch-windows-toolchain.ps1</code>.</li>
+</ul>
+<h2>What a clean Windows 10 or 11 machine needs</h2>
+<ul>
+<li>Windows 10 or 11, 64-bit.</li>
+<li>Windows PowerShell 5.1, which comes with Windows. Setup uses it to download and check what it installs.</li>
+<li>Internet during setup: 87 MB for the runtime the compiler itself needs, and 182 MB more if you tick the compiler box.</li>
+<li>About 120 MB of disk, or about 860 MB with the toolchain.</li>
+<li>No administrator rights. Everything goes into your own user folder, and the only thing outside it is your own PATH variable.</li>
+</ul>
+<p>After setup, open a new terminal (an old one will not know the new PATH yet) and run:</p>
+<pre><code>avelrik --version</code></pre>
+<h2>What works straight away, and what does not</h2>
+<p>Straight away, with nothing else installed:</p>
+<ul>
+<li>A program that runs in a terminal, with <code>avelrik run</code>.</li>
+<li>One self-contained page that runs in any browser, canvas included when the program draws.</li>
+<li><code>avelrik test</code> and <code>avelrik check</code> for programs that need no native build.</li>
+</ul>
+<p>With the compiler box ticked:</p>
+<ul>
+<li>A standalone Windows .exe, and with <code>--gui</code> a real window instead of a console program.</li>
+<li>The generated source, for the toolchain you already have, when you want to read it or ship it that way.</li>
+</ul>
+<p>Not there yet:</p>
+<ul>
+<li>Android: a signed APK needs the Android SDK and NDK.</li>
+<li>The media built-ins run ffmpeg, so they need ffmpeg on your PATH.</li>
+</ul>
+<p>On the .exe itself: two of the examples were built with this release of the toolchain, a console program and a windowed one, and both came out as real Windows executables. They were not run on a Windows machine while this site was built, so the first .exe you build is the real test.</p>
+<h2>Uninstalling</h2>
+<p>Add or Remove Programs, or <code>%LOCALAPPDATA%\Programs\Avelrik\Uninstall.exe</code>. The uninstaller removes the PATH entry it added and the folder, and leaves everything else alone. The toolchain sits in <code>%USERPROFILE%\.avelrik\toolchains</code>; delete that folder if you do not want it.</p>
+<h2>Linux and macOS</h2>
+<p>There is no installer for either yet. The <a href="/docs/cli.html">command line page</a> shows how to run the compiler from a copy of the source, and <code>scripts/fetch-windows-toolchain.sh</code> fetches the same toolchain, so you can cross-build .exe files from Linux.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.0.0, built from commit f4d85a1. This site is generated by a Avelrik program and served as plain files: no cookies, no analytics, no scripts, nothing loaded from another host.</p><p><a href="/for-ai">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

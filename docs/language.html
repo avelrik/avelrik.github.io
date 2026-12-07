@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik language reference</title>
+<meta name="description" content="The Avelrik language in full: types, let and var, functions and generics, control flow, strings, arrays, maps, structs, enums, traits, tests, async, errors, and what is not there yet.">
+<link rel="canonical" href="https://avelrik.github.io/docs/language.html">
+<link rel="stylesheet" href="/style.css">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/install.html">Install</a><a href="/docs/language.html" aria-current="page">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/for-ai">For AI</a></nav></div></header>
+<main>
+<h1>The language</h1>
+<p class="lede">Everything Avelrik has, in the order you would meet it. Version 1.0.0.</p>
+<section id="s1">
+<h2>What Avelrik is</h2>
+<p>Avelrik is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.</p>
+<p>The point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines of JavaScript, and the C runtime travels with it.</p>
+<p>It is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later.</p>
+</section>
+<section id="s2">
+<h2>A first program</h2>
+<p>Save this as <code>fib.avk</code>:</p>
+<pre><code>fn fib(n: int) -&gt; int {
+  if n &lt; 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}</code></pre>
+<pre><code>for i in 0..10 {
+  print(&quot;fib({i}) = {fib(i)}&quot;)
+}</code></pre>
+<p>Then run it:</p>
+<pre><code>avelrik run fib.avk</code></pre>
+<p>The same file can be built instead of run:</p>
+<pre><code>avelrik build fib.avk --target c -o fib &amp;&amp; gcc -O2 fib.c -o fib -lm
+avelrik build fib.avk --target js -o fib.js &amp;&amp; node fib.js
+avelrik build fib.avk --target wasm -o fib.wasm</code></pre>
+<p><code>avelrik run</code> does the compile and the run in one step: it uses gcc when gcc is there and the JavaScript backend when it is not.</p>
+</section>
+<section id="s3">
+<h2>Types and variables</h2>
+<p>The types are <code>int</code> (64-bit natively, 53-bit exact in JavaScript), <code>float</code>, <code>bool</code>, <code>str</code>, arrays <code>[T]</code>, maps <code>map[K, V]</code>, structs and enums.</p>
+<p><code>let</code> declares something that cannot change, <code>var</code> declares something that can. The compiler infers the type, and an empty array needs one written down.</p>
+<pre><code>let name = &quot;Avelrik&quot;        # a str, fixed
+var count = 0              # an int, can change
+count = count + 1
+let empty: [int] = []      # the type has to be given</code></pre>
+<p>An <code>int</code> becomes a <code>float</code> on its own. The other way needs <code>int(x)</code>, which truncates toward zero. Integer division truncates, and <code>%</code> is for integers only.</p>
+</section>
+<section id="s4">
+<h2>Functions</h2>
+<p>Parameters and the result are typed. A function with no result says nothing and returns <code>void</code>.</p>
+<pre><code>fn area(w: float, h: float) -&gt; float { return w * h }
+fn greet(name: str) {
+  print(&quot;hello, {name}&quot;)
+}</code></pre>
+<p>A function may take type parameters, and each call compiles one copy for the types it was called with:</p>
+<pre><code>fn max_of&lt;T&gt;(a: T, b: T) -&gt; T {
+  if a &gt; b { return a }
+  return b
+}
+print(max_of(3, 9), max_of(&quot;a&quot;, &quot;b&quot;))</code></pre>
+<p>A named function used without parentheses is a value, so it can be stored, passed and called through a variable. An anonymous <code>fn(...) -&gt; T { ... }</code> captures what it uses from the enclosing function: a <code>var</code> by reference, a <code>let</code> by value.</p>
+</section>
+<section id="s5">
+<h2>Control flow</h2>
+<p><code>if</code>, <code>else if</code>, <code>else</code>, <code>while</code>, <code>for</code> over a range or over an array, <code>break</code> and <code>continue</code>. The end of a range is exclusive.</p>
+<pre><code>for i in 0..10 { print(i) }
+for word in [&quot;a&quot;, &quot;b&quot;] { print(word) }</code></pre>
+<pre><code>var n = 0
+while n &lt; 5 {
+  n = n + 1
+  if n == 3 { continue }
+  print(n)
+}</code></pre>
+<p><code>and</code> / <code>or</code> / <code>not</code> are the same as <code>&amp;&amp;</code> / <code>||</code> / <code>!</code>. <code>if</code> is a statement, not an expression.</p>
+</section>
+<section id="s6">
+<h2>Strings</h2>
+<p>A string interpolates any int, float, bool or string expression inside braces, and <code>+</code> joins two strings.</p>
+<pre><code>let who = &quot;world&quot;
+print(&quot;hello, {who}, {1 + 2} times&quot;)
+print(&quot;pi is &quot; + fmt(3.14159, 2))</code></pre>
+<p>Floats print with six decimals; <code>fmt(x, digits)</code> gives the number of decimals you want. The escapes are <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\0</code>, <code>\"</code>, <code>\\</code> and <code>\{</code> for a literal brace.</p>
+</section>
+<section id="s7">
+<h2>Arrays</h2>
+<p>An array literal is written with brackets, indexes are checked at runtime, and <code>len</code>, <code>push</code> and <code>pop</code> are built in.</p>
+<pre><code>var xs = [3, 1, 4]
+push(xs, 1)
+print(len(xs), xs[0])
+print(pop(xs))</code></pre>
+<p>An index outside the array stops the program with a line number rather than reading something else. <code>--unsafe</code> removes that check in the C backend and nothing else.</p>
+</section>
+<section id="s8">
+<h2>Maps</h2>
+<p><code>map[K, V]</code> with <code>str</code> or <code>int</code> keys and any value type. There are no map literals and no <code>m[k]</code> indexing: the six built-ins are the whole surface.</p>
+<pre><code>let counts: map[str, int] = map_new()
+for w in [&quot;star&quot;, &quot;moon&quot;, &quot;star&quot;] {
+  map_set(counts, w, map_get(counts, w) + 1)
+}
+print(len(counts), map_get(counts, &quot;star&quot;), map_has(counts, &quot;moon&quot;))</code></pre>
+<p>A missing key reads as the value type's zero, and the order of <code>map_keys</code> is not part of the language.</p>
+</section>
+<section id="s9">
+<h2>Structs</h2>
+<p>A struct is a named group of fields. Structs and arrays are references: passing one to a function shares it, and a field changes for everyone holding it.</p>
+<pre><code>struct Point { x: float, y: float }</code></pre>
+<pre><code>let p = Point { x: 1.0, y: 2.0 }
+p.x += 1.0
+print(p.x, p.y)</code></pre>
+</section>
+<section id="s10">
+<h2>Enums and match</h2>
+<p>A variant may carry named fields, and <code>match</code> has to cover every variant or say <code>_</code>.</p>
+<pre><code>enum Shape { Circle(r: float), Rect(w: float, h: float), Point }</code></pre>
+<pre><code>let s = Shape.Circle(2.0)
+match s {
+  Shape.Circle(r) =&gt; { print(&quot;circle&quot;, r) },
+  Shape.Rect(w, h) =&gt; { print(&quot;rect&quot;, w * h) },
+  Shape.Point =&gt; { print(&quot;point&quot;) }
+}</code></pre>
+<p>A missing variant is a compile error that names it. Enum values are compared with <code>match</code>, not with <code>==</code>.</p>
+</section>
+<section id="s11">
+<h2>Traits</h2>
+<p>A trait is a set of method signatures, and an <code>impl</code> block has to implement all of them.</p>
+<pre><code>trait Shape {
+  fn area(self) -&gt; float;
+  fn label(self) -&gt; str;
+}</code></pre>
+<pre><code>struct Circle { r: float }</code></pre>
+<pre><code>impl Shape for Circle {
+  fn area(self) -&gt; float { return 3.14159265 * self.r * self.r }
+  fn label(self) -&gt; str { return &quot;circle&quot; }
+}</code></pre>
+<p>A method call on a struct value is a direct call. When the value is held as the trait type, the call goes through a method table.</p>
+</section>
+<section id="s12">
+<h2>Tests</h2>
+<p>A test block is skipped by <code>run</code> and executed by <code>avelrik test</code>.</p>
+<pre><code>test &quot;addition works&quot; {
+  assert(1 + 1 == 2, &quot;one and one&quot;)
+}</code></pre>
+<pre><code>avelrik test fib.avk</code></pre>
+<p><code>assert(cond, msg)</code> stops the program with that message when the condition is false, on every backend.</p>
+</section>
+<section id="s13">
+<h2>Async</h2>
+<p><code>async fn</code> returns a promise and <code>await</code> unwraps one. This runs on the JavaScript backend only; the C and WebAssembly backends refuse it with a clear error rather than doing something half-right.</p>
+<pre><code>async fn slow(n: int) -&gt; int {
+  await sleep(100)
+  return n * 2
+}</code></pre>
+<pre><code>let a = slow(1)
+let b = slow(2)
+print(await a, await b)</code></pre>
+<p>Starting two calls before awaiting either runs them at the same time. A function that calls <code>ask</code> becomes async on its own.</p>
+</section>
+<section id="s14">
+<h2>Errors</h2>
+<p>A compile error gives a line number and a sentence: what was expected, what was found, and often which keyword to use instead. A runtime error (an index out of range, a division by zero, a failed assert) stops the program with exit code 1 on every backend.</p>
+<p><code>avelrik check file.avk</code> type checks without building anything, which is the fastest way to find a mistake.</p>
+</section>
+<section id="s15">
+<h2>What is not there yet</h2>
+<p>Version 0.1 is a working language with sharp edges, and these are the ones that matter:</p>
+<ul>
+<li>No modules or imports: one file is one program.</li>
+<li>No map literals, no <code>m[k]</code> indexing, no generic structs, no default method bodies on traits.</li>
+<li>Async exists on the JavaScript backend only.</li>
+<li>The WebAssembly heap never frees: a program that allocates in a loop grows until it stops.</li>
+<li>Ints are 64-bit natively and 53-bit exact in JavaScript, so results can differ above 2^53.</li>
+<li><code>len</code> and <code>substr</code> count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no <code>index_of</code> and no string indexing.</li>
+<li>The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.</li>
+<li>Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.</li>
+<li>Error messages are English only.</li>
+</ul>
+</section>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.0.0, built from commit f4d85a1. This site is generated by a Avelrik program and served as plain files: no cookies, no analytics, no scripts, nothing loaded from another host.</p><p><a href="/for-ai">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

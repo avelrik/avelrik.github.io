@@ -1,0 +1,174 @@
+# Avelrik for AI models
+
+Every rule, signature and sample below was taken from the Avelrik compiler, and every sample compiles. Paste the preamble, then your request.
+
+## Preamble (paste this first)
+
+> Answer in Avelrik only, using the syntax below. Avelrik is not C, not JavaScript, not Python: do not carry over their syntax, standard library or build steps. If this spec does not cover something, say so instead of inventing it.
+
+## The language
+
+A small statically typed language with English keywords. One file is one program: no imports, no modules, no package manager, and no standard library beyond the built-ins below. One source file builds to a native program, a page for any browser, a standalone Windows .exe, or an Android APK. Code runs top to bottom; a `main` function is not required.
+
+## The 25 keywords
+
+`fn let var if else while for in return break continue struct true false and or not test enum match trait impl self async await`
+
+Comments are `#` or `//`. Statements end at a newline or `;`. Strings are `"..."` with `{expr}` interpolation; write `\{` for a literal brace. `and`/`or`/`not` mean `&&`/`||`/`!`.
+
+## Types and declarations
+
+`int` (64-bit; exact only to 2^53 on the JavaScript target), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs, enums, traits. `let` is fixed, `var` is mutable. `int` widens to `float`; `int(x)` truncates; integer division truncates; `%` is integers only.
+
+    fn area(w: float, h: float) -> float { return w * h }
+    fn max_of<T>(a: T, b: T) -> T { if a > b { return a } return b }
+
+    let name = "avelrik"
+    var n = 0
+    let empty: [int] = []
+
+    struct Point { x: float, y: float }
+    let p = Point { x: 1.0, y: 2.0 }
+    p.x += 1.0
+
+    enum Shape { Circle(r: float), Rect(w: float, h: float), Empty }
+    let s = Shape.Circle(2.0)
+    match s {
+      Shape.Circle(r) => { print("circle", r) },
+      Shape.Rect(w, h) => { print("rect", w * h) },
+      Shape.Empty => { print("empty") }
+    }
+
+    trait Measured { fn area(self) -> float }
+    impl Measured for Point { fn area(self) -> float { return 0.0 } }
+
+    test "adds" { assert(1 + 1 == 2, "one and one") }
+
+    for i in 0..10 { print(i) }
+    for w in ["a", "b"] { print(w) }
+    while n < 5 { n = n + 1 }
+
+`match` must cover every variant or end with `_`. `if` is a statement, not an expression. Enums compare with `match`, never `==`. A named function without parentheses is a value; an anonymous `fn(...) -> T { ... }` captures what it uses.
+
+## Built-ins
+
+Exact signatures. `num` means int or float. Anything not in this list does not exist.
+
+**On both the browser canvas and the native window:** canvas(num, num) -> void; clear() -> void; fill(str) -> void; rgb(num, num, num) -> str; rect(num, num, num, num) -> void; circle(num, num, num) -> void; line(num, num, num, num) -> void; text(str, num, num) -> void; rect_outline(num, num, num, num, num) -> void; key(str) -> bool; key_pressed(str) -> bool; frame(update) -> void
+
+**Every target (30):** print(values...) -> void; len(x) -> int; push(a: [T], v: T) -> void; pop(a: [T]) -> T; map_new() -> map[K, V]; map_get(m, k) -> V; map_set(m, k, v) -> void; map_has(m, k) -> bool; map_del(m, k) -> void; map_keys(m) -> [str]; str(x) -> str; int(x) -> int; float(x) -> float; sqrt(x) -> float; sin(x) -> float; cos(x) -> float; floor(x) -> float; exp(x) -> float; log(x) -> float; pow(a, b) -> float; abs(x) -> float; min(a, b) -> float; max(a, b) -> float; substr(s, a, b) -> str; fmt(x, digits) -> str; clock() -> float; random() -> float; rss_kb() -> int; exit(code) -> void; assert(cond, msg) -> void
+
+**Browser only (`--target js`, `--target wasm`):** text_size(num) -> void; text_width(str) -> float; text_height() -> float; text_input() -> str; text_set(str) -> void; text_clear() -> void; font(str) -> void; mouse_x() -> float; mouse_y() -> float; mouse_clicked() -> bool; image(str, num, num, num, num) -> void; record(num) -> void; gray() -> void; dom_text(id, s) -> void; dom_value(id) -> str; sleep(ms) -> void (JavaScript target only)
+
+**Native window only (`--target windows --gui`, `--target c --gui`):** image_load(str) -> int; image_width(int) -> int; image_height(int) -> int; image_draw(int, num, num) -> void; image_draw_scaled(int, num, num, num, num, bool, bool) -> void; image_draw_part(int, num, num, num, num, num, num, num, num, bool, bool) -> void; image_draw_rot(int, num, num, num, num, num, bool, bool) -> void; image_tint(int, int, int, num) -> void; sound_load(str) -> int; sound_play(int, num) -> void; sound_loop(int, num) -> void; sound_stop(int) -> void; sound_stop_all() -> void; sound_playing(int) -> bool; sound_volume(int, num) -> void; mouse_down(int) -> bool; mouse_clicked(int) -> bool; mouse_in(num, num, num, num) -> bool; clicked_in(num, num, num, num) -> bool; text_width(str) -> int; text_height(str) -> int; text_input() -> str; text_set(str) -> void; text_clear() -> void; hit_rect(num, num, num, num, num, num) -> bool; window_title(str) -> void; fullscreen(bool) -> void; vsync(bool) -> void
+
+**Files, native only (5):** file_read(str) -> str; file_write(str, str) -> bool; file_append(str, str) -> bool; file_exists(str) -> bool; file_delete(str) -> bool
+
+**Media, native, runs ffmpeg at runtime (16):** ffmpeg(str) -> int; image_resize(str, str, int, int) -> bool; image_gray(str, str) -> bool; image_blur(str, str, int) -> bool; image_write(str, int, int, [int]) -> bool; wav_write(str, int, [int]) -> bool; video_trim(str, str, float, float) -> bool; video_speed(str, str, float) -> bool; video_gif(str, str) -> bool; video_audio(str, str) -> bool; video_frame(str, str, float) -> bool; video_title(str, str, str, float) -> bool; video_join(str, str, str) -> bool; video_testsrc(str, float, int, int) -> bool; video_from_frames(str, str, int) -> bool; ai_image(str, str) -> bool
+
+**AI calls, native (4):** ask(str) -> str; ask_int(str) -> int; ask_float(str) -> float; ask_bool(str) -> bool
+
+## Per-target differences that change your code
+
+- `mouse_clicked()` takes no argument on the browser and returns whether a click landed this frame; on the native window it is `mouse_clicked(button: int)`.
+- `text_width(s)` is `float` on the browser and `int` on the native window. `text_height()` on the browser is the current font size in pixels; on the native window `text_height(s)` is the height of one line of that string. Do not use one where the other is meant.
+- `text_size(px)` exists on the browser only. The native window draws in one fixed-width font, so a program that sets a text size will not build for the window.
+- Assets are separate files at runtime on the native window: `image_load("hero.png")` needs `hero.png` beside the program, or `--embed hero.png` on the build line to put it inside the .exe.
+- The browser and the native window both loop with `frame(update)`, where `fn update(dt: float)` is your function. There is one `frame()` per program.
+- `dom_text`/`dom_value` do not exist on the native targets, `file_*` do not exist on the web targets, and `sleep` is JavaScript only.
+
+## What does not exist
+
+No imports or modules (one file is one program). No sets. No map literals and no `m[k]` indexing; use the six `map_*` built-ins. No closures inside closures and no recursive closures. No `async`/`await` on the native or wasm targets, only the JavaScript target. No `index_of` and no string indexing; use `substr`. No trait default methods, no associated types, no generic structs. No exceptions: a runtime error stops the program with a line number. No `match` as an expression and no pattern guards. No standard library: if a function is not in the list above, it does not exist.
+
+## Example 1: hello, a native program and a page
+
+    # avelrik build hello.avk --target js -o hello.js && node hello.js
+    print("hello, avelrik")
+    let xs = [3, 1, 4]
+    var total = 0
+    for x in xs { total = total + x }
+    print("sum = {total}")
+
+    fn area(w: float, h: float) -> float { return w * h }
+    print("area = {fmt(area(2.0, 3.5), 2)}")
+
+Prints `hello, avelrik`, `sum = 8`, `area = 7.00`.
+
+## Example 2: a browser canvas game loop with input
+
+    # avelrik build canvas.avk --target wasm --gui -o canvas.html
+    canvas(320, 240)
+    var x = 160.0
+    var y = 120.0
+
+    fn update(dt: float) {
+      if key("ArrowLeft") { x = x - 140.0 * dt }
+      if key("ArrowRight") { x = x + 140.0 * dt }
+      if key("ArrowUp") { y = y - 140.0 * dt }
+      if key("ArrowDown") { y = y + 140.0 * dt }
+      clear()
+      fill("#101828")
+      rect(0.0, 0.0, 320.0, 240.0)
+      fill("#4ade80")
+      circle(x, y, 12.0)
+      if mouse_clicked() {
+        fill("#f87171")
+        circle(mouse_x(), mouse_y(), 8.0)
+      }
+      fill("#e2e8f0")
+      text("arrows move, click to stamp", 8.0, 20.0)
+    }
+
+    frame(update)
+
+`--gui` writes one self-contained .html page with the program inside it.
+
+## Example 3: a native window with an image and a sound
+
+    # avelrik build window.avk --target windows --gui \
+    #   --embed hero.png,blip.wav -o window.exe
+    canvas(320, 180)
+    window_title("Avelrik window")
+    vsync(true)
+
+    let hero = image_load("hero.png")
+    let blip = sound_load("blip.wav")
+    var x = 100.0
+
+    fn update(dt: float) {
+      if key("ArrowRight") { x = x + 120.0 * dt }
+      if key("ArrowLeft") { x = x - 120.0 * dt }
+      if key_pressed(" ") { sound_play(blip, 1) }
+      if mouse_clicked(0) { sound_play(blip, 1) }
+      clear()
+      fill(rgb(18, 24, 40))
+      rect(0.0, 0.0, 320.0, 180.0)
+      image_draw(hero, x, 100.0)
+      fill("white")
+      text("space or click plays a sound", 8.0, 16.0)
+    }
+
+    frame(update)
+
+## Example 4: a file and media job
+
+    # avelrik build job.avk --target c -o job && gcc -O2 job.c -o job -lm
+    let report = "report.txt"
+    file_write(report, "alpha\nbeta\n")
+    file_append(report, "gamma\n")
+    let back = file_read(report)
+    print("report is {len(back)} characters")
+    print("first letter is {substr(back, 0, 1)}")
+    if file_exists("photo.png") {
+      image_resize("photo.png", "small.png", 160, 120)
+      print("resized photo.png")
+    }
+    file_delete(report)
+
+## Before you answer, check
+
+1. Every function you call appears in the built-in list, on the target the user asked for.
+2. Every `match` covers every variant or ends with `_`.
+3. No `m[k]`, no imports, no `async` outside the JavaScript target, no string indexing.
+4. Loops use `frame(update)` for anything animated, not your own infinite loop.

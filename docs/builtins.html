@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik built-ins reference: every built-in with its signature</title>
+<meta name="description" content="Every Avelrik built-in with its signature and what it does, grouped by core, canvas, native window, files, media and AI calls.">
+<link rel="canonical" href="https://avelrik.github.io/docs/builtins.html">
+<link rel="stylesheet" href="/style.css">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/install.html">Install</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html" aria-current="page">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/for-ai">For AI</a></nav></div></header>
+<main>
+<h1>Built-ins</h1>
+<p class="lede">Every built-in the compiler knows about, read at build time from the compiler's own tables and from the type checker, so this list cannot drift from what the language accepts: <b>105 built-in names</b>, in 113 rows.</p>
+<p class="lede">Per target: 33 in the core, on every target, +25 for the browser canvas, +30 for the native window, +5 for native files, +16 for media, +4 for AI calls. Those add up to more than 105 because a name that exists on two targets gets a row on each, with the signature that target takes: mouse_clicked (web and window), text_width (web and window), rect_outline (web and window), key_pressed (web and window), text_input (web and window), text_set (web and window), text_clear (web and window), text_height (web and window). Where that happens the two rows can mean different things, so read the row for the target you are building for.</p>
+<h2>Core</h2>
+<p>Every backend accepts these unless the note says otherwise.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">print(values...) -&gt; void</td><td>Writes its arguments to the console, separated by a space, then a newline.</td></tr>
+<tr><td class="sig">len(x) -&gt; int</td><td>Length of a string, an array or a map. On a string it counts code points, the same on every target: a five-letter Arabic word is 5, and an emoji that is one code point counts once. A code point is not a grapheme cluster, so a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one.</td></tr>
+<tr><td class="sig">push(a: [T], v: T) -&gt; void</td><td>Appends one value to the end of an array.</td></tr>
+<tr><td class="sig">pop(a: [T]) -&gt; T</td><td>Removes and returns the last value. Popping an empty array is a runtime error.</td></tr>
+<tr><td class="sig">map_new() -&gt; map[K, V]</td><td>An empty map. The type has to be declared: <code>let m: map[str, int] = map_new()</code>.</td></tr>
+<tr><td class="sig">map_set(m, k, v) -&gt; void</td><td>Puts a value at a key, replacing what was there.</td></tr>
+<tr><td class="sig">map_get(m, k) -&gt; V</td><td>The value at a key, or the value type's zero when the key is missing.</td></tr>
+<tr><td class="sig">map_has(m, k) -&gt; bool</td><td>Whether the map holds that key.</td></tr>
+<tr><td class="sig">map_del(m, k) -&gt; void</td><td>Removes a key if it is there.</td></tr>
+<tr><td class="sig">map_keys(m) -&gt; [K]</td><td>Every key. The order is not part of the language, so sort it when order matters.</td></tr>
+<tr><td class="sig">str(x) -&gt; str</td><td>Turns an int, float, bool or str into a string.</td></tr>
+<tr><td class="sig">int(x) -&gt; int</td><td>Truncates a float toward zero, or parses a string as an integer.</td></tr>
+<tr><td class="sig">float(x) -&gt; float</td><td>Widens an int, or parses a string as a float.</td></tr>
+<tr><td class="sig">sqrt(x: float) -&gt; float</td><td>Square root.</td></tr>
+<tr><td class="sig">sin(x: float) -&gt; float</td><td>Sine, in radians.</td></tr>
+<tr><td class="sig">cos(x: float) -&gt; float</td><td>Cosine, in radians.</td></tr>
+<tr><td class="sig">floor(x: float) -&gt; float</td><td>Rounds down.</td></tr>
+<tr><td class="sig">exp(x: float) -&gt; float</td><td>e to the power x.</td></tr>
+<tr><td class="sig">log(x: float) -&gt; float</td><td>Natural logarithm.</td></tr>
+<tr><td class="sig">pow(a: float, b: float) -&gt; float</td><td>a to the power b.</td></tr>
+<tr><td class="sig">abs(x: float) -&gt; float</td><td>Absolute value.</td></tr>
+<tr><td class="sig">min(a: float, b: float) -&gt; float</td><td>The smaller of two numbers.</td></tr>
+<tr><td class="sig">max(a: float, b: float) -&gt; float</td><td>The larger of two numbers.</td></tr>
+<tr><td class="sig">substr(s: str, a: int, b: int) -&gt; str</td><td>The characters from code point a up to but not including b, counted the same way as len on every target.</td></tr>
+<tr><td class="sig">fmt(x: float, digits: int) -&gt; str</td><td>A float written with a fixed number of decimals.</td></tr>
+<tr><td class="sig">clock() -&gt; float</td><td>Seconds since the program started, for timing.</td></tr>
+<tr><td class="sig">random() -&gt; float</td><td>A pseudo-random number from 0 up to 1.</td></tr>
+<tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. JavaScript and WebAssembly only.</td></tr>
+<tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. JavaScript and WebAssembly only.</td></tr>
+<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. JavaScript only.</td></tr>
+<tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process in JavaScript.</td></tr>
+<tr><td class="sig">exit(code: int) -&gt; void</td><td>Stops the program with that exit code.</td></tr>
+<tr><td class="sig">assert(cond: bool, msg: str) -&gt; void</td><td>Stops the program with that message when cond is false.</td></tr>
+</tbody></table>
+<h2>Canvas and browser</h2>
+<p>The canvas: accepted by <code>--target js</code> and <code>--target wasm</code>, and with <code>--gui</code> the same calls draw into a native window.</p>
+<p>The text field is real: one line of text with an insertion point. <code>text_input()</code> reads the buffer, <code>text_set(s)</code> replaces it and puts the insertion point at the end, <code>text_clear()</code> empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with <code>text_width</code>. <code>text_height()</code> on this target is the font size in pixels, not the height of a line of text. <code>len()</code> of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.</p>
+<p><code>font(url)</code> loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">canvas(num, num) -&gt; void</td><td>Sets the canvas size in pixels and opens it. Every drawing call after this draws into it.</td></tr>
+<tr><td class="sig">clear() -&gt; void</td><td>Clears the whole canvas.</td></tr>
+<tr><td class="sig">fill(str) -&gt; void</td><td>Sets the colour for the drawing calls that follow, as any CSS colour: fill("red"), fill("#0f0"), fill("rgb(20,40,90)").</td></tr>
+<tr><td class="sig">rgb(num, num, num) -&gt; str</td><td>Builds a CSS colour string from red, green and blue, 0 to 255, for fill().</td></tr>
+<tr><td class="sig">rect(num, num, num, num) -&gt; void</td><td>Fills a rectangle at x, y with width w and height h.</td></tr>
+<tr><td class="sig">circle(num, num, num) -&gt; void</td><td>Fills a circle at cx, cy with radius r.</td></tr>
+<tr><td class="sig">line(num, num, num, num) -&gt; void</td><td>Draws a line from x1, y1 to x2, y2 in the current colour.</td></tr>
+<tr><td class="sig">text(str, num, num) -&gt; void</td><td>Draws a string at x, y in the current colour, at the current text size.</td></tr>
+<tr><td class="sig">key(str) -&gt; bool</td><td>Whether that key is down this frame, by name: "ArrowLeft", "Space", "Enter", or a single character.</td></tr>
+<tr><td class="sig">mouse_x() -&gt; float</td><td>The pointer's x position in canvas pixels.</td></tr>
+<tr><td class="sig">mouse_y() -&gt; float</td><td>The pointer's y position in canvas pixels.</td></tr>
+<tr><td class="sig">gray() -&gt; void</td><td>Makes the canvas greyscale, so a drawing can be checked without colour.</td></tr>
+<tr><td class="sig">mouse_clicked() -&gt; bool</td><td>True on the frame a click lands in the canvas, then false. This target has one button, so there is no button argument.</td></tr>
+<tr><td class="sig">text_width(str) -&gt; float</td><td>How wide that string draws in the current font, in pixels, as the browser measures it. This is what centres text on the canvas.</td></tr>
+<tr><td class="sig">rect_outline(num, num, num, num, num) -&gt; void</td><td>Draws the border of a rectangle and leaves the inside alone.</td></tr>
+<tr><td class="sig">text_size(num) -&gt; void</td><td>The text size in canvas pixels. It is 20 until a program asks for another size.</td></tr>
+<tr><td class="sig">key_pressed(str) -&gt; bool</td><td>True on the one frame that key goes down, not for every frame it is held.</td></tr>
+<tr><td class="sig">text_input() -&gt; str</td><td>The text field's buffer, as it stands right now.</td></tr>
+<tr><td class="sig">text_set(str) -&gt; void</td><td>Replaces the field's text and puts the insertion point at the end.</td></tr>
+<tr><td class="sig">text_clear() -&gt; void</td><td>Empties the field and drops any input composition in progress.</td></tr>
+<tr><td class="sig">text_height() -&gt; float</td><td>The current font size in pixels, as last set by text_size. It is the size, not the height of a line of text: measure a line with <code>text_width</code> and your own leading.</td></tr>
+<tr><td class="sig">font(str) -&gt; void</td><td>Loads a font file from a URL and draws text with it from then on. The load is asynchronous, so the first frames use the default face and the switch happens on the frame it lands; text already drawn keeps the face it had. A missing or broken file leaves the default face and throws nothing. It returns nothing and caches per URL, so loading the same file twice costs nothing. It sets the face for every string drawn after the call, so one page can mix a display face with a body face. Only the face is chosen: no weight, no style, no fallback chain you control beyond sans-serif. Browser targets only; there is no native equivalent.</td></tr>
+<tr><td class="sig">record(num) -&gt; void</td><td>Records that many seconds of the canvas to a video file.</td></tr>
+<tr><td class="sig">image(str, num, num, num, num) -&gt; void</td><td>Draws an image file at x, y at width w and height h.</td></tr>
+<tr><td class="sig">frame(update) -&gt; void</td><td>Calls fn update(dt: float) once per animation frame, with the seconds since the last one. It is the last line of a canvas program.</td></tr>
+</tbody></table>
+<h2>Native window</h2>
+<p>The native window, from <code>--target windows --gui</code> or <code>--target c --gui</code>. These need a C toolchain.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">image_load(str) -&gt; int</td><td>Reads a PNG and returns a handle for it, or -1 when the file cannot be read.</td></tr>
+<tr><td class="sig">image_width(int) -&gt; int</td><td>The width of a loaded image in pixels.</td></tr>
+<tr><td class="sig">image_height(int) -&gt; int</td><td>The height of a loaded image in pixels.</td></tr>
+<tr><td class="sig">image_draw(int, num, num) -&gt; void</td><td>Draws a loaded image at x, y at its own size.</td></tr>
+<tr><td class="sig">image_draw_scaled(int, num, num, num, num, bool, bool) -&gt; void</td><td>Draws a loaded image into a rectangle, optionally flipped on either axis.</td></tr>
+<tr><td class="sig">image_draw_part(int, num, num, num, num, num, num, num, num, bool, bool) -&gt; void</td><td>Draws one rectangle of a loaded image into a destination rectangle: one frame of a sprite sheet.</td></tr>
+<tr><td class="sig">image_draw_rot(int, num, num, num, num, num, bool, bool) -&gt; void</td><td>Draws a loaded image turned clockwise by degrees around the point cx, cy.</td></tr>
+<tr><td class="sig">sound_load(str) -&gt; int</td><td>Reads a WAV file and returns a handle for it.</td></tr>
+<tr><td class="sig">sound_play(int, num) -&gt; void</td><td>Plays a loaded sound once, at a volume from 0 to 1.</td></tr>
+<tr><td class="sig">sound_loop(int, num) -&gt; void</td><td>Plays a loaded sound over and over until it is stopped.</td></tr>
+<tr><td class="sig">sound_stop(int) -&gt; void</td><td>Stops one channel.</td></tr>
+<tr><td class="sig">sound_stop_all() -&gt; void</td><td>Stops every channel at once.</td></tr>
+<tr><td class="sig">sound_playing(int) -&gt; bool</td><td>Whether that sound is still playing.</td></tr>
+<tr><td class="sig">sound_volume(int, num) -&gt; void</td><td>Changes the volume of a playing sound, 0 to 1.</td></tr>
+<tr><td class="sig">mouse_down(int) -&gt; bool</td><td>Whether that mouse button is held: 0 is left, 1 right, 2 middle.</td></tr>
+<tr><td class="sig">mouse_clicked(int) -&gt; bool</td><td>True when the given button goes down. The window target takes the button number; the browser target does not.</td></tr>
+<tr><td class="sig">mouse_in(num, num, num, num) -&gt; bool</td><td>Whether the pointer is inside that rectangle.</td></tr>
+<tr><td class="sig">clicked_in(num, num, num, num) -&gt; bool</td><td>Whether the left button went down inside that rectangle this frame.</td></tr>
+<tr><td class="sig">key_pressed(str) -&gt; bool</td><td>True on the one frame that key goes down, not for every frame it is held.</td></tr>
+<tr><td class="sig">rect_outline(num, num, num, num, num) -&gt; void</td><td>Draws the border of a rectangle and leaves the inside alone.</td></tr>
+<tr><td class="sig">text_width(str) -&gt; int</td><td>How wide that string draws in the window's font, in pixels. The window font is fixed width, so this is the character count times the cell width.</td></tr>
+<tr><td class="sig">text_height(str) -&gt; int</td><td>The height in pixels of one line of that string in the window's font.</td></tr>
+<tr><td class="sig">text_input() -&gt; str</td><td>The characters typed since the last call.</td></tr>
+<tr><td class="sig">text_set(str) -&gt; void</td><td>Replaces the text field's contents.</td></tr>
+<tr><td class="sig">text_clear() -&gt; void</td><td>Empties the text field.</td></tr>
+<tr><td class="sig">hit_rect(num, num, num, num, num, num) -&gt; bool</td><td>The point-in-rectangle test every menu needs: px counts from x up to but not including x + w.</td></tr>
+<tr><td class="sig">window_title(str) -&gt; void</td><td>Sets the window's title.</td></tr>
+<tr><td class="sig">fullscreen(bool) -&gt; void</td><td>Switches between a window of the canvas size and a borderless window over the whole monitor.</td></tr>
+<tr><td class="sig">vsync(bool) -&gt; void</td><td>Waits for the display at the end of each frame. It is on by default.</td></tr>
+<tr><td class="sig">image_tint(int, int, int, num) -&gt; void</td><td>Multiplies the colour of the image draws that follow. Alpha runs 0 to 1, and 1.0 leaves them untouched.</td></tr>
+</tbody></table>
+<h2>Files</h2>
+<p>Plain files. Native builds only: the JavaScript and WebAssembly targets reject them, because a page has no file system.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">file_read(str) -&gt; str</td><td>The whole file as a string, or an empty string when it cannot be read.</td></tr>
+<tr><td class="sig">file_write(str, str) -&gt; bool</td><td>Writes the string to that path, replacing what was there. True when it worked.</td></tr>
+<tr><td class="sig">file_append(str, str) -&gt; bool</td><td>Adds the string to the end of the file.</td></tr>
+<tr><td class="sig">file_exists(str) -&gt; bool</td><td>Whether that file is there.</td></tr>
+<tr><td class="sig">file_delete(str) -&gt; bool</td><td>Deletes that file.</td></tr>
+</tbody></table>
+<h2>Media</h2>
+<p>These shell out to ffmpeg, so ffmpeg has to be installed and on PATH.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">ffmpeg(str) -&gt; int</td><td>Runs ffmpeg with those arguments and returns its exit code.</td></tr>
+<tr><td class="sig">image_resize(str, str, int, int) -&gt; bool</td><td>Writes a resized copy of an image.</td></tr>
+<tr><td class="sig">image_gray(str, str) -&gt; bool</td><td>Writes a greyscale copy of an image.</td></tr>
+<tr><td class="sig">image_blur(str, str, int) -&gt; bool</td><td>Writes a blurred copy of an image, with that radius.</td></tr>
+<tr><td class="sig">image_write(str, int, int, [int) -&gt; bool</td><td>Writes a PNG, or a PPM for a .ppm path, from a flat [int] array of w*h*3 RGB values. Native builds only.</td></tr>
+<tr><td class="sig">wav_write(str, int, [int) -&gt; bool</td><td>Writes a 16-bit mono WAV from an [int] array of samples. Native builds only.</td></tr>
+<tr><td class="sig">video_trim(str, str, float, float) -&gt; bool</td><td>Cuts the seconds between start and end into a new file.</td></tr>
+<tr><td class="sig">video_speed(str, str, float) -&gt; bool</td><td>Writes the video played at a different speed.</td></tr>
+<tr><td class="sig">video_gif(str, str) -&gt; bool</td><td>Writes the video as a GIF.</td></tr>
+<tr><td class="sig">video_audio(str, str) -&gt; bool</td><td>Extracts the audio track of a video.</td></tr>
+<tr><td class="sig">video_frame(str, str, float) -&gt; bool</td><td>Writes the frame at that second as an image.</td></tr>
+<tr><td class="sig">video_title(str, str, str, float) -&gt; bool</td><td>Writes the video with that text drawn over it for some seconds.</td></tr>
+<tr><td class="sig">video_join(str, str, str) -&gt; bool</td><td>Joins two videos into one file.</td></tr>
+<tr><td class="sig">video_testsrc(str, float, int, int) -&gt; bool</td><td>Writes a generated test pattern.</td></tr>
+<tr><td class="sig">video_from_frames(str, str, int) -&gt; bool</td><td>Encodes numbered frames into a video at that frame rate.</td></tr>
+<tr><td class="sig">ai_image(str, str) -&gt; bool</td><td>Asks a free public image service for a picture and writes it to that path.</td></tr>
+</tbody></table>
+<h2>AI calls</h2>
+<p>One call each. The typed ones re-ask up to three times until the answer parses.</p>
+<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">ask(str) -&gt; str</td><td>Asks the model and returns its answer as a string.</td></tr>
+<tr><td class="sig">ask_int(str) -&gt; int</td><td>Asks the model and parses the answer as an integer, re-asking up to three times.</td></tr>
+<tr><td class="sig">ask_float(str) -&gt; float</td><td>Asks the model and parses the answer as a float, re-asking up to three times.</td></tr>
+<tr><td class="sig">ask_bool(str) -&gt; bool</td><td>Asks the model and parses the answer as a bool, re-asking up to three times.</td></tr>
+</tbody></table>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.0.0, built from commit f4d85a1. This site is generated by a Avelrik program and served as plain files: no cookies, no analytics, no scripts, nothing loaded from another host.</p><p><a href="/for-ai">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
