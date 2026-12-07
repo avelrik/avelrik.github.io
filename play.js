@@ -1,0 +1,103 @@
+/* /play.html's own script.
+   The compiler is site/assets/compiler-bundle.js, loaded by this page. It runs
+   here, in the visitor's browser: nothing typed in the box is uploaded, and no
+   request leaves this host. */
+(function () {
+  'use strict';
+
+  var codeEl = document.getElementById('play-code');
+  var runEl = document.getElementById('play-run');
+  var outEl = document.getElementById('play-out');
+  var stageEl = document.getElementById('play-stage');
+  var statusEl = document.getElementById('play-status');
+  var dlEl = document.getElementById('play-download');
+  var lastUrl = null;
+
+  /* Runs inside the sandboxed frame, before the compiled program. It reports
+     what the program printed, and hands a recording back to this page instead
+     of letting the frame try to download it (a sandboxed frame cannot). */
+  var HARNESS = [
+    '(function () {',
+    '  function post(m) { try { parent.postMessage(m, "*"); } catch (e) {} }',
+    '  function out() { var o = document.getElementById("avelrik-out"); return o ? o.textContent : ""; }',
+    '  function report() { post({ type: "avelrik-out", text: out(), draws: !!document.querySelector("canvas") }); }',
+    '  var click = HTMLAnchorElement.prototype.click;',
+    '  HTMLAnchorElement.prototype.click = function () {',
+    '    if (this.download && this.href && this.href.indexOf("blob:") === 0) {',
+    '      var name = this.download;',
+    '      fetch(this.href).then(function (r) { return r.blob(); }).then(function (b) {',
+    '        post({ type: "avelrik-recording", blob: b, name: name, size: b.size });',
+    '      }).catch(function (e) { post({ type: "avelrik-error", text: "the recording could not be handed over: " + e }); });',
+    '      return;',
+    '    }',
+    '    return click.call(this);',
+    '  };',
+    '  window.addEventListener("error", function (e) { post({ type: "avelrik-error", text: e.message }); });',
+    '  window.addEventListener("unhandledrejection", function (e) {',
+    '    post({ type: "avelrik-error", text: String((e.reason && e.reason.message) || e.reason) });',
+    '  });',
+    '  report();',
+    '  setTimeout(report, 200);',
+    '  setTimeout(report, 1200);',
+    '})();'
+  ].join('\n');
+
+  function say(text, cls) {
+    outEl.textContent = text;
+    outEl.className = cls || '';
+    outEl.hidden = text === '';
+  }
+
+  function run() {
+    var t0, t1, html;
+    if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+    dlEl.hidden = true;
+    say('', '');
+    statusEl.textContent = 'compiling...';
+    t0 = performance.now();
+    try {
+      html = window.AvelrikPlayground.compile(codeEl.value, 'web', { title: 'Avelrik playground' });
+    } catch (e) {
+      statusEl.textContent = '';
+      say(e && e.message ? String(e.message) : String(e), 'bad');
+      return;
+    }
+    t1 = performance.now();
+    statusEl.textContent = 'compiled in ' + (t1 - t0).toFixed(0) + ' ms, running in the frame below';
+    stageEl.srcdoc = html.replace('</body>', '<script>' + HARNESS + '<\/script></body>');
+  }
+
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (ev.source !== stageEl.contentWindow) { return; }
+    if (d.type === 'avelrik-out') {
+      if (d.text) { say(d.text, ''); }
+      else if (d.draws) { say('The program is drawing in the frame below. It printed nothing.', 'note'); }
+      else { say('The program printed nothing.', 'note'); }
+    } else if (d.type === 'avelrik-error') {
+      say(String(d.text), 'bad');
+      statusEl.textContent = 'the program stopped';
+    } else if (d.type === 'avelrik-recording') {
+      lastUrl = URL.createObjectURL(d.blob);
+      dlEl.href = lastUrl;
+      dlEl.download = d.name || 'avelrik.webm';
+      dlEl.textContent = 'Save the recording: ' + (d.name || 'avelrik.webm') + ', ' +
+        (d.size / 1048576).toFixed(1) + ' MB';
+      dlEl.hidden = false;
+      statusEl.textContent = 'recording ready';
+    }
+  });
+
+  runEl.addEventListener('click', run);
+
+  var buttons = document.querySelectorAll('[data-example]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function () {
+      var src = document.getElementById('example-' + this.getAttribute('data-example'));
+      if (src) { codeEl.value = src.textContent.replace(/^\n/, ''); }
+    });
+  }
+
+  var first = document.getElementById('example-text');
+  if (first) { codeEl.value = first.textContent.replace(/^\n/, ''); }
+})();
