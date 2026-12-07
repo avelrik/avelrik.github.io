@@ -28,6 +28,15 @@ let SETUP_BYTES = "960265"
 let INSTALLED_MB = "11"
 let COMMIT = "db9bd17"
 
+# The promo film: the file base name under /media/ (promo-1080.mp4, promo-720.mp4,
+# promo-poster.jpg), the length in whole seconds, and the program that rendered it.
+# Empty PROMO means no promo section on the home page at all, which is the state
+# until the rendered film exists.
+let PROMO = ""
+let PROMO_SECS = "12"
+let PROMO_SRC = "media/promo/promo.avk"
+let PROMO_COMMIT = ""
+
 # The file actually served at /download/. It is now the Avelrik-named 1.0.0
 # build, so the two notes below are empty and no warning appears anywhere.
 # If the download ever falls behind the release again, write the admission here:
@@ -815,8 +824,29 @@ fn outputs_list() -> str {
   return t
 }
 
+# The promo section: a silent, looping film rendered by the language itself.
+# It sits under the download button, never above it, and the poster means the
+# page paints an image while the film is still loading. No script is involved:
+# muted, loop and playsinline are attributes the browser honours on their own.
+fn promo_block() -> str {
+  if len(PROMO) == 0 { return "" }
+  var b = "<section class=\"promo\">\n"
+  b = b + "<video controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.jpg\" aria-label=\"" + NAME + " promo film, silent\">\n"
+  b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\" media=\"(max-width: 760px)\">\n"
+  b = b + "<source src=\"/media/promo-1080.mp4\" type=\"video/mp4\">\n"
+  b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
+  b = b + "</video>\n"
+  var cap = "<p class=\"cap\">Silent, " + PROMO_SECS + " seconds, rendered by " + NAME + " itself: every frame comes from <code>" + PROMO_SRC + "</code>"
+  if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
+  cap = cap + ", and ffmpeg only encodes the frames.</p>\n"
+  b = b + cap
+  b = b + "</section>\n"
+  return b
+}
+
 fn page_index() -> Page {
   var b = hero()
+  b = b + promo_block()
   b = b + "<pre><code>" + esc(sample_code()) + "</code></pre>\n"
   b = b + md("Save that as `fib.ql` and run it with `qalam run fib.ql`. The same file makes any of these.\n\n# What you get\n\nOne file, five outputs. Every one of them comes from the same checked syntax tree, so the language you write does not change between them; which built-ins each output has is on the [built-ins page](/docs/builtins.html). The flag that picks each one is on the [command line page](/docs/cli.html).\n")
   b = b + outputs_list()

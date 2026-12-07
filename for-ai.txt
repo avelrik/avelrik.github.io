@@ -79,7 +79,13 @@ Exact signatures. `num` means int or float. Anything not in this list does not e
 
 ## What does not exist
 
-No imports or modules (one file is one program). No sets. No map literals and no `m[k]` indexing; use the six `map_*` built-ins. No closures inside closures and no recursive closures. No `async`/`await` on the native or wasm targets, only the JavaScript target. No `index_of` and no string indexing; use `substr`. No trait default methods, no associated types, no generic structs. No exceptions: a runtime error stops the program with a line number. No `match` as an expression and no pattern guards. No standard library: if a function is not in the list above, it does not exist.
+No imports or modules (one file is one program). No sets. No map literals and no `m[k]` indexing; use the six `map_*` built-ins. No closures inside closures and no recursive closures. No `async`/`await` on the native or wasm targets, only the JavaScript target. No `index_of` and no string indexing; use `substr`. No trait default methods, no associated types, no generic structs. No exceptions: a runtime error stops the program with a line number. No `match` as an expression and no pattern guards. No `if` as an expression: declare the variable first and assign inside the branches. No standard library: if a function is not in the list above, it does not exist.
+
+The idiom instead of an if-expression:
+
+    let score = 82
+    var status = "failed"
+    if score >= 70 { status = "passed" }
 
 ## Example 1: hello, a native program and a page
 
