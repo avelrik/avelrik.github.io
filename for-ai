@@ -89,11 +89,17 @@ No imports or modules (one file is one program). No sets. No map literals and no
     var total = 0
     for x in xs { total = total + x }
     print("sum = {total}")
+    let under = total < 10
+    print("under ten: {under}")
+
+    struct Pair { a: int, b: int }
+    let pair = Pair { a: 3, b: 4 }
+    print("pair {pair.a} and {pair.b}")
 
     fn area(w: float, h: float) -> float { return w * h }
     print("area = {fmt(area(2.0, 3.5), 2)}")
 
-Prints `hello, avelrik`, `sum = 8`, `area = 7.00`.
+Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7.00`.
 
 ## Example 2: a browser canvas game loop with input
 
