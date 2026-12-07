@@ -35,8 +35,8 @@ let COMMIT = "db9bd17"
 let PROMO = "promo"
 let PROMO_SECS = "13.5"
 let PROMO_FRAMES = "405"
-let PROMO_SRC = ""
-let PROMO_COMMIT = ""
+let PROMO_SRC = "media/promo/promo.avk"
+let PROMO_COMMIT = "4fe13bb"
 # where the audio track came from, in one sentence, and empty until the compiler
 # agent confirms it: the page must not guess about the sound
 let PROMO_AUDIO = "The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language."

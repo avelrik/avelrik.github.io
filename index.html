@@ -36,7 +36,7 @@
 <source src="/media/promo-720.mp4" type="video/mp4">
 Your browser does not play video. <a href="/media/promo-1080.mp4">Open the film</a>.
 </video>
-<p class="cap">13.5 seconds, 405 frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in Avelrik itself, and ffmpeg only encodes them. The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language. The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href="/media/promo-1080.mp4" download>1080p master</a> is the same film at full size.</p>
+<p class="cap">13.5 seconds, 405 frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in Avelrik itself: the frames come from <code>media/promo/promo.avk</code> at commit 4fe13bb, and ffmpeg only encodes them. The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language. The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href="/media/promo-1080.mp4" download>1080p master</a> is the same film at full size.</p>
 </section>
 <pre><code>fn fib(n: int) -&gt; int {
   if n &lt; 2 { return n }
