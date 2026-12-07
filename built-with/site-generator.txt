@@ -257,10 +257,10 @@ fn page_url(p: Page) -> str {
   return BASE + "/" + p.path
 }
 
-# the link preview for the page the film sits on is the film's own card
+# one card for every page: a frame from the film says more in a chat list than a
+# code panel, and a preview should look like the same site everywhere
 fn og_image(p: Page) -> str {
-  if p.path == "index.html" and len(PROMO) > 0 { return BASE + "/og-promo.png" }
-  return BASE + "/og-1.png"
+  return BASE + "/og-promo.png"
 }
 
 fn layout(p: Page) -> str {
@@ -936,7 +936,7 @@ fn page_builtwith() -> Page {
   b = b + "<p class=\"cap\">One frame of rig.avk, rendered by that program.</p>\n"
   b = b + md("What it is not: a finished figure. Flat shaded capsules, the joint discs are visible, no hands, feet, skin or cloth, no walk cycle, and it is 480x400. image_draw_rot is a native-only built-in.\n")
 
-  b = b + md("# The language's own test suite\n\n295 checks, 0 failures with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran on a machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped.\n\nThe tests live in `tests/`, one directory per group, each with its own runner.\n")
+  b = b + md("# The language's own test suite\n\n295 checks, 0 failures on the release commit, with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran again on a build machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped. None of this runs in your browser: the counts come from the language's own suite at that commit.\n\nThe tests live in `tests/`, one directory per group, each with its own runner.\n")
 
   b = b + md("# The limits this page is under\n\n* The APK has never run on a device or an emulator. It builds and its 15 checks pass, and that is all.\n* No part of this has run on a real Windows machine: the window tests run under wine.\n* Audio playback through a sound card has not been tested.\n* The render numbers are offline render cost on one small machine. There is no comparison with another language here, and nothing about who uses this one.\n")
 

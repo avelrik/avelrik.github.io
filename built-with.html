@@ -11,7 +11,7 @@
 <meta property="og:title" content="Built with Avelrik: the programs, and the file behind each one">
 <meta property="og:description" content="What has actually been written in Avelrik: this site's own generator, a pixel scene renderer with measured frame times, a 15 second film, a jointed rig, and the test suite, each one named by file.">
 <meta property="og:url" content="https://avelrik.github.io/built-with.html">
-<meta property="og:image" content="https://avelrik.github.io/og-1.png">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -19,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Built with Avelrik: the programs, and the file behind each one">
 <meta name="twitter:description" content="What has actually been written in Avelrik: this site's own generator, a pixel scene renderer with measured frame times, a 15 second film, a jointed rig, and the test suite, each one named by file.">
-<meta name="twitter:image" content="https://avelrik.github.io/og-1.png">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css">
 <meta name="generator" content="Avelrik">
 </head>
@@ -57,7 +57,7 @@
 <p class="cap">One frame of rig.avk, rendered by that program.</p>
 <p>What it is not: a finished figure. Flat shaded capsules, the joint discs are visible, no hands, feet, skin or cloth, no walk cycle, and it is 480x400. image_draw_rot is a native-only built-in.</p>
 <h2>The language's own test suite</h2>
-<p>295 checks, 0 failures with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran on a machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped.</p>
+<p>295 checks, 0 failures on the release commit, with every toolchain installed: core 84 (the same programs on the native and page backends, output compared byte for byte), module 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count. After the rename to page, source, native and module the same suites ran again on a build machine without a cross compiler: core 84, module 31, opt 25, async 6 and gui 61 green, with 3 window checks skipped. None of this runs in your browser: the counts come from the language's own suite at that commit.</p>
 <p>The tests live in <code>tests/</code>, one directory per group, each with its own runner.</p>
 <h2>The limits this page is under</h2>
 <ul>
