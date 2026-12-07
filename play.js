@@ -41,7 +41,7 @@
     '  window.addEventListener("unhandledrejection", function (e) {',
     '    post({ type: "avelrik-error", text: String((e.reason && e.reason.message) || e.reason) });',
     '  });',
-    '  report();',
+    '  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", report); } else { report(); }',
     '  setTimeout(report, 200);',
     '  setTimeout(report, 1200);',
     '})();'
@@ -69,7 +69,7 @@
     }
     t1 = performance.now();
     statusEl.textContent = 'compiled in ' + (t1 - t0).toFixed(0) + ' ms, running in the frame below';
-    stageEl.srcdoc = html.replace('</body>', '<script>' + HARNESS + '<\/script></body>');
+    stageEl.srcdoc = html.replace('</head>', '<script>' + HARNESS + '<\/script></head>');
   }
 
   window.addEventListener('message', function (ev) {
