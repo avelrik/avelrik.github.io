@@ -523,6 +523,10 @@ A polygon budget: spec_box, spec_cyl, spec_sphere, spec_blade describe a body
 without building it, model_faces counts it at four detail levels, build_specs
 builds the highest level that fits a target face count.
 
+Reading a .obj back is the slow part: obj_parse on an 8.8 MB file of 138,444
+faces had not finished after 100 seconds. Import small meshes; build big ones
+with the primitives. A faster read path is coming.
+
 Handing a file to the user: download_text(name, text) and download_bytes(name,
 [int]). On the native and Node builds they write the file and return true; in a
 browser they offer it as a download, which is how a playground program saves the
