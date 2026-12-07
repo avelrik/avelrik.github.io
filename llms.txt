@@ -9,7 +9,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [The language](https://avelrik.github.io/docs/language.html): the full language reference in one page.
 * [Built-ins](https://avelrik.github.io/docs/builtins.html): all 105 built-in names with signatures.
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
-* [for-ai](https://avelrik.github.io/for-ai): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
+* [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
 * [Install](https://avelrik.github.io/install.html): the Windows setup and what it needs.
 * [llms-full.txt](https://avelrik.github.io/llms-full.txt): this whole reference as plain text, no HTML.
 
