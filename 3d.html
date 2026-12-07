@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D models in Avelrik: points, faces, five primitives, .obj</title>
+<meta name="description" content="How to build a 3D model in Avelrik: a point is three numbers, a part is points and faces, five primitives, assemble, and obj_write. The whole sword program, and the frames it renders itself.">
+<link rel="canonical" href="https://avelrik.github.io/3d.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="3D models in Avelrik: points, faces, five primitives, .obj">
+<meta property="og:description" content="How to build a 3D model in Avelrik: a point is three numbers, a part is points and faces, five primitives, assemble, and obj_write. The whole sword program, and the frames it renders itself.">
+<meta property="og:url" content="https://avelrik.github.io/3d.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="3D models in Avelrik: points, faces, five primitives, .obj">
+<meta name="twitter:description" content="How to build a 3D model in Avelrik: a point is three numbers, a part is points and faces, five primitives, assemble, and obj_write. The whole sword program, and the frames it renders itself.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html" aria-current="page">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>3D models in Avelrik</h1>
+<p class="lede">A model is points and faces. You build it part by part from five primitives, join the parts, and write a plain .obj file. The model, the shading and the PNG are all computed by the program: no other tool touches a pixel.</p>
+<p>The whole factory is one line at the top of a program: <code>use model</code> splices the compiler's own model module into the file. There is nothing to install, no import list, no path and no file to copy. It is written in Avelrik and ships with the compiler, so the same program builds a model in a terminal and in a browser.</p>
+<h2>Step 1: a point is three numbers</h2>
+<p><code>V3</code> is a struct of three floats and <code>v3(x, y, z)</code> makes one. Nothing is hidden behind it: a point is its three numbers.</p>
+<pre><code>use model
+
+let tip: V3 = v3(0.0, 1.0, 0.0)
+let base: V3 = v3(0.0, 0.0, 0.0)
+print(tip.x, tip.y, tip.z)
+</code></pre>
+<h2>Step 2: a part is points plus faces</h2>
+<p>A <code>Part</code> is a name, the points it owns, and the faces that join them. A face is three or four point numbers, and the numbers index that part's own array, so a part can be moved or copied without touching another part.</p>
+<pre><code>use model
+
+let part: Part = blade(0.11, 0.02, 1.00, 0.030)
+print(part.name, len(part.verts), &quot;points,&quot;, len(part.faces), &quot;faces&quot;)
+</code></pre>
+<h2>Step 3: five primitives</h2>
+<p>Each one returns a <code>Part</code> you can move, turn, scale and join.</p>
+<table><tr><th>Call</th><th>What it makes</th></tr>
+<tr><td class="sig">blade(wide, narrow, length, thick)</td><td>A tapered, ridged blade: wide at the guard, narrow at the point.</td></tr>
+<tr><td class="sig">box(hx, hy, hz)</td><td>A box, given its half sizes.</td></tr>
+<tr><td class="sig">cylinder(radius, y_top, y_bot, seg)</td><td>A tube between two heights.</td></tr>
+<tr><td class="sig">sphere(radius, cy, seg, rings)</td><td>A sphere centred at that height.</td></tr>
+<tr><td class="sig">frustum(r_bot, r_top, y_bot, y_top, seg, loops)</td><td>A tapered tube with rings in it, so an elbow or a knee bends instead of pinching.</td></tr>
+</table>
+<pre><code>use model
+
+var parts: [Part] = []
+push(parts, blade(0.11, 0.02, 1.00, 0.030))        # a tapered, ridged blade
+push(parts, box(0.28, 0.030, 0.045))               # the guard
+push(parts, cylinder(0.035, -0.030, -0.400, 16))   # the handle
+push(parts, sphere(0.055, -0.445, 12, 7))          # the pommel
+push(parts, frustum(0.045, 0.030, 0.0, 0.24, 10, 3))  # a limb: rings, so it bends
+print(len(parts), &quot;parts&quot;)
+</code></pre>
+<h2>Step 4: place the parts, then assemble</h2>
+<p><code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code> and <code>scale_part</code> return the part moved, and <code>join</code> puts one part inside another. <code>assemble</code> joins the list into one <code>Assembly</code>. <code>export_and_check</code> writes the .obj and refuses to call it good unless every count it checks is zero: bad point numbers, faces that are not three or four points, repeated points, zero-area faces, duplicate faces.</p>
+<pre><code>use model
+
+var parts: [Part] = []
+push(parts, move_part(box(0.34, 0.035, 0.34), 0.0, 0.035, 0.0))
+push(parts, cylinder(0.150, 0.600, 0.070, 16))
+push(parts, move_part(box(0.190, 0.022, 0.190), 0.0, 0.622, 0.0))
+push(parts, move_part(sphere(0.100, 0.870, 12, 7), 0.0, 0.0, 0.0))
+
+let asm: Assembly = assemble(parts)
+let model: Mesh = export_and_check(asm, &quot;models/tower.obj&quot;)
+print(len(model.verts), &quot;points,&quot;, len(model.faces), &quot;faces, and a file on disk&quot;)
+</code></pre>
+<h2>Step 5: the file</h2>
+<p><code>obj_write</code> writes <code>v</code> and <code>f</code> lines and nothing else, so any viewer opens it. <code>obj_parse</code> reads one back.</p>
+<pre><code>use model
+
+var parts: [Part] = []
+push(parts, blade(0.11, 0.02, 1.00, 0.030))
+push(parts, box(0.28, 0.030, 0.045))
+let model: Mesh = export_and_check(assemble(parts), &quot;models/sword.obj&quot;)
+print(obj_write(&quot;models/sword.obj&quot;, model))
+
+# the file itself is only two kinds of line:
+#   v x y z      one point
+#   f a b c      one face, three or four point numbers
+</code></pre>
+<h2>The whole sword program</h2>
+<p>38 lines with its comments, and it writes the .obj and two renders. This is <code>models/sword.avk</code> from the release, unchanged.</p>
+<pre><code># sword.avk - a sword, built from the factory's primitives.
+#
+#   models/build.sh sword
+#
+# blade: 1.00 long, wide at the guard, narrow at the shoulder, ridge down the
+# centre. guard: a box. handle: a cylinder. pommel: a sphere.
+
+use model
+
+var OBJ: str = &quot;models/sword.obj&quot;
+var PREVIEW: str = &quot;models/sword_preview.png&quot;
+var FRAME: str = &quot;models/sword_frame.png&quot;
+
+var parts: [Part] = []
+push(parts, blade(0.11, 0.02, 1.00, 0.030))
+push(parts, box(0.28, 0.030, 0.045))
+push(parts, cylinder(0.035, -0.030, -0.400, 16))
+push(parts, sphere(0.055, -0.445, 12, 7))
+
+let asm: Assembly = assemble(parts)
+let model: Mesh = export_and_check(asm, OBJ)
+
+let key: V3 = norm3(-0.62, 0.50, 0.60)
+let fill: V3 = norm3(0.70, 0.10, -0.60)
+let no_tint: [int] = [0, 0, 0]
+
+paint_studio(900, 900)
+let pcam: Cam = make_cam(v3(1.35, 0.55, 1.75), v3(0.0, 0.28, 0.0), v3(0.0, 1.0, 0.0))
+draw_model(model, pcam, focal_for(H, 38.0), key, fill, 200, 206, 214, no_tint, 0.55)
+print(&quot;preview:&quot;, PREVIEW, frame_png(PREVIEW))
+
+paint_dusk(1200, 630)
+let fcam: Cam = make_cam(v3(1.55, 0.95, 3.20), v3(0.0, 0.10, 0.0), v3(0.0, 1.0, 0.0))
+ground_shadow(fcam, focal_for(H, 33.0), 0.0, 0.0, 78, 16, 0.45)
+let accent: [int] = [24, 54, 42]
+draw_model(model, fcam, focal_for(H, 33.0), key, fill, 198, 208, 222, accent, 0.50)
+vignette(0.55)
+print(&quot;frame:&quot;, FRAME, frame_png(FRAME))
+</code></pre>
+<img class="shot" src="/media/sword-frame.png" alt="A sword rendered by the program: a tapered blade, a box guard, a cylinder handle and a sphere pommel, on a dusk backdrop" loading="lazy">
+<p class="cap">The 1200x630 frame that program writes at the end, scaled down for this page.</p>
+<h2>A second model, the same primitives</h2>
+<p>A box plinth, a cylinder column, a box gallery, a box lantern room, a sphere dome and a blade spire, placed with <code>move_part</code> and joined by the same <code>assemble</code>. Nothing in it is shaped for the sword.</p>
+<img class="shot" src="/media/tower-frame.png" alt="A watchtower rendered by the program: a wide plinth, a column, a gallery, a lantern room, a dome and a spire, on a dusk backdrop" loading="lazy">
+<p class="cap">`models/tower_frame.png`, written by `models/tower.avk`, scaled down here.</p>
+<pre><code># tower.avk - a watchtower: a different model from the same four primitives.
+#
+#   models/build.sh tower
+#
+# Nothing here is shaped for the sword: a box plinth, a cylinder column, a box
+# gallery, a box lantern room, a sphere dome and a blade spire, placed with
+# move_part and joined by the same assemble().
+
+use model
+
+var OBJ: str = &quot;models/tower.obj&quot;
+var PREVIEW: str = &quot;models/tower_preview.png&quot;
+var FRAME: str = &quot;models/tower_frame.png&quot;
+
+var parts: [Part] = []
+push(parts, move_part(box(0.34, 0.035, 0.34), 0.0, 0.035, 0.0))
+push(parts, cylinder(0.150, 0.600, 0.070, 16))
+push(parts, move_part(box(0.190, 0.022, 0.190), 0.0, 0.622, 0.0))
+push(parts, move_part(box(0.105, 0.095, 0.105), 0.0, 0.739, 0.0))
+push(parts, sphere(0.100, 0.870, 12, 7))
+push(parts, move_part(blade(0.022, 0.005, 0.200, 0.008), 0.0, 0.968, 0.0))
+
+let asm: Assembly = assemble(parts)
+let model: Mesh = export_and_check(asm, OBJ)
+
+let key: V3 = norm3(-0.62, 0.50, 0.60)
+let fill: V3 = norm3(0.70, 0.10, -0.60)
+let stone: [int] = [198, 190, 176]
+let no_tint: [int] = [0, 0, 0]
+
+paint_studio(900, 900)
+let pcam: Cam = make_cam(v3(1.25, 0.72, 1.55), v3(0.0, 0.44, 0.0), v3(0.0, 1.0, 0.0))
+draw_model(model, pcam, focal_for(H, 40.0), key, fill, stone[0], stone[1], stone[2], no_tint, 0.35)
+print(&quot;preview:&quot;, PREVIEW, frame_png(PREVIEW))
+
+paint_dusk(1200, 630)
+let fcam: Cam = make_cam(v3(1.35, 0.80, 2.55), v3(0.0, 0.42, 0.0), v3(0.0, 1.0, 0.0))
+ground_shadow(fcam, focal_for(H, 34.0), 0.0, 0.0, 110, 22, 0.45)
+let accent: [int] = [18, 30, 40]
+draw_model(model, fcam, focal_for(H, 34.0), key, fill, stone[0], stone[1], stone[2], accent, 0.30)
+vignette(0.55)
+print(&quot;frame:&quot;, FRAME, frame_png(FRAME))
+</code></pre>
+<h2>The polygon budget</h2>
+<p><code>spec_box</code>, <code>spec_cyl</code>, <code>spec_sphere</code> and <code>spec_blade</code> describe a body without building it. <code>model_faces</code> counts it at four detail levels and <code>build_specs</code> builds the highest level that fits a target face count, so a model can be held to a budget instead of discovered to be too heavy later.</p>
+<h2>What it is not</h2>
+<p>Points and flat faces: triangles and quads, no normals, no texture coordinates, no materials. The .obj carries no shading of its own; the shading is computed when the model is drawn. Up close the figure's hair is a flat cap and its hands are blocky, and the release's own <code>docs/LIMITS.md</code> says so: <a href="/docs/limits.html">the limits</a>.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

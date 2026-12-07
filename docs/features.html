@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik features, each one next to the test that proves it</title>
+<meta name="description" content="Every built feature of Avelrik with an honest label and the test that proves it, republished verbatim from the release.">
+<link rel="canonical" href="https://avelrik.github.io/docs/features.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Avelrik features, each one next to the test that proves it">
+<meta property="og:description" content="Every built feature of Avelrik with an honest label and the test that proves it, republished verbatim from the release.">
+<meta property="og:url" content="https://avelrik.github.io/docs/features.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avelrik features, each one next to the test that proves it">
+<meta name="twitter:description" content="Every built feature of Avelrik with an honest label and the test that proves it, republished verbatim from the release.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>Features, with honest labels</h1>
+<p class="lede">Republished from <code>docs/FEATURES.md</code> at tag v1.1.0, verbatim, table and all. The raw file is at <a href="/docs/FEATURES.md">/docs/FEATURES.md</a>.</p>
+<pre class="raw"><code># Features and honest labels
+
+Labels: **new** = I know of no mainstream language that has it as a built-in (unverified: I cannot prove nobody did it).
+**borrowed** = taken from an existing language or tool. **planned** = not built.
+Count of features proven to exist in no other language: **0**. Count of &quot;uncommon as language built-ins&quot;: **3**.
+
+## Built and tested
+| # | Feature | Label | Notes |
+|---|---|---|---|
+| 1 | One source compiles to native C and browser/Node JS, tests assert identical output | borrowed (Haxe, Nim do similar) | tests/run.js |
+| 2 | Typed AI calls in one line: `ask_int(&quot;...&quot;)`, `ask_float`, `ask_bool`, with retry until the answer parses | uncommon as built-in | libraries exist in other languages; now verified against a live model: tests/ai/live.js calls Gemini 3.1 Flash Lite through a small translating shim and the program prints the model's real answers (3 calls, 50 in / 17 out tokens). Now on every backend: JS uses fetch, the native C build uses winhttp on Windows and curl on Linux, all with the same four built-in names, so one program compiles to a JS build and an exe unchanged. Verified against a real model on both (tests/ai/live.js, tests/ai/live_c.js), and the exe's winhttp path is checked under wine against a mock. Limit: Gemini's request/response shape only, no streaming, no history, no images |
+| 3 | Media functions as built-ins (`video_trim`, `video_gif`, `image_blur`...) running ffmpeg | uncommon as built-in | verified with real ffmpeg on both backends |
+| 4 | `canvas()` / `frame(update)` game loop and `record(seconds)` to video in the language itself | uncommon as built-in | drawing verified in headless Chrome; record untested |
+| 5 | Automatic async: functions that reach `ask` become async with no keyword | borrowed idea (function colouring inference exists in research languages) | |
+| 6 | `avelrik pack --to windows|android|pwa` wrapper projects | borrowed (Electron, Capacitor) | scaffolds only, not built |
+| 7 | `test &quot;name&quot; { }` blocks | borrowed (Zig, Rust) | |
+| 8 | String interpolation `&quot;{x}&quot;` | borrowed | |
+| 9 | Static types with inference | borrowed | |
+| 10 | `let` immutable, `var` mutable, error message says &quot;use var&quot; | borrowed | |
+| 11 | Structs as references, arrays, for-range, for-each | borrowed | |
+| 12 | Bounds and zero-division checks on by default, `--unsafe` to remove them | borrowed (Zig/Rust style) | cost measured in BENCHMARKS.md |
+| 14 | `image_write`: PNG encoder in the stdlib (chunks, CRC32, zlib with fixed-Huffman deflate and a per-row filter choice), fed by Avelrik-computed pixels | new (small; Huffman only, no LZ77 match search) | examples/art.avk, examples/anim.avk; a 1920x1080 frame is 68,368 bytes, down from 6,222,418 with stored deflate |
+| 15 | `wav_write`: WAV writer in the stdlib, so programs can synthesize their own audio | new (small) | examples/film_audio.avk |
+| 16 | Enums with payloads and `match` with exhaustiveness checking | borrowed (Rust, Swift, OCaml) | tests/programs/enums.avk |
+| 17 | Generic functions, monomorphized per call site | borrowed (C++ templates, Rust) | tests/programs/generics.avk |
+| 13 | Native memory: conservative mark-sweep GC, stress-tested for flat RSS (`--no-gc` to disable) | borrowed (Boehm-style) | tests/stress.js |
+| 14 | `and` / `or` / `not` words plus `&amp;&amp;` `||` `!` | borrowed (Python) | |
+| 15 | C backend uses gcc -O3 with `-fwrapv` defined integer wraparound | borrowed | |
+| 18 | WASM backend: same AST emits WebAssembly text, assembled by wabt, run in a Node host with identical output | borrowed (wabt, and every compiler that targets WASM) | every program in tests/programs that the backend accepts produces identical output on all three backends, maps, function values and closures included; a drawing program runs on wasm through the browser host (runtime/wasm_host.js, runtime/web/gui.js, and the page `build --target wasm --gui` writes), with examples/starcatch_web.avk as the ported game; AI and media calls are still rejected with a clear error |
+| 19 | Traits: method signatures, impl blocks, static dispatch, and dynamic dispatch through a method table | borrowed (Rust, Swift, Go) | tests/programs/traits.avk and traits_dyn.avk, identical output on C and JS; WASM does static dispatch only |
+| 20 | `async fn` and `await`, with real concurrency on the JS backend | borrowed (JS, C#, Rust) | tests/async/basic.avk and concurrent.avk; C and WASM reject async with a clear error |
+| 21 | AST optimizer before the C backend: folding, propagation, DCE, inlining, hoisting, strength reduction | borrowed (every compiler has these) | tests/opt/run.js checks the generated C; no measurable benchmark change, stated in BENCHMARKS.md. It walks closure bodies (a captured read keeps a binding alive, a captured write blocks hoisting) and refuses to inline anything that builds a closure |
+| 22 | `dom_text(id, s)` and `dom_value(id)` as language built-ins, so page logic can be written in Avelrik and compiled to WASM or JS | borrowed (DOM bindings exist everywhere; having them as bare built-ins is the same convenience as `print`) | examples/site: a calculator whose logic is 100% Avelrik, verified in headless Chrome; the C backend rejects them with a clear error |
+| 23 | The WASM module exports every user function by name | borrowed (normal for any WASM producer) | needed by examples/site, where the page calls `press(code)` and `key(char)` directly |
+| 24 | `avelrik build --target windows`: the same C backend plus a mingw-w64 cross compiler, producing a standalone x86-64 `.exe`; `--windows` on `run` executes it under wine | borrowed (cross-compiling to Windows is routine) | tests/windows/run.js: 11 programs cross-compiled, PE headers checked by hand, imports checked to be system DLLs only, and each .exe run under wine with output matching the expected file |
+| 26 | The canvas built-ins run natively: `--target c/windows --gui` links a real Win32 window that runs the same `frame(update)` program a browser runs, with keyboard and pointer state | borrowed (Win32 and GDI are decades old, and the canvas API is the web one) | tests/gui/run.js reads frames back pixel by pixel, checks a scripted key moves the ball, checks the .exe imports only system DLLs, and opens the window under wine on a virtual display where a real Right-arrow keydown moves the ball |
+| 25 | `avelrik build --target android`: one command builds a signed APK whose code is Avelrik compiled to C and then to `libavelrik.so` (arm64-v8a and x86_64), with a native activity that draws the program's output - no Java, no dex, no Gradle | borrowed (the NDK and NativeActivity are standard) | tests/android/run.js: manifest, SDK levels, both ABIs, ELF header, exports, system-only links, signature, and the app's own C run natively with matching output |
+
+| 33 | Function values: a named function is a value, so it can be stored, passed, put in a struct field or an array, and called through a variable | borrowed (every language with function pointers or first-class functions) | tests/programs/fnvals.avk prints identical output on C and JS; C uses real function pointers, JS uses function references. Closures are built on top of it: an anonymous `fn(...) -&gt; T { ... }` captures enclosing locals, a `var` by reference (one shared cell, so two closures see the same variable) and a `let` by value. tests/programs/closures.avk prints identical output on all three backends: C and WASM both box a captured `var` so the closure and its enclosing function share one cell, and copy an immutable `let` by value. Not done yet: a closure inside a closure, a closure calling itself, calling straight off an index or field, method values |
+| 32 | Maps as a built-in generic type: `map[K, V]` with `map_new`, `map_set`, `map_get`, `map_has`, `map_del`, `map_keys` and `len`, str or int keys, any value type including structs and arrays | borrowed (every language has a hash map) | tests/programs/maps.avk runs on both backends with identical output (counting, overwrite, delete, both key types, float values); C is open addressing with tombstones, JS is a real Map, WASM keeps the map in the host behind a handle. Not done yet: map literals, `m[k]` indexing, and any iteration-order guarantee |
+| 31 | A playable demo game in the language: `examples/starcatch.avk` uses the window, an animated sprite sheet, a falling star caught by clicking or by walking into it, two sounds, a save file and one embedded .exe | borrowed (every 2D game does this; the point is that all of it is Avelrik, with no engine, no framework and no import) | tests/gui/run.js builds it with the assets embedded, deletes the files, and plays it offscreen: the star falls onto the player (&quot;catch 1 total 1&quot;), the save file grows by a byte, frame 0 draws the sprite (224 px) and the star (113 px), and a click at frame 5 catches it from across the screen. In the real window under wine a real click caught a star and a held Right arrow moved the player from x=163 to x=270 |
+| 30 | Assets embedded in the executable: `avelrik build --embed assets/ship.png,assets/beep.wav` turns each file into a byte table in the program's own C, and the loaders find it by name before touching the disk, so a game ships as one file | borrowed (Go's `embed`, Rust's `include_bytes!`, and every game packer) | tests/gui/run.js deletes the asset files, then loads a 32x32 PNG and a WAV from inside the binary: the sprite draws (313 lit pixels) and the sound reaches the mixer (1470 frames, all non-silent) |
+| 28 | Mouse clicks, a point-in-rectangle hit test, a settable window title, fullscreen and vsync as canvas built-ins: `mouse_down(b)`, `mouse_clicked(b)`, `hit_rect`, `mouse_in`, `clicked_in`, `window_title`, `fullscreen`, `vsync` | borrowed (every GUI toolkit has these; what is uncommon is having them as bare built-ins next to `rect`) | tests/gui/run.js: the scripted mouse gives exact `true`/`false` per frame offscreen, and in the real window under wine a real pointer move lands within 3 px of where it was sent and a real left click turns a rectangle green; `fullscreen(true)` resizes the window from 320x180 to the whole 900x700 screen |
+| 29 | File read, write, append, exists and delete as built-ins: `file_read`, `file_write`, `file_append`, `file_exists`, `file_delete` | borrowed (every language has file IO; here it is five built-ins with no import) | tests/gui/run.js writes, appends, reads back `hello world`, checks exists, deletes, and checks the file is gone from disk; the web target rejects them |
+| 27 | A PNG is decoded by the compiler's own C (a real inflate, no library) and drawn in the native window with one blit per sprite: `image()`, `image_load`, `image_draw`, `image_draw_scaled` with flipping, `image_tint` | borrowed (PNG, inflate and blitting are decades old; what is not is having them as bare built-ins that take the same `image(path,x,y,w,h)` call the web canvas takes) | tests/gui/run.js: 17 pixel checks over two PNGs it writes itself (RGBA and RGB, scale, flip both ways, half-alpha blending, tint), the committed ship.png decoded and compared pixel by pixel, and a sprite moved 98 px in the real window by a scripted key. 512x512 PNG decodes in 3.8 ms, 1000 32x32 sprites blit in 2.1 ms per frame |
+
+| 28 | Sprite sheets and rotation: `image_draw_part` takes a source rectangle, `image_draw_rot` turns around a point | borrowed (every 2D framework has both) | 28 exact pixel checks in tests/gui/run.js, including a 90 degree turn where the source top-left lands top-right and a 180 degree turn where it lands bottom-right |
+| 29 | Sound as built-ins: load a WAV, play, loop, stop, volume, eight mixed channels, waveOut in the window build, and the mixer's output dumpable to a WAV for testing | borrowed (a software mixer is a few dozen lines; every framework has one) | the rendered samples are compared one for one with the source at half volume, the loop wraps at the right sample, stop silences the channel. sound_stop_all() silences every channel at once, which is what the game does on the pause key. There is no sound device here, so waveOut playback is compiled but never heard |
+| 34 | A 3D model factory in the language itself: points, faces, five primitives, parts combined into one mesh, and a `.obj` writer that writes only `v` and `f` lines | new (small; every 3D tool builds meshes, none of them is five built-ins in a library you can read) | models/sword.avk builds and renders a sword in 40 lines; `check_mesh` counts bad point numbers, faces that are not 3 or 4 points, repeated points, zero-area faces and duplicate faces, and `export_and_check` refuses to call a file good until all five are zero |
+| 35 | A skeleton, skinned parts and an animation file: joints with parents, bind, deform, keys per joint per frame, interpolation between keys, and a text format that round-trips | new (small) | models/human.avk: 14 joints, 46 parts, 1716 faces, a 24-frame walk with 70 keys, drawn as a standing figure and a mid-stride frame; models/anim_demo.avk writes the animation file, reads it back and checks the text is identical |
+| 36 | A polygon budget: describe a body as specs, count it at four detail levels, build the highest level that fits a target face count | new (small) | tests/programs/model_use.avk prints the same counts on C, JS and wasm |
+| 37 | `use model`: a standard module the compiler splices in, no imports, no paths, no files to copy | borrowed (modules exist everywhere; what is uncommon is that a 3D factory ships as one line of a language) | lib/model.avk and lib/nativefile.avk; both are embedded in the browser bundle, so the playground compiles `use model` too |
+| 38 | `download_text` / `download_bytes`: the program hands the user a file, a real write on native and Node and a download in the browser | borrowed (every web app downloads files) | the `.obj`, `.png` and `.anim` files under models/ are written by the program itself |
+
+## Planned (not built)
+Closures inside closures, recursive closures, calling a function value straight off an index or a field, method values, map literals, `m[k]` indexing, sets, modules of your own and imports of any kind (only the compiler's standard modules exist), async on the native and WASM backends (a state-machine transform is not built), traits with default methods, associated types or inheritance, pattern guards, literal and nested patterns, `match` as an expression, WASM support for AI and media built-ins, a WASM GC (the WASM heap only grows), LLVM backend, region-based memory (no frees without a GC), GPU kernels, built-in image drawing outside the browser, live AI image/video generation through free local models, an Android/Windows build verified on real devices.
+</code></pre>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

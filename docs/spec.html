@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik language spec</title>
+<meta name="description" content="The Avelrik language spec: types, variables, functions, structs, statements, strings, built-ins, memory and the backends.">
+<link rel="canonical" href="https://avelrik.github.io/docs/spec.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Avelrik language spec">
+<meta property="og:description" content="The Avelrik language spec: types, variables, functions, structs, statements, strings, built-ins, memory and the backends.">
+<meta property="og:url" content="https://avelrik.github.io/docs/spec.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avelrik language spec">
+<meta name="twitter:description" content="The Avelrik language spec: types, variables, functions, structs, statements, strings, built-ins, memory and the backends.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>The language spec</h1>
+<p class="lede">Republished from <code>docs/SPEC.md</code> at tag v1.1.0, unchanged. The raw file is at <a href="/docs/SPEC.md">/docs/SPEC.md</a>.</p>
+<h2>Avelrik language spec (v0.1)</h2>
+<p>English keywords only. Comments start with <code>#</code> or <code>//</code>. Statements end at a newline or <code>;</code>.</p>
+<h3>Types</h3>
+<p><code>int</code> (64-bit native, 53-bit exact in JS), <code>float</code> (64-bit), <code>bool</code>, <code>str</code>, arrays <code>[T]</code>, maps <code>map[K, V]</code>, and <code>struct</code> types. <code>void</code> is for functions with no result.</p>
+<p><code>int</code> converts to <code>float</code> automatically; <code>float</code> to <code>int</code> needs <code>int(x)</code>.</p>
+<h3>Variables</h3>
+<p><code>let x = 1</code> cannot change. <code>var x = 1</code> can. Types are inferred; write <code>let a: [int] = []</code> for empty arrays.</p>
+<p>Top-level <code>let</code>/<code>var</code> are globals that functions can read and write (if <code>var</code>).</p>
+<h3>Functions and structs</h3>
+<pre><code>fn area(w: float, h: float) -&gt; float { return w * h }
+struct Point { x: float, y: float }
+let p = Point { x: 1.0, y: 2.0 }
+p.x += 1.0</code></pre>
+<p>Structs and arrays are references: passing one to a function shares it.</p>
+<h3>Statements</h3>
+<p><code>if / else if / else</code>, <code>while</code>, <code>for i in 0..n</code> (end exclusive), <code>for x in array</code>, <code>break</code>, <code>continue</code>, <code>return</code>.</p>
+<p>Operators: <code>+ - * / %</code>, <code>== != &lt; &gt; &lt;= &gt;=</code>, <code>and or not</code> (also <code>&amp;&amp; || !</code>). <code>int / int</code> truncates toward zero. <code>%</code> is ints only.</p>
+<h3>Strings</h3>
+<p><code>"Hello {name}, {1 + 2}"</code> interpolates any int, float, bool or str expression. <code>+</code> joins two strs. Floats print with 6 decimals (use <code>fmt(x, 2)</code>). Escapes: <code>\n \t \r \0 \" \\ \{</code>.</p>
+<h3>Built-ins (both backends)</h3>
+<p><code>print(...)</code>, <code>len(a|s|m)</code>, <code>push(a, x)</code>, <code>pop(a)</code>, <code>str(x)</code>, <code>int(x)</code>, <code>float(x)</code>, <code>sqrt sin cos exp log floor pow abs min max</code>, <code>substr(s, a, b)</code>, <code>fmt(x, digits)</code>, <code>clock()</code> (seconds), <code>rss_kb()</code>, <code>random()</code>, <code>exit(code)</code>, <code>assert(cond, msg)</code>.</p>
+<p>Integer bit operations: <code>band(a, b)</code>, <code>bor(a, b)</code>, <code>bxor(a, b)</code>, <code>shl(a, n)</code>, <code>shr(a, n)</code>, on 32-bit unsigned values, the same on all three backends.</p>
+<p>Handing a file to the user: <code>download_text(name, text) -&gt; bool</code> and <code>download_bytes(name, [int]) -&gt; bool</code>. On the native and Node builds they write the file and return true; in a browser build they offer it as a download. That is how a program in the playground saves the model it just built.</p>
+<p>### Function values</p>
+<p>A function type is written <code>fn(int, str) -&gt; bool</code> (<code>-&gt; void</code> is the default when there is no result). A named function used without parentheses is a value of its type, so it can be stored in a <code>let</code>, passed as an argument, put in a struct field or in an array, and called through a variable.</p>
+<pre><code>fn double(x: int) -&gt; int { return x * 2 }
+fn apply(f: fn(int) -&gt; int, v: int) -&gt; int { return f(v) }
+
+let f: fn(int) -&gt; int = double
+print(f(21), apply(double, 5))      # 42 10</code></pre>
+<p>### What a closure promises about its captures</p>
+<p>A <code>var</code> is captured by reference. The closure and the enclosing function share one variable, so a later write is visible to the closure, and two closures created in the same call see the same variable. A <code>let</code> is captured by value, because it can never change, so copying it and sharing it are the same thing. This is the rule JavaScript programmers already assume, and it is the promise this language makes.</p>
+<pre><code>fn counter() -&gt; fn() -&gt; int {
+  var n = 0
+  return fn() -&gt; int { n = n + 1; return n }
+}
+let c = counter()
+print(c(), c(), c())        # 1 2 3</code></pre>
+<p>An anonymous function is written the same way without a name, and that is how a closure is made: <code>fn(x: int) -&gt; int { return x + n }</code> captures <code>n</code> from the enclosing function.</p>
+<pre><code>fn adder(n: int) -&gt; fn(int) -&gt; int {
+  return fn(x: int) -&gt; int { return x + n }
+}
+let add5 = adder(5)
+print(add5(3))              # 8</code></pre>
+<p>Limits, stated rather than implied:</p>
+<ul>
+<li>A value can only be called through a plain variable: <code>f(3)</code> works, <code>ops<a href="3">0</a></code> and <code>m.step(3)</code> do not, so assign to a <code>let</code> first.</li>
+<li>A closure cannot be created inside another closure, and a closure cannot call itself by name.</li>
+<li>No method values taken off a struct (<code>obj.method</code>).</li>
+<li>The AST optimizer walks closure bodies: a name a closure reads counts as used (so a binding only a closure reads is not dropped as dead) and a name a closure writes counts as modified (so it is not hoisted past a capture). The one thing it refuses to do is inline a function that builds a closure, because inlining would move the closure node into a scope where the captured names mean something else.</li>
+<li>Function values run on the WASM backend too: a value is a 16-byte cell holding a table index and an environment pointer, every function that can be held in a variable gets a one-line wrapper whose first parameter is the environment, and a call through a value is <code>call_indirect</code> against the cell. Closures run there too: the environment holds a copy of each immutable capture and a pointer to a box for each captured <code>var</code>, so the closure and its enclosing function read and write the same cell.</li>
+<li>C emits one typedef per signature, a <code>{code, env}</code> pair per value and real function pointers underneath; JS uses plain function references, so its closures are JS closures; WASM uses a table, <code>call_indirect</code> and a 16-byte cell per value.</li>
+</ul>
+<p>### AI calls</p>
+<p><code>ask(prompt) -&gt; str</code>, <code>ask_int(prompt) -&gt; int</code>, <code>ask_float(prompt) -&gt; float</code>, <code>ask_bool(prompt) -&gt; bool</code>. The typed ones retry up to three times until the answer parses.</p>
+<p>Both backends have them. On <code>--target js</code> the runtime does one <code>fetch</code> per call and the function is async (the async is inferred, so a function that reaches <code>ask</code> becomes async on its own). On the native backend the call is one blocking request: winhttp on Windows, curl on the plain C build.</p>
+<p>Configuration is by environment variable, because a compiled program must not carry a secret:</p>
+<ul>
+<li><code>AVELRIK_AI_KEY</code> the API key. No default; without it the request goes out unauthenticated and a real endpoint answers 401.</li>
+<li><code>AVELRIK_AI_MODEL</code> default <code>gemini-3.1-flash-lite</code>.</li>
+<li><code>AVELRIK_AI_URL</code> overrides the whole endpoint. Default <code>https://generativelanguage.googleapis.com/v1beta/models/&lt;model&gt;:generateContent</code>.</li>
+</ul>
+<pre><code>let legs = ask_int(&quot;How many legs does a spider have?&quot;)
+print(&quot;legs:&quot;, legs)</code></pre>
+<p>Limits: the request and the response reader are Gemini's shape (<code>contents[].parts[].text</code> in, <code>candidates[].content.parts[].text</code> out), so an OpenAI-shaped endpoint needs a second reader (planned). No streaming, no conversation history, no images, no tool calls. One fixed timeout (60 s) and no retry on a network error. The JS side reads <code>globalThis.AVELRIK = {url, model, key}</code> instead of the environment. Tests: <code>tests/run.js</code> runs the same program against a mock endpoint on both backends, <code>tests/windows/run.js</code> runs the exe against a mock through winhttp under wine, and <code>tests/ai/live.js</code> / <code>tests/ai/live_c.js</code> make real model calls by hand.</p>
+<p>### Maps</p>
+<p><code>map[K, V]</code> where <code>K</code> is <code>str</code> or <code>int</code> and <code>V</code> is any supported type, including structs, arrays and other maps. Built-ins: <code>map_new()</code> (needs a declared type), <code>map_set(m, k, v)</code>, <code>map_get(m, k)</code>, <code>map_has(m, k)</code>, <code>map_del(m, k)</code>, <code>map_keys(m)</code> (returns <code>[K]</code>), and <code>len(m)</code>.</p>
+<pre><code>let counts: map[str, int] = map_new()
+for w in [&quot;star&quot;, &quot;moon&quot;, &quot;star&quot;] {
+  map_set(counts, w, map_get(counts, w) + 1)
+}
+print(len(counts), map_get(counts, &quot;star&quot;), map_has(counts, &quot;moon&quot;))</code></pre>
+<p>Limits, stated rather than hidden:</p>
+<ul>
+<li><code>map_new()</code> cannot infer its types, so a map is always declared: <code>let m: map[str, int] = map_new()</code>. A bare <code>let m = map_new()</code> is a compile error that says so.</li>
+<li><code>map_get</code> on a missing key returns the value type's zero: <code>0</code>, <code>0.0</code>, <code>false</code>, or the empty string. For struct, array and enum values the C backend gives a zeroed value and the JS backend gives <code>null</code>, so call <code>map_has</code> first when the value is one of those.</li>
+<li>Iteration order is not part of the language: C walks hash slots, JS walks insertion order. Sort <code>map_keys(m)</code> if the output has to match between backends.</li>
+<li><code>m[k]</code> indexing is not supported; use <code>map_get</code>. There are no map literals.</li>
+<li>Maps run on the WASM backend through host imports: the map itself lives in a registry inside the Node host and the program holds an integer handle, so a WASM map is not a structure in linear memory. Tests: <code>tests/programs/maps.avk</code> and <code>maps_stress.avk</code> print identical output on all three backends.</li>
+</ul>
+<p>Web built-ins, accepted by <code>--target js</code> and <code>--target wasm</code> and rejected by <code>--target c</code>: <code>dom_text(id, s)</code> writes a string into the text of the element with that id; <code>dom_value(id)</code> returns the value of an input element as a string. They are the only DOM access the language has: no attributes, no events, no canvas calls from these two functions.</p>
+<h3>Modules (<code>use name</code>)</h3>
+<p><code>use model</code> at the top of a program splices a standard module into it. A module is a <code>.avk</code> file in the compiler's own <code>lib/</code> directory, so <code>use model</code> reads <code>lib/model.avk</code>; a module that uses another module is loaded first, and a module used twice is loaded once. Nothing is copied, there is no search path, and the declarations arrive in scope with no import list.</p>
+<pre><code>use model
+
+var parts: [Part] = []
+push(parts, box(0.28, 0.030, 0.045))
+let asm: Assembly = assemble(parts)
+let model: Mesh = export_and_check(asm, &quot;models/guard.obj&quot;)</code></pre>
+<p>Two modules ship with the compiler. <code>model</code> is the whole 3D factory described in the next section. <code>nativefile</code> adds the three calls that need a disk: <code>load_obj(path)</code>, <code>anim_load(path)</code> and <code>frame_png_fast(path)</code>.</p>
+<p>Limits: standard modules only. There is no <code>use "some/file.avk"</code>, no namespace, no version and no module of your own. A module's <code>test</code> blocks stay in the module, so <code>avelrik test lib/model.avk</code> runs the library's tests and a program that uses the module does not.</p>
+<h3>3D models, rigs and animation (<code>use model</code>)</h3>
+<p>A model is not a picture. It is points and faces, and this language builds one, poses it, animates it and hands the file over. All of it is written in Avelrik and ships in <code>lib/model.avk</code>; the programs in <code>models/</code> are a few dozen lines each.</p>
+<p>### Points and faces</p>
+<p>A point is three numbers: <code>V3 { x, y, z }</code>. A part is a name, a list of points, and a list of faces, each face a list of 3 or 4 point numbers counting from 1.</p>
+<pre><code>var verts: [V3] = []
+push(verts, v3(0.0, 0.0, 0.0))
+push(verts, v3(1.0, 0.0, 0.0))
+push(verts, v3(0.0, 1.0, 0.0))
+var faces: [[int]] = []
+push(faces, [1, 2, 3])
+let tri: Part = Part { name: &quot;triangle&quot;, verts: verts, faces: faces }</code></pre>
+<p>### The primitives</p>
+<p>Five of them, each returning its own <code>Part</code> with its own points:</p>
+<ul>
+<li><code>blade(wide, narrow, length, thick)</code>: wide at the bottom, narrow at the shoulder, a ridge down the centre.</li>
+<li><code>box(hx, hy, hz)</code>: eight points.</li>
+<li><code>cylinder(radius, y_top, y_bot, seg)</code>: a circle on top and a circle at the bottom, joined.</li>
+<li><code>sphere(radius, cy, seg, rings)</code>: circles stacked on top of each other, each smaller than the one before.</li>
+<li><code>frustum(r_bot, r_top, y_bot, y_top, seg, loops)</code>: the tapered tube a limb needs, with <code>loops</code> circles in between, so an elbow or a knee has geometry to bend instead of pinching.</li>
+</ul>
+<p><code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code>, <code>scale_part</code> and <code>join</code> place and combine them, and <code>assemble(parts)</code> puts every part's points into one list and counts every face from 1.</p>
+<p>### The writer, and the check</p>
+<p><code>obj_write(path, mesh)</code> writes a <code>.obj</code> of <code>v x y z</code> lines and <code>f a b c</code> lines and nothing else, and <code>obj_text(mesh)</code> is the same text in memory. <code>obj_parse(text)</code> reads one back. <code>check_mesh</code> counts what makes a model wrong: a face pointing at a point that does not exist, a face that is not 3 or 4 points, the same point twice in one face, a face with no area, and the same face twice. <code>check_passes(check)</code> is true when all five counts are zero, and <code>export_and_check(asm, path)</code> writes the file and then checks what it wrote.</p>
+<p>### Drawing it</p>
+<p><code>paint_studio(w, h)</code> or <code>paint_dusk(w, h)</code> fills the frame; <code>make_cam(eye, target, up)</code> and <code>focal_for(h, fov)</code> set the view; <code>draw_model(mesh, cam, focal, key, fill, r, g, b, tint, shine)</code> projects every point and lights every face by its own normal against one key light and one fill, so each plane gets its own tone. <code>ground_shadow</code> and <code>vignette</code> finish the frame and <code>save_frame(path)</code> writes it as a PNG. The PNG encoder is in the library too: chunks, CRC32, adler32 and a zlib stream, in Avelrik.</p>
+<p>### The rig</p>
+<p><code>rig_new()</code> makes a skeleton and <code>rig_add(rig, name, parent, x, y, z)</code> adds a joint at its rest position and returns its number. <code>bind_parts(parts, joints)</code> says which joint each part belongs to, <code>rig_solve(rig)</code> turns joint angles into a <code>Skeleton</code>, and <code>deform(mesh, bind, skeleton)</code> moves every point with its joint. Angles are degrees around the joint, and a child joint inherits its parent's rotation.</p>
+<p>### The animation file</p>
+<p><code>anim_new(name, fps, frames)</code>, <code>anim_from_rig(anim, rig)</code>, <code>anim_key(anim, frame, joint, rx, ry, rz)</code> for each pose, and <code>anim_pose(anim, frame)</code> for the skeleton at any frame, interpolating between keys. <code>anim_text(anim)</code> and <code>save_anim(path, anim)</code> write it and <code>anim_parse(text)</code> reads it. The format is plain text, so a person can read and edit it:</p>
+<pre><code>avelrik-anim 1
+name walk
+fps 30
+frames 24
+joint 0 root -1 0.0000 0.9500 0.0000
+key 0 8 -32.000 0.000 0.000</code></pre>
+<p>### The polygon budget</p>
+<p><code>spec_box</code>, <code>spec_cyl</code>, <code>spec_sphere</code> and <code>spec_blade</code> describe a body without building it. <code>model_faces(specs, detail)</code> counts what that body would cost at a detail level from 1 to 4, <code>build_specs(specs, target)</code> builds the same body at the highest level that fits under a target face count, and <code>budget_report(built)</code> says which level it picked. That is how one description becomes a 240-face figure for a phone and a 900-face one for a still.</p>
+<p>### Handing the file over</p>
+<p><code>save_model(path, mesh)</code>, <code>save_frame(path)</code> and <code>save_anim(path, anim)</code> are <code>download_text</code> and <code>download_bytes</code> underneath, so the same line writes a file on the native and Node builds and offers it as a download in the browser playground. <code>frame_png_fast(path)</code> in <code>nativefile</code> uses the native PNG encoder instead, which compresses the frame; it needs a disk, so it is native and Node only.</p>
+<p>Limits, stated rather than implied: a point is a float and a face is a triangle or a quad, so there is no normal, no texture coordinate, no material and no smoothing group, and the <code>.obj</code> writer writes <code>v</code> and <code>f</code> lines only. A joint rotates, it does not translate or scale. The library's PNG encoder writes stored deflate blocks, so a frame is bigger than a normal encoder would make it. A rig has no inverse-kinematics solver and no constraints: <code>anim_pose</code> interpolates angles between keys and that is all.</p>
+<h3>Tests</h3>
+<p><code>test "name" { assert(1 + 1 == 2) }</code> blocks are skipped by <code>run</code> and executed by <code>avelrik test</code>.</p>
+<h3>Async</h3>
+<pre><code>async fn add(a: int, b: int) -&gt; int { return a + b }
+let p = add(1, 2)          # starts now, holds a promise
+let a = await p            # suspends until it resolves</code></pre>
+<p><code>async fn</code> declares a function that returns a promise; <code>await</code> unwraps one. A call to an async function has an internal promise type: it can be assigned to a <code>let</code>, passed around, and awaited later, but it cannot be a declared type and cannot be printed. Starting two calls before awaiting either runs them concurrently. <code>await</code> is also allowed at the top level.</p>
+<p><code>sleep(ms)</code> is an async built-in that resolves after that many milliseconds, which is how the concurrency test shows two waits overlapping instead of adding up.</p>
+<p>Backends: async runs on the JS backend only, where it compiles to real promises and <code>await</code>. The C backend refuses with "async functions need the JS backend: build with --target js", and the WASM backend refuses with the standard unsupported-feature error. Functions that call the AI built-ins (<code>ask</code> and friends) are still coloured async automatically, as before.</p>
+<h3>Traits</h3>
+<pre><code>trait Shape {
+  fn area(self) -&gt; float;
+  fn label(self) -&gt; str;
+}
+struct Circle { r: float }
+impl Shape for Circle {
+  fn area(self) -&gt; float { return 3.14159265 * self.r * self.r }
+  fn label(self) -&gt; str { return &quot;circle&quot; }
+}</code></pre>
+<p>A trait declares method signatures; <code>self</code> is the receiver and its type comes from the <code>impl</code>. An <code>impl Trait for Struct</code> block must implement every method the trait declares, with matching parameter and return types, or the program does not compile.</p>
+<p>Calling a method on a struct value dispatches statically: <code>c.area()</code> becomes a direct call. When the value is typed as the trait (<code>let s: Shape = Circle { r: 1.0 }</code>, or a parameter declared <code>s: Shape</code>), the value is boxed as a data pointer plus a method table and the call goes through that table. Boxing happens automatically where a struct is assigned, passed or returned into a trait-typed slot.</p>
+<p>Limits: traits cover methods only (no associated types, no default method bodies, no trait inheritance, no trait objects inside arrays). The WASM backend does static dispatch only; a trait-typed value there is a clear compile error.</p>
+<h3>Optimizer (C backend)</h3>
+<p>Before emitting C, the checked AST runs through five passes: constant folding and propagation (immutable <code>let</code> bindings of literals are substituted into their uses), dead code elimination (statements after <code>return</code>/<code>break</code>/<code>continue</code>, unused literal bindings, <code>if false</code> branches, <code>while false</code> loops), inlining (functions whose body is a single <code>return</code> expression, called with literal arguments), loop-invariant hoisting (<code>let</code> bindings inside a loop whose value does not depend on the loop variable or anything the loop assigns), and strength reduction (<code>x * 2^k</code> becomes a shift, <code>x * 1</code>, <code>x * 0</code>, <code>x + 0</code>, <code>x - 0</code> simplify).</p>
+<p><code>avelrik build --target c --no-opt</code> turns it off. <code>tests/opt/run.js</code> checks that each pass changes the generated C and that every test program still prints exactly what the JS backend prints. Measured effect on the benchmark suite: none, within noise - see BENCHMARKS.md.</p>
+<h3>WASM target (<code>avelrik build f.avk --target wasm</code>, <code>avelrik run f.avk --wasm</code>)</h3>
+<p>A third backend emits WebAssembly text from the same checked AST as the C and JS backends, assembles it to a real <code>.wasm</code> binary with wabt, and runs it in a small Node host (<code>runtime/wasm_host.js</code>). Every program in <code>tests/programs</code> prints exactly the same output under WASM as under C and JS, and <code>tests/wasm/run.js</code> checks that against the <code>.out</code> files rather than trusting it.</p>
+<p>Supported: <code>int</code>/<code>bool</code> (i64), <code>float</code> (f64), <code>str</code>, arrays of any supported type (including arrays of arrays, of structs and of enums), structs, enums with payloads and <code>match</code> with exhaustiveness, field and index access with bounds checks, <code>push</code>/<code>pop</code>, <code>for i in a..b</code>, <code>for x in array</code>, <code>while</code>, <code>if</code>/<code>else</code>, <code>break</code>, <code>continue</code>, functions, recursion, generics, globals, <code>print</code>, <code>str</code>, <code>int</code> (including <code>int(str)</code>), <code>float</code> (including <code>float(str)</code>), <code>fmt</code>, <code>len</code>, <code>substr</code>, <code>sqrt</code>, <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code>, <code>pow</code>, <code>floor</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>clock</code>, <code>random</code>, <code>exit</code>, <code>assert</code>, string <code>+</code>, <code>==</code>, <code>!=</code> and ordering. <code>dom_text</code> and <code>dom_value</code> are supported: they compile to the imports <code>env.dom_text</code> and <code>env.dom_value</code>, which the host supplies. Every user function is exported from the module by name, so a page can call any of them (a user function named <code>main</code> is called by the module's own <code>main</code> entry point rather than exported twice).</p>
+<p>Not supported yet, rejected at compile time with <code>X is not supported by the wasm backend yet (line N)</code>: the canvas/web built-ins, <code>ask</code> and the AI calls, <code>rss_kb</code>, and every media or file-writing call (<code>image_write</code>, <code>wav_write</code>, the ffmpeg functions). The backend refuses rather than emitting a module that would misbehave.</p>
+<p>Memory model: every value occupies an 8-byte slot, except a function value, which is a pointer to a 16-byte cell holding a table index and an environment pointer. A closure's environment is its own block: one 8-byte slot per capture, holding the value for an immutable capture and a pointer to a heap box for a captured <code>var</code>. Strings are a pointer to <code>[len: i32][bytes]</code>; arrays are <code>[len: i32][cap: i32][slots...]</code>; structs are a block of slots, one per field in declaration order; an enum value is <code>[tag: i32]</code> followed by its variant's payload slots. Static string data starts at 1024 and the host heap at 65536. The host allocator is a bump allocator with no GC: WASM programs grow memory and never free it, so a long-running WASM program that allocates in a loop will keep growing.</p>
+<h3>Windows target (<code>avelrik build f.avk --target windows</code>, <code>avelrik run f.avk --windows</code>)</h3>
+<p>The program is compiled to C exactly as <code>--target c</code> does, then that C is built by a mingw-w64 cross compiler into a standalone x86-64 console <code>.exe</code>:</p>
+<pre><code>node bin/avelrik.js build examples/hello.avk --target windows -o hello.exe
+# built hello.exe (59392 bytes, x86-64 PE, C file: hello.exe.c)</code></pre>
+<p>The compiler looks for a cross compiler in this order: <code>AVELRIK_MINGW</code> (a directory holding <code>x86_64-w64-mingw32-gcc</code>, or the binary itself), then <code>x86_64-w64-mingw32-gcc</code> on <code>PATH</code>, then <code>~/.avelrik/toolchains/llvm-mingw-*/bin/</code>. <code>scripts/fetch-windows-toolchain.sh</code> downloads llvm-mingw there (84 MB, no root). The link line is <code>-O3 -fwrapv -static -lm -lpsapi</code>, so the result needs no DLL beyond the Windows system ones.</p>
+<p>The runtime has two Windows branches, both in the C prelude: <code>clock()</code> uses <code>QueryPerformanceCounter</code>, and <code>rss_kb()</code> uses <code>GetProcessMemoryInfo</code> (working set) instead of <code>/proc/self/statm</code>. Everything else - the GC, strings, arrays, bounds checks, traits, generics, enums - is the same C.</p>
+<p><code>avelrik run f.avk --windows</code> builds the <code>.exe</code> and runs it under wine when one is found (<code>AVELRIK_WINE</code>, <code>wine</code> on <code>PATH</code>, or <code>~/.avelrik/toolchains/wine-*/bin/wine</code>; <code>scripts/fetch-wine.sh</code> fetches a portable one). Wine is used only for testing on a Linux machine; the <code>.exe</code> itself is an ordinary Windows binary.</p>
+<p>One honest difference: Windows writes CRLF on stdout, so the bytes differ from the Linux build by line endings. <code>tests/windows/run.js</code> compares the text with line endings normalised and says so.</p>
+<h3>Android target (<code>avelrik build f.avk --target android -o app.apk</code>)</h3>
+<p>One command builds a signed APK that runs the Avelrik program as a native app:</p>
+<pre><code>node bin/avelrik.js build examples/android_demo.avk --target android -o demo.apk
+# built demo.apk (33295 bytes, package com.avelrik.app, arm64-v8a 31336 bytes, x86_64 30952 bytes)</code></pre>
+<p>The chain, all of it local:</p>
+<p>1. the program is compiled to C, with its entry point renamed <code>avelrik_main</code>;</p>
+<p>2. the NDK's clang builds <code>lib/&lt;abi&gt;/libavelrik.so</code> for <code>arm64-v8a</code> and <code>x86_64</code> from that C, <code>runtime/android/activity.c</code> and the NDK's <code>android_native_app_glue.c</code>, linked against <code>-landroid -llog -lm</code>;</p>
+<p>3. <code>runtime/android/activity.c</code> is a NativeActivity: it starts <code>avelrik_main</code> on a thread with stdout on a pipe, reads what the program prints, and draws it on the window with the baked 6x11 font in <code>runtime/android/font.h</code> (an Android native app has no text stack of its own, and there is no Java here at all);</p>
+<p>4. <code>aapt2 link</code> builds the APK from a generated manifest that points at <code>android.app.NativeActivity</code> with <code>android:hasCode="false"</code>, so there is no <code>classes.dex</code>;</p>
+<p>5. <code>zip</code> adds the two <code>.so</code> files, <code>zipalign</code> aligns them, <code>apksigner</code> signs with a debug key that <code>keytool</code> creates on the first build.</p>
+<p>Toolchain discovery: <code>AVELRIK_NDK</code>, <code>AVELRIK_BUILD_TOOLS</code>, <code>AVELRIK_ANDROID_JAR</code>, then <code>~/.avelrik/toolchains/android-ndk-*</code>, <code>android-14</code> (build-tools 34) and <code>android-34/android.jar</code>. <code>scripts/fetch-android-sdk.sh</code> downloads all three (NDK r27c, build-tools 34, platform 34) into that directory, no root, no Android Studio. <code>java</code> on PATH is needed for <code>apksigner</code>.</p>
+<p>minSdkVersion 24, targetSdkVersion 34. <code>tests/android/run.js</code> checks the built APK: manifest and SDK levels, launchable NativeActivity, no dex, both ABIs, the ELF header of the library (64-bit ARM), its exported <code>ANativeActivity_onCreate</code> and <code>avelrik_main</code>, that it links only Android system libraries, that the signature verifies, that the exact C inside the app prints what <code>avelrik run</code> prints, and that the drawing code paints real pixels.</p>
+<h3>Canvas built-ins (the web target, and the native target with --gui)</h3>
+<p><code>canvas(w,h) clear() fill(css) rgb(r,g,b) rect circle line text image key("ArrowLeft") mouse_x() mouse_y() gray() record(seconds) frame(fnName)</code>.</p>
+<p><code>frame(update)</code> calls <code>fn update(dt: float)</code> every animation frame.</p>
+<p>Natively, <code>avelrik build app.avk --target c --gui</code> (or <code>--target windows --gui</code>) implements the same built-ins in <code>runtime/windows/gui.c</code>: <code>canvas(w,h)</code> allocates a frame buffer, <code>frame(update)</code> opens a Win32 window and runs the message loop, the drawing calls write into that buffer, and each frame is blitted to the window with <code>StretchDIBits</code>. <code>key(name)</code> reads WM_KEYDOWN/WM_KEYUP state, so a held key stays down; <code>mouse_x()</code>/<code>mouse_y()</code> follow WM_MOUSEMOVE. A Windows GUI build links with <code>-mwindows</code>, so it opens no console window behind the game.</p>
+<p>Mouse buttons and hit testing: <code>mouse_down(b) -&gt; bool</code> is true while button <code>b</code> is held, <code>mouse_clicked(b) -&gt; bool</code> is true for the one frame the button went down (0 = left, 1 = right, 2 = middle). The window captures the mouse on press and releases it on release, so a drag that leaves the window keeps reporting until the button comes up. <code>hit_rect(px, py, x, y, w, h) -&gt; bool</code> is the point-in-rectangle test every menu and button needs, and <code>mouse_in(x, y, w, h)</code> and <code>clicked_in(x, y, w, h)</code> are the same test against the pointer position and against a left click this frame. The rectangle is half-open: <code>px</code> from <code>x</code> up to but not including <code>x + w</code>.</p>
+<p>Window and frame pacing: <code>window_title(s)</code> sets the title (the default is <code>Avelrik</code>), <code>fullscreen(on)</code> switches the window between a normal window of the canvas size and a borderless window covering the whole monitor, and <code>vsync(on)</code> (on by default) waits for the display with <code>DwmFlush</code> at the end of each frame; if the desktop compositor refuses, the loop sleeps 8 ms instead. The frame buffer is stretched to the client rectangle, so a fullscreen window fills the screen instead of leaving a small picture in the corner.</p>
+<p>Images: <code>image(path, x, y, w, h)</code> is the same call the web canvas has (load on first use, then draw scaled into the rectangle). Native builds also have <code>image_load(path) -&gt; int</code> (a handle, -1 when the file cannot be read), <code>image_width(h)</code>, <code>image_height(h)</code>, <code>image_draw(h, x, y)</code>, <code>image_draw_scaled(h, x, y, w, h, flip_x, flip_y)</code> and <code>image_tint(r, g, b, a)</code> with <code>a</code> from 0 to 1 (it multiplies the later image draws; <code>1.0</code> is untouched). A file is decoded once and kept by path, and every draw is one blit: nearest-neighbour scaling, source-over alpha, one pass over the destination pixels.</p>
+<p>Sprite sheets: <code>image_draw_part(h, sx, sy, sw, sh, x, y, w, h, flip_x, flip_y)</code> draws one rectangle of the image (one frame of a sheet) into a destination rectangle, and <code>image_draw_rot(h, cx, cy, w, h, degrees, flip_x, flip_y)</code> draws the whole image rotated clockwise around the point (cx, cy). Rotation maps every destination pixel back to a source pixel, and a quarter turn is snapped to exact, so a 90 degree rotation is pixel-exact.</p>
+<p>Sound: <code>sound_load(path) -&gt; int</code>, <code>sound_play(h, volume)</code>, <code>sound_loop(h, volume)</code>, <code>sound_stop(h)</code>, <code>sound_playing(h) -&gt; bool</code>, <code>sound_volume(h, volume)</code>. Volume runs 0 to 1. There are eight channels; each play takes a free one and steals the oldest when all are busy. WAV only: uncompressed PCM, 8 or 16 bit, mono or stereo, any sample rate (resampled to 44.1 kHz stereo when loaded). A window build plays through waveOut and refills the device buffers from the frame loop; with no sound device the program runs silently and says so once. The offscreen build writes everything the mixer renders to a WAV when <code>AVELRIK_AUDIO_DUMP</code> names a path, which is how the samples are checked. <code>runtime/windows/image.c</code> is a real inflate plus PNG reader: 8-bit RGB or RGBA, no interlacing, no palette; anything else is refused with a message naming what was found. Without <code>--gui</code> the native target rejects the canvas built-ins with a clear error.</p>
+<p>Compiling the same file with <code>-DQ_GUI_OFFSCREEN</code> opens no window: <code>frame()</code> runs a fixed number of 1/60 s steps and writes each frame as a PPM, controlled by <code>AVELRIK_FRAMES</code>, <code>AVELRIK_KEYS</code> (scripted key state), <code>AVELRIK_MOUSE</code> (<code>"x,y"</code> pointer position), <code>AVELRIK_CLICKS</code> (<code>"3,7"</code>: a left click on frames 3 and 7, counting from 1) and <code>AVELRIK_OUT</code> (output prefix). That is how the drawing, the keys and the mouse path are checked without a display.</p>
+<p>Files: <code>file_read(path) -&gt; str</code> (empty string when the file cannot be read), <code>file_write(path, text) -&gt; bool</code>, <code>file_append(path, text) -&gt; bool</code>, <code>file_exists(path) -&gt; bool</code>, <code>file_delete(path) -&gt; bool</code>. They are plain stdio on the C backend and the Node <code>fs</code> module on the JS backend, and the web (WASM) target rejects them with a clear error, because a page has no file system. A save file is <code>file_write("save.txt", text)</code>; there is no sandbox, so a path is whatever the program writes.</p>
+<p>Embedded assets: <code>avelrik build game.avk --target windows --gui --embed assets/ship.png,assets/beep.wav -o game.exe</code> writes each file's bytes into the generated C as a byte table, and the image and sound loaders look a name up in that table before they touch the disk. So <code>image_load("ship.png")</code> and <code>sound_load("beep.wav")</code> work with no files beside the <code>.exe</code>, and the same program still runs from a directory full of files. A name matches either the exact path given to <code>--embed</code> or its file name. Nothing is compressed, so the <code>.exe</code> grows by the size of the assets, and <code>--embed</code> is refused for the web target.</p>
+<p>AI: <code>ask(prompt) -&gt; str</code>, <code>ask_int</code>, <code>ask_float</code>, <code>ask_bool</code> (re-asks up to 3 times until the answer parses). Default endpoint is a local Ollama server (<code>http://localhost:11434/api/generate</code>, model <code>llama3.2</code>); set <code>globalThis.AVELRIK = { url, model, key }</code> before the program to use any OpenAI-compatible <code>/chat/completions</code> endpoint. Functions that call <code>ask</code> become <code>async</code> automatically.</p>
+<h3>Media library (native C and Node; not the browser). Needs ffmpeg.</h3>
+<p><code>video_trim(in,out,start,end) video_speed(in,out,factor) video_gif(in,out) video_audio(in,out) video_frame(in,out,at) video_title(in,out,text,seconds) video_join(a,b,out) video_testsrc(out,seconds,w,h) video_from_frames(pattern,out,fps) image_resize(in,out,w,h) image_gray image_blur(in,out,radius) ffmpeg("raw args") ai_image(prompt,out)</code>.</p>
+<p>All return <code>bool</code> (true = ffmpeg succeeded) except <code>ffmpeg</code> which returns the exit code. <code>ai_image</code> fetches from the free pollinations.ai web service (no key; availability and terms are theirs).</p>
+<h3>Errors</h3>
+<p>Compile errors give a line number and a plain message. Runtime errors (index out of range, division by zero, pop of empty array, failed assert) stop the program with exit code 1 on both backends. <code>--unsafe</code> removes bounds and zero checks in the C backend.</p>
+<h3>Media (native and Node)</h3>
+<p><code>ffmpeg(cmd)</code> and the <code>image_*</code>/<code>video_*</code> helpers shell out to ffmpeg.</p>
+<p><code>image_write(path, w, h, pixels)</code> takes a flat <code>[int]</code> array of <code>w*h*3</code> RGB values (0-255) and writes the file itself: a real PNG (IHDR/IDAT/IEND chunks, CRC32, a zlib stream with stored deflate blocks) or, for a <code>.ppm</code> path, a binary PPM. Native only: it is C code, so <code>--target js</code> rejects it. <code>wav_write(path, rate, samples)</code> writes a 16-bit mono PCM WAV from an <code>[int]</code> array of samples (native only). It is how <code>examples/film_audio.avk</code> makes the film's music bed and sound effects.</p>
+<p>Animated output is a loop of <code>image_write</code> calls to <code>f_0000.ppm</code>, <code>f_0001.ppm</code>, ... followed by <code>video_from_frames(pattern, out.mp4, fps)</code>. See <code>examples/art.avk</code> and <code>examples/anim.avk</code>.</p>
+<h3>Generics</h3>
+<pre><code>fn max_of&lt;T&gt;(a: T, b: T) -&gt; T { if a &gt; b { return a } return b }
+fn total&lt;T&gt;(xs: [T]) -&gt; T { var s = xs[0] for i in 1..len(xs) { s = s + xs[i] } return s }</code></pre>
+<p>A function may declare type parameters after its name. Each call works out the type from the argument types and compiles one copy of the function for that type (monomorphization, like C++ templates), so <code>max_of(3, 9)</code> and <code>max_of("a", "b")</code> become two separate C functions. The body is type checked separately for every instantiation, so a type that cannot do what the body asks is a compile error at the call site. Array types work too: <code>[T]</code> becomes <code>[int]</code>, <code>[str]</code>, and so on. Generic structs and trait constraints are not implemented yet.</p>
+<h3>Enums and match</h3>
+<pre><code>enum Shape { Circle(r: float), Rect(w: float, h: float), Point }
+let s = Shape.Circle(2.0)
+match s {
+  Shape.Circle(r) =&gt; { print(&quot;circle&quot;, r) },
+  Shape.Rect(w, h) =&gt; { print(&quot;rect&quot;, w * h) },
+  Shape.Point =&gt; { print(&quot;point&quot;) }
+}</code></pre>
+<p>An enum is a set of variants; a variant may carry named fields. Values are built with <code>Name.Variant(...)</code> and a variant without fields is used bare (<code>Shape.Point</code>). <code>match</code> takes an enum value and one arm per variant, or <code>_</code> to catch the rest. The checker proves the match is exhaustive: every variant must have an arm or a <code>_</code> must be present, otherwise it is a compile error that names the missing variants. Duplicate arms, arms after <code>_</code>, and matching the wrong enum are also compile errors. Bindings in an arm are scoped to that arm.</p>
+<p>Enum values are not comparable with <code>==</code>; use <code>match</code>. In C an enum is a tagged union (<code>int32_t tag</code> plus a union of the payload structs) allocated like a struct; in JavaScript it is <code>{tag, v}</code>.</p>
+<h3>Memory (native)</h3>
+<p>The C backend uses a **conservative mark-sweep garbage collector**: stop-the-world, single thread. It scans the C stack, registers and the program's global variables for anything that looks like a pointer into a heap object, marks what it can reach, and frees the rest. A collection runs after the program has allocated max(32 MB, live size) since the last one.</p>
+<p>Costs, measured and unmeasured:</p>
+<ul>
+<li>Allocation-heavy code is about 2x slower than leaking everything (churn test: 1.44 s vs 0.69 s). Code that allocates little (fib, mandelbrot, collatz, sieve) is unchanged within noise.</li>
+<li>Pauses grow with the live heap (each collection sorts the object table and scans all live non-atomic objects). Not suited to hard real-time or 60 fps games that keep hundreds of MB alive.</li>
+<li>Conservative means an integer that looks like a pointer can keep garbage alive. Memory is not returned to the OS promptly.</li>
+<li>Strings and arrays of int/float/bool are not scanned (they hold no pointers).</li>
+</ul>
+<p><code>--no-gc</code> builds the old mode: nothing is freed until exit. <code>rss_kb()</code> returns the process resident memory in KB (native), or Node's RSS on the JS backend (0 in the browser).</p>
+<p>The JS backend uses the JavaScript engine's own garbage collector.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

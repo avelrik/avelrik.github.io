@@ -185,3 +185,149 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 3. No `m[k]`, no imports, no `async` outside the page target, no string indexing.
 4. Loops use `frame(update)` for anything animated, not your own infinite loop.
 5. No `if` used as a value. There are no if-expressions: declare the variable with `var` and assign inside the branches.
+
+# 3D models, rigs and animation (v1.1.0)
+
+`use model` at the top of a program splices the compiler's own model library into
+the file: points, faces, five primitives, the .obj writer and reader, the mesh
+checker, a frame buffer with a camera and per-face shading, a PNG encoder written
+in the language, a rig, and an animation file format. `use nativefile` adds the
+three calls that need a disk: load_obj, anim_load and frame_png_fast.
+
+A model is points (V3 { x, y, z }) and faces, built part by part and joined with
+assemble. A part is Part { name, verts, faces }. The primitives are blade, box,
+cylinder, sphere and frustum. move_part, spin_x, spin_y, spin_z and scale_part
+place them; join nests one in another; assemble joins a list into an Assembly;
+export_and_check writes the .obj and refuses a mesh with any bad count. obj_write
+writes v and f lines only.
+
+A rig is rig_new, rig_add(name, parent, x, y, z), rig_set, rig_solve and
+rig_index; bind_parts says which joint carries which part and deform moves the
+points. An animation is anim_new, anim_add_joint, anim_key, anim_pose, anim_text
+and anim_parse, saved as plain text (`avelrik-anim 1`): a name, an fps, a frame
+count, one `joint` line per joint and `key` lines of frame, joint, three angles.
+
+Drawing: paint_studio or paint_dusk, make_cam and focal_for, draw_model with one
+key light and one fill, ground_shadow, vignette, then frame_png or save_frame.
+Every pixel is computed by the program and the PNG is encoded by it; ffmpeg is
+only used to join rendered frames into a video and mux audio.
+
+A polygon budget: spec_box, spec_cyl, spec_sphere, spec_blade describe a body
+without building it, model_faces counts it at four detail levels, build_specs
+builds the highest level that fits a target face count.
+
+Handing a file to the user: download_text(name, text) and download_bytes(name,
+[int]). On the native and Node builds they write the file and return true; in a
+browser they offer it as a download, which is how a playground program saves the
+model it just built.
+
+The library's own signatures, from lib/model.avk in this release:
+
+    fn v3(x: float, y: float, z: float) -> V3
+    fn clamp255(v: int) -> int
+    fn clampf(v: float, lo: float, hi: float) -> float
+    fn mix(a: int, b: int, t: float) -> int
+    fn hash2(x: float, y: float) -> float
+    fn norm3(x: float, y: float, z: float) -> V3
+    fn obj_vertex_line(p: V3) -> str
+    fn obj_face_line(f: [int]) -> str
+    fn obj_text(m: Mesh) -> str
+    fn obj_write(path: str, m: Mesh) -> bool
+    fn blade(wide: float, narrow: float, length: float, thick: float) -> Part
+    fn box(hx: float, hy: float, hz: float) -> Part
+    fn cylinder(radius: float, y_top: float, y_bot: float, seg: int) -> Part
+    fn frustum(r_bot: float, r_top: float, y_bot: float, y_top: float, seg: int, loops: int) -> Part
+    fn scale_part(p: Part, sx: float, sy: float, sz: float) -> Part
+    fn sphere(radius: float, cy: float, seg: int, rings: int) -> Part
+    fn move_part(p: Part, dx: float, dy: float, dz: float) -> Part
+    fn spin_y(p: Part, deg: float) -> Part
+    fn assemble(parts: [Part]) -> Assembly
+    fn digit_of(ch: str) -> int
+    fn next_num(s: str, c: Cursor) -> float
+    fn obj_parse(text: str) -> Mesh
+    fn face_normal(m: Mesh, f: [int]) -> V3
+    fn face_centre(m: Mesh, f: [int]) -> V3
+    fn mesh_centre(m: Mesh) -> V3
+    fn face_key(f: [int]) -> str
+    fn check_mesh(m: Mesh) -> Check
+    fn check_passes(c: Check) -> bool
+    fn export_and_check(asm: Assembly, path: str) -> Mesh
+    fn make_cam(eye: V3, target: V3, up: V3) -> Cam
+    fn project(p: V3, cam: Cam, w: int, h: int, focal: float) -> P2
+    fn focal_for(h: int, fov_deg: float) -> float
+    fn put_g(x: int, y: int, r: int, g: int, b: int)
+    fn getc(x: int, y: int, c: int) -> int
+    fn shade(x: int, y: int, k: float)
+    fn clear_frame(w: int, h: int, r: int, g: int, b: int)
+    fn tri(a: P2, b: P2, cc: P2, r: int, g: int, bcol: int)
+    fn draw_model(m: Mesh, cam: Cam, focal: float, key: V3, fill: V3,
+    fn frame_png(path: str) -> bool
+    fn paint_studio(w: int, h: int)
+    fn paint_dusk(w: int, h: int)
+    fn ground_shadow(cam: Cam, focal: float, cx: float, cz: float, rx: int, ry: int, strength: float)
+    fn vignette(strength: float)
+    fn join(a: Part, b: Part) -> Part
+    fn spin_x(p: Part, deg: float) -> Part
+    fn spin_z(p: Part, deg: float) -> Part
+    fn draw_part(p: Part, cam: Cam, focal: float, key: V3, fill: V3,
+    fn rig_new() -> Rig
+    fn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -> int
+    fn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float)
+    fn rig_clear(r: Rig)
+    fn rig_index(r: Rig, name: str) -> int
+    fn euler_mat(rx: float, ry: float, rz: float) -> [float]
+    fn mat_mul(a: [float], b: [float]) -> [float]
+    fn rig_solve(r: Rig) -> Skeleton
+    fn bind_parts(parts: [Part], joints: [int]) -> [int]
+    fn deform(m: Mesh, bind: [int], sk: Skeleton) -> Mesh
+    fn crc_table() -> [int]
+    fn crc32(data: [int], from: int, to: int) -> int
+    fn adler32(data: [int], from: int, to: int) -> int
+    fn put_be(out: [int], v: int, n: int)
+    fn put_bytes(out: [int], more: [int])
+    fn png_chunk(out: [int], kind: [int], data: [int])
+    fn png_raw(w: int, h: int, pix: [int]) -> [int]
+    fn zlib_store(out: [int], data: [int])
+    fn png_bytes(w: int, h: int, pix: [int]) -> [int]
+    fn save_model(path: str, m: Mesh) -> bool
+    fn save_frame(path: str) -> bool
+    fn save_anim(path: str, a: Anim) -> bool
+    fn anim_new(name: str, fps: int, frames: int) -> Anim
+    fn anim_add_joint(a: Anim, name: str, parent: int, x: float, y: float, z: float) -> int
+    fn anim_from_rig(a: Anim, r: Rig)
+    fn anim_key(a: Anim, frame: int, joint: int, rx: float, ry: float, rz: float)
+    fn anim_joint_at(a: Anim, joint: int, frame: float) -> [float]
+    fn anim_pose(a: Anim, frame: float) -> Skeleton
+    fn anim_text(a: Anim) -> str
+    fn words(s: str) -> [str]
+    fn lines(s: str) -> [str]
+    fn anim_parse(text: str) -> Anim
+    fn spec_box(w: float, h: float, d: float, x: float, y: float, z: float) -> Spec
+    fn spec_cyl(r: float, y_top: float, y_bot: float, seg: int, x: float, y: float, z: float) -> Spec
+    fn spec_sphere(r: float, seg: int, rings: int, x: float, y: float, z: float) -> Spec
+    fn spec_blade(wide: float, narrow: float, length: float, thick: float, x: float, y: float, z: float) -> Spec
+    fn level_seg(base: int, level: int) -> int
+    fn spec_part(s: Spec, level: int) -> Part
+    fn spec_faces(s: Spec, level: int) -> int
+    fn model_faces(specs: [Spec], level: int) -> int
+    fn build_specs(specs: [Spec], target: int) -> Built
+    fn budget_report(b: Built) -> str
+
+A complete program that compiles as it stands:
+
+    # Press Run: this builds a sword in your browser and saves a PNG of it.
+    use model
+    
+    var parts: [Part] = []
+    push(parts, blade(0.11, 0.02, 1.00, 0.030))
+    push(parts, box(0.28, 0.030, 0.045))
+    push(parts, cylinder(0.035, -0.030, -0.400, 16))
+    push(parts, sphere(0.055, -0.445, 12, 7))
+    
+    let model: Mesh = export_and_check(assemble(parts), "sword.obj")
+    print("sword:", len(model.verts), "points,", len(model.faces), "faces")
+    
+    paint_studio(560, 560)
+    let cam: Cam = make_cam(v3(1.35, 0.55, 1.75), v3(0.0, 0.28, 0.0), v3(0.0, 1.0, 0.0))
+    draw_model(model, cam, focal_for(H, 38.0), norm3(-0.62, 0.50, 0.60), norm3(0.70, 0.10, -0.60), 200, 206, 214, [0, 0, 0], 0.55)
+    print("saving sword.png:", save_frame("sword.png"))

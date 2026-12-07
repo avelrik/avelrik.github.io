@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The limits of Avelrik 1.1.0</title>
+<meta name="description" content="What Avelrik 1.1.0 does not do: modules, 3D limits, the PNG encoder, the rig, async, WASM, Windows, Android, and what has never been run.">
+<link rel="canonical" href="https://avelrik.github.io/docs/limits.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="The limits of Avelrik 1.1.0">
+<meta property="og:description" content="What Avelrik 1.1.0 does not do: modules, 3D limits, the PNG encoder, the rig, async, WASM, Windows, Android, and what has never been run.">
+<meta property="og:url" content="https://avelrik.github.io/docs/limits.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The limits of Avelrik 1.1.0">
+<meta name="twitter:description" content="What Avelrik 1.1.0 does not do: modules, 3D limits, the PNG encoder, the rig, async, WASM, Windows, Android, and what has never been run.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>Limits</h1>
+<p class="lede">Republished from <code>docs/LIMITS.md</code> at tag v1.1.0, unchanged. The raw file is at <a href="/docs/LIMITS.md">/docs/LIMITS.md</a>.</p>
+<h2>Limits of v1.1.0 (read this)</h2>
+<ul>
+<li>It is a small language, and this file is the list of what is missing. Built and tested: generics (functions only), traits, enums with payloads, <code>match</code> with exhaustiveness, closures and function values, maps, structs, arrays, <code>async fn</code>/<code>await</code> on JS only. Not built: modules of your own and imports of any kind (only the compiler's two standard modules exist, <code>model</code> and <code>nativefile</code>), sets, map literals, <code>m[k]</code> indexing, closures inside closures, recursive closures, trait default methods, associated types, trait inheritance, pattern guards, literal and nested patterns, <code>match</code> as an expression, async on the native and WASM backends. FEATURES.md lists each built feature next to the test that proves it.</li>
+<li><code>image_write</code> is native only. It now writes a real PNG: zlib with fixed-Huffman deflate, and for a photograph-like frame it picks per row between no filter and the average filter, whichever compresses better. A 1920x1080 frame that was 6,222,418 bytes with stored deflate is 68,368 bytes now (91x smaller) at 147.6 ms per frame instead of 131.3 ms. Flat art compresses far better than that; noise compresses barely at all, because there is no LZ77 match search, only Huffman coding of literals. <code>.ppm</code> is still the fastest output when you only need frames on disk.</li>
+<li>3D models are points and flat faces: triangles and quads, no normals, no texture coordinates, no materials, and the <code>.obj</code> writer writes <code>v</code> and <code>f</code> lines only, so a model opens in any viewer but carries no shading of its own (the shading is computed when the model is drawn). A rig rotates joints: there is no translation or scale per joint, no inverse kinematics, no constraints, and no blending between two animations. The animation file stores a rotation per joint per key and interpolates linearly between keys, so a pose between two keys can shrink a limb a little. The library's PNG encoder writes stored deflate blocks, so a 760x1000 frame is about 2.2 MB on disk; <code>frame_png_fast</code> in <code>nativefile</code> is the compressed native encoder and is how a long render should be written. <code>save_frame</code> hands the bytes to the browser as a download, which a page can block when it is not the result of a click.</li>
+<li>Generics cover functions only: no generic structs, no constraints or traits on a type parameter, and every type parameter must be inferable from the arguments.</li>
+<li><code>match</code> is a statement, not an expression: an arm returns with <code>return</code> inside a function. There are no guards, no literal patterns and no nested patterns yet. Enums cannot be compared with <code>==</code>.</li>
+<li>Native memory: a conservative mark-sweep GC (see SPEC.md, Memory). It stops the world, so pauses grow with the live heap, and allocation-heavy code is about 2x slower than leaking. Single-threaded only.</li>
+<li>Ints are 64-bit native but JS numbers are doubles: results can differ above 2^53.</li>
+<li>Recursion is capped at 5,000 live frames, with the same number and the same message on the native and page backends: <code>runtime error: recursion too deep (limit 5000)</code>, exit 1. A tail call decrements before it calls, so a tail-recursive loop runs as a loop and is not limited; that also means an infinitely tail-recursive function spins forever, exactly like <code>while true</code>, instead of stopping. The WASM backend has no such counter yet.</li>
+<li>Strings are counted in code points, on every target, and that is measured, not assumed: <code>len("مرحبا")</code> is 5 on js, native and wasm, <code>len("a😀b")</code> is 3 on all three, <code>substr("مرحبا", 0, 2)</code> is <code>مر</code> on all three, and the browser text field's caret counts the same units. Before this change the same three calls gave 3 / 6 / 6 and substr disagreed with len on wasm. A code point is not a grapheme cluster: an Arabic letter with its own diacritic, or an emoji built from several code points (family, skin tone, flag), still counts as more than one, so a caret can land inside one. There is no <code>index_of</code> and no string indexing; when they arrive they use the same unit.</li>
+<li>Not "the fastest language in the world". Avelrik native is generated C, so it runs at C speed minus the checks it adds. It cannot beat gcc on equivalent C. See BENCHMARKS.md.</li>
+<li>Windows: <code>--target windows</code> produces a real x86-64 console <code>.exe</code> (mingw-w64, statically linked), and it was run under wine on Linux, not on a real Windows machine. There is no installer and no icon: by default it is a console program, and with <code>--gui</code> a canvas program gets a real window (next bullet). Media built-ins that shell out to ffmpeg (<code>video_*</code>, <code>image_blur</code>, ...) will not work on a machine without ffmpeg.exe. The <code>.exe</code> prints CRLF line endings. <code>avelrik pack --to windows</code> still writes the older Electron scaffold, which was never built.</li>
+<li>Embedded assets (<code>--embed</code>) are uncompressed copies of the files: the <code>.exe</code> grows by their full size, there is no packing, no compression and no folder tree, and every asset has to be named on the build line (a directory is not walked). Nothing is verified on a real Windows machine here, but the embedded table is the same bytes on any target, and the test deletes the files before running the binary.</li>
+<li>The demo game (<code>examples/starcatch.avk</code>) is small on purpose: no levels, no enemies, no menu, no pause, one star at a time. Stars are placed with <code>random()</code> and the best score is saved as a number (<code>str(score)</code> out, <code>int(file_read(...))</code> back), so the game exercises the language's RNG and its string/number conversion. It was played under wine on a virtual display: real arrow keys, a real click, and a screenshot, but not on a real Windows machine, and the sounds it plays have never been heard, because this machine has no sound device.</li>
+<li>Sound is WAV only (uncompressed PCM, 8 or 16 bit, mono or stereo): OGG and MP3 are refused with a message, because a Vorbis or MP3 decoder is not built. Everything is resampled to 44.1 kHz stereo, so a 22 kHz file is upsampled and a long track is decoded whole into memory. Eight channels, one global mixer, no panning, no pitch change, no streaming. There is no sound device on this machine, so playback through waveOut is compiled and has never been heard; what is verified is what the mixer produces - the samples themselves, the loop wrap, stop and volume.</li>
+<li>Native images are a PNG subset: 8-bit RGB or RGBA, no interlacing and no palette, so a 16-bit, indexed or interlaced PNG is refused with a message. Scaling is nearest neighbour, so a scaled sprite looks blocky; there is no rotation, no sprite sheets, no per-pixel tint (the tint is one global state for all later draws), and images are decoded once and never freed. Decoding is single-threaded: 3.8 ms for a 512x512 PNG on this machine, so a big image delays the first frame.</li>
+<li>The native window (<code>--gui</code>) is Windows only: it is Win32 plus GDI, so a Linux or macOS window is not built. The window has no menu, no widgets, no icon and no text input, and a program draws every pixel itself; it is fixed size until the program asks for fullscreen. Mouse buttons, the pointer position and fullscreen are verified under wine on a virtual X display - a real pointer move and a real left click reach the program, and fullscreen resizes the window - but not on a real Windows machine, not with a person clicking, and not with a second monitor or a high-DPI screen (there is no DPI scaling, so the canvas is 1 pixel per pixel). vsync calls <code>DwmFlush</code> and was not measured on a display that actually tears. Android has no canvas support at all.</li>
+<li>Android: <code>--target android</code> builds a signed APK (arm64-v8a and x86_64, minSdk 24) that runs the program natively and draws its output with a small bitmap font. It was not run: there is no Android device or emulator here, so what is verified is the APK itself - manifest, ABIs, ELF header, exports, system-only library links, signature - plus the app's own generated C run on this machine. There is no input handling, no graphics beyond text, no icon, no Java API access, and the app shows one screen and stops when the program ends. Runtime errors call exit() and close the app. <code>avelrik pack --to android</code> still writes the old Capacitor scaffold, which was never built.</li>
+<li>Async is JS-only. <code>async fn</code> and <code>await</code> compile to real promises on the JS backend; the native backend rejects them with a clear error and the WASM backend rejects them too. There is no state-machine transform, so no native async. There is also no task spawning or cancellation: concurrency comes from starting calls before awaiting them.</li>
+<li>Traits are methods only: no default method bodies, no associated types, no trait inheritance, no arrays of trait-typed values. Dynamic dispatch boxes the value (a data pointer and a method table) on C and JS; the WASM backend only does static dispatch and rejects a trait-typed value with a clear error.</li>
+<li>The WASM backend runs the whole test suite and the canvas built-ins, but not the AI or media built-ins: those are rejected at compile time with a clear message. Canvas programs need the browser page that <code>build --target wasm --gui</code> writes (or <code>runtime/wasm_host.js</code> in Node, which only logs the draw calls). Its heap is a bump allocator with no GC, so a WASM program that allocates in a loop grows memory without ever freeing it. Strings there are host-managed pointers, so string-heavy code is slower under WASM than native.</li>
+<li>No LLVM backend, no GPU.</li>
+<li>Media functions shell out to ffmpeg; <code>video_title</code> only keeps letters, digits, space, dot and dash in the text. <code>ai_image</code> depends on a third-party free web service.</li>
+<li>The browser canvas (drawing, keys, the text field, font loading) was checked in headless Chrome. Keys and text reach it as synthetic events dispatched from the page, which is the real event path but not a person at a keyboard: no human has typed into it, and no real Arabic IME has been used with it. <code>record()</code> and <code>gray</code> are written and never run. The native window's mouse input is tested (see above).</li>
+</ul>
+<ul>
+<li>The browser text field is one line: <code>text_input</code>, <code>text_set</code>, <code>text_clear</code>, <code>text_height</code>. Characters, Backspace, Delete, Left/Right, Home, End and paste work; there is no selection, no undo, no multiline and no per-glyph ascent. Caret placement is exact for single-direction text and approximate inside a mixed Arabic/Latin run, because it measures the width of the prefix. <code>len</code> counts code points, so a 5-letter Arabic word is 5 and the counter matches what a person sees.</li>
+</ul>
+<ul>
+<li><code>font(url)</code> on the web target sets the face used by every text drawn after that call, so one page can mix a display face and a text face: <code>font("display.woff")</code>, draw the heading, <code>font("body.woff")</code>, draw the body. It returns nothing and is cached per URL. The load is asynchronous, so text drawn in the first frames uses the default face and switches to the loaded face once it lands; pixels already on the canvas do not change, the next frame's draw does. The font file has to be reachable from the page (same folder or a URL); a missing file leaves the default face and does not throw. There is no weight selection, no fallback chain the program controls, and no native (C/Windows) equivalent yet.</li>
+<li>DOM access is two built-ins: <code>dom_text(id, s)</code> and <code>dom_value(id)</code>. There are no attributes, no event listeners, no element creation and no canvas calls from <code>dom_text</code>/<code>dom_value</code>; a page wires its own events in a few lines of host JavaScript and calls Avelrik functions by name (the WASM module exports them all). The C backend rejects both built-ins with a clear error, so a page program cannot be compiled natively.</li>
+<li>Error messages are English only.</li>
+</ul>
+<h3>What v1.0.0 means</h3>
+<p>v1.0.0 is the first release, and it freezes the surface a program can see: the</p>
+<p>keywords, the built-in names and their signatures are what they are in this</p>
+<p>release. Anything added after it lands in v1.1 or later as a new keyword or a</p>
+<p>new built-in, so a program written against v1.0.0 keeps its meaning. Anything</p>
+<p>that would change what an existing v1 program does - a keyword changing meaning,</p>
+<p>a built-in changing its arguments or its result, a different answer from a</p>
+<p>documented operation - is a breaking change and gets a major version bump.</p>
+<p>The <code>QALAM_*</code> environment variables are still read as aliases for <code>AVELRIK_*</code>,</p>
+<p>and <code>globalThis.QALAM</code> still works for the AI config object. That alias layer is</p>
+<p>temporary: it will be removed in a later release, with a note here when it goes.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

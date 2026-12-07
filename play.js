@@ -70,7 +70,7 @@
     statusEl.textContent = 'compiling...';
     t0 = performance.now();
     try {
-      html = window.AvelrikPlayground.compile(codeEl.value, 'web', { title: 'Avelrik playground' });
+      html = window.AvelrikCompiler.compile(codeEl.value, 'web', { title: 'Avelrik playground' });
     } catch (e) {
       statusEl.textContent = '';
       say(e && e.message ? String(e.message) : String(e), 'bad');
@@ -97,11 +97,17 @@
     } else if (d.type === 'avelrik-recording') {
       lastUrl = URL.createObjectURL(d.blob);
       dlEl.href = lastUrl;
-      dlEl.download = d.name || 'avelrik.webm';
-      dlEl.textContent = 'Save the recording: ' + (d.name || 'avelrik.webm') + ', ' +
-        (d.size / 1048576).toFixed(1) + ' MB';
+      dlEl.download = d.name || 'avelrik-file';
+      dlEl.textContent = 'Save ' + (d.name || 'the file') + ': ' +
+        (d.size < 1048576 ? (d.size / 1024).toFixed(0) + ' KB' : (d.size / 1048576).toFixed(1) + ' MB');
       dlEl.hidden = false;
-      statusEl.textContent = 'recording ready';
+      /* a picture the program made is shown here, not only offered */
+      var img = document.getElementById('play-image');
+      if (img && String(d.blob.type).indexOf('image/') === 0) {
+        img.src = lastUrl;
+        img.hidden = false;
+      }
+      statusEl.textContent = 'done: the program handed over ' + (d.name || 'a file');
     }
   });
 
@@ -117,4 +123,10 @@
 
   var first = document.getElementById('example-text');
   if (first) { codeEl.value = first.textContent.replace(/^\n/, ''); }
+  /* the program the playground starts with, kept as its own file so the same
+     text can be compiled by the release's own test suite */
+  fetch('/playground-example.avk').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    if (t && !codeEl.dataset.touched) { codeEl.value = t; }
+  }).catch(function () {});
+  codeEl.addEventListener('input', function () { codeEl.dataset.touched = '1'; });
 })();

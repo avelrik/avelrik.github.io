@@ -1,0 +1,16 @@
+# Press Run: this builds a sword in your browser and saves a PNG of it.
+use model
+
+var parts: [Part] = []
+push(parts, blade(0.11, 0.02, 1.00, 0.030))
+push(parts, box(0.28, 0.030, 0.045))
+push(parts, cylinder(0.035, -0.030, -0.400, 16))
+push(parts, sphere(0.055, -0.445, 12, 7))
+
+let model: Mesh = export_and_check(assemble(parts), "sword.obj")
+print("sword:", len(model.verts), "points,", len(model.faces), "faces")
+
+paint_studio(560, 560)
+let cam: Cam = make_cam(v3(1.35, 0.55, 1.75), v3(0.0, 0.28, 0.0), v3(0.0, 1.0, 0.0))
+draw_model(model, cam, focal_for(H, 38.0), norm3(-0.62, 0.50, 0.60), norm3(0.70, 0.10, -0.60), 200, 206, 214, [0, 0, 0], 0.55)
+print("saving sword.png:", save_frame("sword.png"))

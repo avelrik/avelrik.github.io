@@ -22,11 +22,11 @@ let NAMEUPPER = "AVELRIK"                  # the same name where a heading wants
 let CMD = "avelrik"                         # the command a user types
 let EXT = "avk"                            # the source file extension
 let ENVPREFIX = "AVELRIK"                   # environment variables the CLI reads
-let VERSION = "1.0.0"
+let VERSION = "1.1.0"
 let BASE = "https://avelrik.github.io"  # the site's own address
-let SETUP_BYTES = "959735"
+let SETUP_BYTES = "331896"
 let INSTALLED_MB = "11"
-let COMMIT = "db9bd17"
+let COMMIT = "e4d2be85"
 
 # The promo film: the file base name under /media/ (promo-1080.mp4, promo-720.mp4,
 # promo-poster.jpg), the length in whole seconds, and the program that rendered it.
@@ -176,9 +176,28 @@ fn md(txt: str) -> str {
   let lines = split_lines(txt)
   var out = ""
   var in_code = false
+  var in_fence = false
   var in_list = false
   var first_code = true
   for ln in lines {
+    if starts_with(ln, "```") {
+      if in_fence {
+        out = out + "</code></pre>\n"
+        in_fence = false
+      } else {
+        if in_list { out = out + "</ul>\n"; in_list = false }
+        out = out + "<pre><code>"
+        in_fence = true
+        first_code = true
+      }
+      continue
+    }
+    if in_fence {
+      if not first_code { out = out + "\n" }
+      out = out + esc(ln)
+      first_code = false
+      continue
+    }
     if starts_with(ln, "    ") {
       if in_list { out = out + "</ul>\n"; in_list = false }
       if not in_code {
@@ -206,7 +225,7 @@ fn md(txt: str) -> str {
       out = out + "<h2>" + inline(substr(ln, 2, len(ln))) + "</h2>\n"
       continue
     }
-    if starts_with(ln, "* ") {
+    if starts_with(ln, "* ") or starts_with(ln, "- ") {
       if not in_list { out = out + "<ul>\n"; in_list = true }
       out = out + "<li>" + inline(substr(ln, 2, len(ln))) + "</li>\n"
       continue
@@ -214,6 +233,7 @@ fn md(txt: str) -> str {
     if in_list { out = out + "</ul>\n"; in_list = false }
     out = out + "<p>" + inline(ln) + "</p>\n"
   }
+  if in_fence { out = out + "</code></pre>\n" }
   if in_code { out = out + "</code></pre>\n" }
   if in_list { out = out + "</ul>\n" }
   return out
@@ -230,11 +250,12 @@ fn nav_link(href: str, label: str, cur: str) -> str {
 fn header(cur: str) -> str {
   var s = "<header><div class=\"bar\">"
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
-  s = s + nav_link("/install.html", "Install", cur)
-  s = s + nav_link("/play.html", "Play", cur)
+  s = s + nav_link("/3d.html", "3D", cur)
+  s = s + nav_link("/playground.html", "Play", cur)
   s = s + nav_link("/docs/language.html", "Language", cur)
   s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
-  s = s + nav_link("/docs/cli.html", "Command line", cur)
+  s = s + nav_link("/download.html", "Download", cur)
+  s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_link("/for-ai.html", "For AI", cur)
   s = s + nav_link("/built-with.html", "Built with", cur)
   s = s + "</nav></div></header>\n"
@@ -360,6 +381,11 @@ fn fill_core() {
   core("random", "random() -> float", "A pseudo-random number from 0 up to 1.")
   core("dom_text", "dom_text(id: str, s: str) -> void", "Writes a string into the text of the element with that id. Browser targets only.")
   core("dom_value", "dom_value(id: str) -> str", "The value of an input element. Browser targets only.")
+  core("band", "band(a: int, b: int) -> int", "Bitwise AND of two integers, on 32-bit unsigned values, with the same result on every target.")
+  core("bor", "bor(a: int, b: int) -> int", "Bitwise OR of two integers, on 32-bit unsigned values.")
+  core("bxor", "bxor(a: int, b: int) -> int", "Bitwise exclusive OR of two integers, on 32-bit unsigned values.")
+  core("shl", "shl(a: int, n: int) -> int", "Shifts an integer left by n bits, on 32-bit unsigned values.")
+  core("shr", "shr(a: int, n: int) -> int", "Shifts an integer right by n bits, on 32-bit unsigned values.")
   core("sleep", "sleep(ms: int) -> void", "Waits, as a promise to await. Page target only.")
   core("rss_kb", "rss_kb() -> int", "Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target.")
   core("exit", "exit(code: int) -> void", "Stops the program with that exit code.")
@@ -768,7 +794,7 @@ fn guide_sections() -> [Section] {
 
   push(s, Section { title: "Errors", text: "A compile error gives a line number and a sentence: what was expected, what was found, and often which keyword to use instead. A runtime error (an index out of range, a division by zero, a failed assert) stops the program with exit code 1 on every backend.\n\n`avelrik check file.avk` type checks without building anything, which is the fastest way to find a mistake." })
 
-  push(s, Section { title: "What is not there yet", text: "Version 0.1 is a working language with sharp edges, and these are the ones that matter:\n\n* No modules or imports: one file is one program.\n* No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.\n* Async exists on the page backend only.\n* The module heap never frees: a program that allocates in a loop grows until it stops.\n* Ints are 64-bit natively and 53-bit exact on the page target, so results can differ above 2^53.\n* `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.\n* The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.\n* Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.\n* Error messages are English only." })
+  push(s, Section { title: "What is not there yet", text: "Avelrik 1.1 is a working language with sharp edges, and these are the ones that matter:\n\n* No modules or imports: one file is one program.\n* No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.\n* Async exists on the page backend only.\n* The module heap never frees: a program that allocates in a loop grows until it stops.\n* Ints are 64-bit natively and 53-bit exact on the page target, so results can differ above 2^53.\n* `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.\n* The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.\n* Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.\n* Error messages are English only." })
 
   return s
 }
@@ -800,7 +826,7 @@ fn setup_kb() -> str {
 fn hero() -> str {
   var b = "<h1>Avelrik</h1>\n"
   b = b + "<p class=\"lede\">A small, statically typed language. One source file becomes a program for your own machine, a page that runs in any browser, or a standalone Windows .exe. No framework, and nothing to install beside it.</p>\n"
-  b = b + "<p class=\"release\">Version " + VERSION + ", the first release. The syntax and the built-in names in v" + VERSION + " are stable: anything added later comes in v1.1 or later.</p>\n"
+  b = b + "<p class=\"release\">Version " + VERSION + ". The syntax and the built-in names in v" + VERSION + " are stable: anything added later comes in v1.2 or later.</p>\n"
   b = b + "<div class=\"actions\">"
   b = b + "<a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download for Windows<small>" + setup_kb() + " KB setup, Windows 10/11 x64</small></a>"
   b = b + "<a class=\"btn ghost\" href=\"/docs/language.html\">Read the language</a>"
@@ -869,6 +895,7 @@ fn promo_block() -> str {
 
 fn page_index() -> Page {
   var b = hero()
+  b = b + "<p class=\"note\"><strong>" + VERSION + "</strong> adds 3D models, rigs and animation: <a href=\"/3d.html\">build a model</a>, <a href=\"/3d/rig.html\">pose and animate it</a>, <a href=\"/3d/video.html\">render it to video</a>, or <a href=\"/playground.html\">run it in the browser</a>. <a href=\"/changelog.html\">The changelog</a>.</p>\n"
   b = b + promo_block()
   b = b + "<pre><code>" + esc(sample_code()) + "</code></pre>\n"
   b = b + md("Save that as `fib.avk` and run it with `avelrik run fib.avk`. The same file makes any of these.\n\n# What you get\n\nOne file, five outputs. Every one of them comes from the same checked syntax tree, so the language you write does not change between them; which built-ins each output has is on the [built-ins page](/docs/builtins.html). The flag that picks each one is on the [command line page](/docs/cli.html).\n")
@@ -882,7 +909,7 @@ fn page_install() -> Page {
   b = b + "<p class=\"lede\">One download, one setup program, and `avelrik` works in a new terminal.</p>\n"
   b = b + "<div class=\"actions\"><a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download the setup<small>" + setup_kb() + " KB</small></a></div>\n"
   if len(SETUP_NOTE) > 0 { b = b + "<div class=\"note warn\">" + SETUP_NOTE + "</div>\n" }
-  b = b + "<div class=\"note\">Version " + VERSION + ", the first release.</div>\n"
+  b = b + "<div class=\"note\">Version " + VERSION + ": the compiler, the runtime, the model library and the examples, in one setup.</div>\n"
   b = b + md("The setup file is " + setup_kb() + " KB, and it holds two things: the language, and an optional compiler for .exe builds that you can tick while it runs.\n\n# What setup does\n\n* Copies the compiler, its runtime sources and the examples into `%LOCALAPPDATA%\\Programs\\Avelrik`. That is 11 MB on disk, of which 9.7 MB is the assembler the compiler needs for one of its outputs.\n* Downloads the program the compiler runs on, 87 MB, and checks it against a SHA-256 that is compiled into the setup. If the file does not match, setup stops and installs nothing from it.\n* Adds that folder to your user PATH once, so `avelrik` works from any terminal.\n* Writes an entry into Add or Remove Programs and an uninstaller beside the compiler.\n* Runs `avelrik --version` before it touches your PATH, then runs the `avelrik` command again once the PATH is set. If either one fails, setup stops with the exact output instead of leaving you with a broken install.\n\n# The optional compiler for .exe builds\n\nThe second box on the component page, unticked by default, installs the toolchain that turns a program into a Windows .exe.\n\n* 182 MB to download, 737 MB on disk, checked against a SHA-256 pinned in the setup.\n* It goes into `%USERPROFILE%\\.avelrik\\toolchains`, your own folder: not on PATH, nothing system-wide. The compiler finds it there on its own.\n* If that download fails, setup says so and the rest is still installed and working. Run it again later with `%LOCALAPPDATA%\\Programs\\Avelrik\\app\\scripts\\fetch-windows-toolchain.ps1`.\n\n# What a clean Windows 10 or 11 machine needs\n\n* Windows 10 or 11, 64-bit.\n* Windows PowerShell 5.1, which comes with Windows. Setup uses it to download and check what it installs.\n* Internet during setup: 87 MB for the runtime the compiler itself needs, and 182 MB more if you tick the compiler box.\n* About 120 MB of disk, or about 860 MB with the toolchain.\n* No administrator rights. Everything goes into your own user folder, and the only thing outside it is your own PATH variable.\n\nAfter setup, open a new terminal (an old one will not know the new PATH yet) and run:\n\n    avelrik --version\n\n# What works straight away, and what does not\n\nStraight away, with nothing else installed:\n\n* A program that runs in a terminal, with `avelrik run`.\n* One self-contained page that runs in any browser, canvas included when the program draws.\n* `avelrik test` and `avelrik check` for programs that need no native build.\n\nWith the compiler box ticked:\n\n* A standalone Windows .exe, and with `--gui` a real window instead of a console program.\n* The generated source, for the toolchain you already have, when you want to read it or ship it that way.\n\nNot there yet:\n\n* Android: a signed APK needs the Android SDK and NDK.\n* The media built-ins run ffmpeg, so they need ffmpeg on your PATH.\n\nOn the .exe itself: two of the examples were built with this release of the toolchain, a console program and a windowed one, and both came out as real Windows executables. They were not run on a Windows machine while this site was built, so the first .exe you build is the real test.\n\n# Uninstalling\n\nAdd or Remove Programs, or `%LOCALAPPDATA%\\Programs\\Avelrik\\Uninstall.exe`. The uninstaller removes the PATH entry it added and the folder, and leaves everything else alone. The toolchain sits in `%USERPROFILE%\\.avelrik\\toolchains`; delete that folder if you do not want it.\n\n# Linux and macOS\n\nThere is no installer for either yet. The [command line page](/docs/cli.html) shows how to run the compiler from a copy of the source, and `scripts/fetch-windows-toolchain.sh` fetches the same toolchain, so you can cross-build .exe files from Linux.")
   return Page { path: "install.html", title: "Install Avelrik on Windows", desc: "Download the Avelrik setup for Windows 10 and 11: one file, no administrator rights, and avelrik on your PATH. What setup does, what it needs, and what works before you add the optional compiler.", body: b }
 }
@@ -957,7 +984,7 @@ fn page_builtwith() -> Page {
 # ---- the playground -------------------------------------------------------
 # The page ships two files of its own, both from this host: the compiler as one
 # bundle, and the script that runs it. It is the only page here with a script.
-fn page_play() -> Page {
+fn page_playground() -> Page {
   var b = "<h1>Playground</h1>\n"
   b = b + "<p class=\"lede\">Write a program here and press Run. The compiler is a file from this site and it runs in this tab: nothing you type is uploaded, and the program runs in a frame that can reach neither this page nor the network.</p>\n"
 
@@ -967,7 +994,8 @@ fn page_play() -> Page {
   b = b + "<p class=\"play-hint\">A program runs from its top-level statements, the same as <code>" + CMD + " run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>\n"
   b = b + "<p class=\"play-row\"><button type=\"button\" id=\"play-run\" class=\"btn\">Run</button> <span id=\"play-status\" class=\"play-status\"></span></p>\n"
   b = b + "<pre id=\"play-out\" hidden></pre>\n"
-  b = b + "<p><a id=\"play-download\" class=\"btn ghost\" hidden>Save the recording</a></p>\n"
+  b = b + "<p><a id=\"play-download\" class=\"btn ghost\" hidden>Save the file</a></p>\n"
+  b = b + "<img id=\"play-image\" class=\"play-image\" hidden alt=\"What the program made\">\n"
   b = b + "<iframe id=\"play-stage\" class=\"play-stage\" sandbox=\"allow-scripts\" referrerpolicy=\"no-referrer\" title=\"What the program prints and draws\"></iframe>\n"
   b = b + "</div>\n"
 
@@ -1011,7 +1039,141 @@ fn page_play() -> Page {
   b = b + "<script src=\"/compiler-bundle.js\"></script>\n"
   b = b + "<script src=\"/play.js\"></script>\n"
 
-  return Page { path: "play.html", title: "Play " + NAME + " in the browser: write, run, download the recording", desc: "Write " + NAME + " in the browser and run it: the compiler runs in the page, the program runs in a sandboxed frame, and a drawing program hands you a real webm. No upload, no account, no server.", body: b }
+  return Page { path: "playground.html", title: "Play " + NAME + " in the browser: write, run, download what it makes", desc: "Write " + NAME + " in the browser and run it: the compiler runs in the page, the program runs in a sandboxed frame, and a drawing program hands you a real webm. No upload, no account, no server.", body: b }
+}
+
+# ---- the pages for 1.1.0 --------------------------------------------------
+fn snippet(path: str) -> str {
+  return "<pre><code>" + esc(file_read(path)) + "</code></pre>\n"
+}
+
+fn raw_block(path: str) -> str {
+  return "<pre class=\"raw\"><code>" + esc(file_read(path)) + "</code></pre>\n"
+}
+
+fn shot(file: str, alt: str, cap: str) -> str {
+  return "<img class=\"shot\" src=\"/media/" + file + "\" alt=\"" + esc(alt) + "\" loading=\"lazy\">\n<p class=\"cap\">" + cap + "</p>\n"
+}
+
+# the tarball's name, size and hash are read from files build.sh writes after
+# hashing the file it is about to serve, so nothing here is typed
+fn tarball_name() -> str { return file_read("site/tarball.name") }
+fn tarball_bytes() -> str { return file_read("site/tarball.bytes") }
+fn tarball_sha() -> str { return file_read("site/tarball.sha256") }
+
+fn page_3d() -> Page {
+  var b = "<h1>3D models in " + NAME + "</h1>\n"
+  b = b + "<p class=\"lede\">A model is points and faces. You build it part by part from five primitives, join the parts, and write a plain .obj file. The model, the shading and the PNG are all computed by the program: no other tool touches a pixel.</p>\n"
+  b = b + md("The whole factory is one line at the top of a program: `use model` splices the compiler's own model module into the file. There is nothing to install, no import list, no path and no file to copy. It is written in " + NAME + " and ships with the compiler, so the same program builds a model in a terminal and in a browser.\n")
+
+  b = b + md("# Step 1: a point is three numbers\n\n`V3` is a struct of three floats and `v3(x, y, z)` makes one. Nothing is hidden behind it: a point is its three numbers.\n")
+  b = b + snippet("site/snippets/step1.avk")
+
+  b = b + md("# Step 2: a part is points plus faces\n\nA `Part` is a name, the points it owns, and the faces that join them. A face is three or four point numbers, and the numbers index that part's own array, so a part can be moved or copied without touching another part.\n")
+  b = b + snippet("site/snippets/step2.avk")
+
+  b = b + md("# Step 3: five primitives\n\nEach one returns a `Part` you can move, turn, scale and join.\n")
+  b = b + "<table><tr><th>Call</th><th>What it makes</th></tr>\n"
+  b = b + "<tr><td class=\"sig\">blade(wide, narrow, length, thick)</td><td>A tapered, ridged blade: wide at the guard, narrow at the point.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">box(hx, hy, hz)</td><td>A box, given its half sizes.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">cylinder(radius, y_top, y_bot, seg)</td><td>A tube between two heights.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">sphere(radius, cy, seg, rings)</td><td>A sphere centred at that height.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">frustum(r_bot, r_top, y_bot, y_top, seg, loops)</td><td>A tapered tube with rings in it, so an elbow or a knee bends instead of pinching.</td></tr>\n"
+  b = b + "</table>\n"
+  b = b + snippet("site/snippets/step3.avk")
+
+  b = b + md("# Step 4: place the parts, then assemble\n\n`move_part`, `spin_x`, `spin_y`, `spin_z` and `scale_part` return the part moved, and `join` puts one part inside another. `assemble` joins the list into one `Assembly`. `export_and_check` writes the .obj and refuses to call it good unless every count it checks is zero: bad point numbers, faces that are not three or four points, repeated points, zero-area faces, duplicate faces.\n")
+  b = b + snippet("site/snippets/step4.avk")
+
+  b = b + md("# Step 5: the file\n\n`obj_write` writes `v` and `f` lines and nothing else, so any viewer opens it. `obj_parse` reads one back.\n")
+  b = b + snippet("site/snippets/step5.avk")
+
+  b = b + md("# The whole sword program\n\n38 lines with its comments, and it writes the .obj and two renders. This is `models/sword.avk` from the release, unchanged.\n")
+  b = b + snippet("models/sword.avk")
+  b = b + shot("sword-frame.png", "A sword rendered by the program: a tapered blade, a box guard, a cylinder handle and a sphere pommel, on a dusk backdrop", "The 1200x630 frame that program writes at the end, scaled down for this page.")
+
+  b = b + md("# A second model, the same primitives\n\nA box plinth, a cylinder column, a box gallery, a box lantern room, a sphere dome and a blade spire, placed with `move_part` and joined by the same `assemble`. Nothing in it is shaped for the sword.\n")
+  b = b + shot("tower-frame.png", "A watchtower rendered by the program: a wide plinth, a column, a gallery, a lantern room, a dome and a spire, on a dusk backdrop", "`models/tower_frame.png`, written by `models/tower.avk`, scaled down here.")
+  b = b + snippet("models/tower.avk")
+
+  b = b + md("# The polygon budget\n\n`spec_box`, `spec_cyl`, `spec_sphere` and `spec_blade` describe a body without building it. `model_faces` counts it at four detail levels and `build_specs` builds the highest level that fits a target face count, so a model can be held to a budget instead of discovered to be too heavy later.\n\n# What it is not\n\nPoints and flat faces: triangles and quads, no normals, no texture coordinates, no materials. The .obj carries no shading of its own; the shading is computed when the model is drawn. Up close the figure's hair is a flat cap and its hands are blocky, and the release's own `docs/LIMITS.md` says so: [the limits](/docs/limits.html).\n")
+  return Page { path: "3d.html", title: "3D models in " + NAME + ": points, faces, five primitives, .obj", desc: "How to build a 3D model in " + NAME + ": a point is three numbers, a part is points and faces, five primitives, assemble, and obj_write. The whole sword program, and the frames it renders itself.", body: b }
+}
+
+fn page_3d_rig() -> Page {
+  var b = "<h1>Rigs and animation</h1>\n"
+  b = b + "<p class=\"lede\">A skeleton is joints with parents. Parts are bound to joints, a pose turns the joints, and the points follow. An animation is a list of angles per joint over time, saved as a text file a person can read and edit.</p>\n"
+  b = b + md("# The skeleton\n\n`rig_new` makes an empty rig, `rig_add` adds a joint with its parent and its rest position, `rig_set` turns a joint, and `rig_solve` walks the parents and gives every joint its world matrix. `rig_index` finds a joint by name.\n")
+  b = b + snippet("site/snippets/rig.avk")
+  b = b + md("# Binding parts to joints\n\n`bind_parts(parts, joints)` says which joint carries which part, one joint number per part, and `deform(mesh, bind, skeleton)` moves the points with the joints that own them. A joint turns its children too, so a shoulder carries the forearm and the hand.\n")
+
+  b = b + md("# The animation file\n\nAn animation saves as plain text, one record a line. This is `models/walk.anim` from the release, written by `models/anim_demo.avk`, and it can be edited in any editor: the joints are named, and every key is a frame number, a joint number and three angles in degrees.\n")
+  b = b + snippet("models/walk.anim")
+  b = b + md("The header says what it is (`avelrik-anim 1`), the name, the frames per second and the frame count; then one `joint` line per joint with its parent and rest position; then `key` lines. `anim_parse` reads it back, `anim_text` writes it, and `anim_load` in the `nativefile` module reads one from disk.\n")
+
+  b = b + md("# Keys and poses\n\n`anim_new` starts an animation, `anim_add_joint` gives it a skeleton, `anim_key` writes one angle triple at one frame, and `anim_pose` turns a frame number into a posed skeleton, interpolating between keys.\n")
+  b = b + snippet("site/snippets/anim.avk")
+
+  b = b + shot("human-stand.png", "A figure standing, built from tapered tubes, with a palm, a thumb, a sole and a toe", "`models/human_stand.png`, rendered by `models/human.avk`: 1490 points, 1716 faces, and the program's own check passes.")
+  b = b + shot("human-walk.png", "The same figure mid-stride, posed from the animation file", "`models/human_walk.png`: the same model, posed by `anim_pose` from `walk.anim` and rendered by the same program.")
+
+  b = b + md("# What it is not\n\nA joint turns and nothing else: no translation or scale per joint, no inverse kinematics, no constraints, and no blending between two animations. Keys interpolate linearly, so a pose between two keys can shrink a limb a little. The figure reads as a person at a glance; up close the hair is a flat cap and the hands are blocky.\n")
+  return Page { path: "3d/rig.html", title: "Rigs and animation in " + NAME + ": joints, binding, and a text animation file", desc: "rig_new and rig_add build a skeleton, bind_parts and deform move the model with it, anim_key and anim_pose animate it, and an animation is a plain text file you can edit by hand.", body: b }
+}
+
+fn page_3d_video() -> Page {
+  var b = "<h1>Making video with 3D models</h1>\n"
+  b = b + "<p class=\"lede\">Build the model, rig it, write the animation, render every frame with the program, then let ffmpeg join the frames and lay the score under them. Every pixel in the picture is drawn by " + NAME + "; ffmpeg only joins and muxes.</p>\n"
+  b = b + md("# The five steps\n\n* A model: five primitives, assembled, checked, written as .obj.\n* A rig: joints with parents, and the parts bound to them.\n* An animation file: keys per joint per frame, plain text.\n* The frames: one loop, `save_frame` per frame, each frame shaded and encoded to PNG by the program.\n* The video: ffmpeg joins the numbered frames into a film and lays the score under it.\n")
+  b = b + md("# The frame loop\n\nThis is the whole render step: one loop, one file per frame, and nothing else involved.\n")
+  b = b + snippet("site/snippets/video.avk")
+  b = b + md("# Joining the frames\n\nThe shape of it is two ffmpeg commands: one that reads the numbered frames at the frame rate the program used, and one that lays the audio under the result.\n")
+  b = b + "<pre><code>ffmpeg -framerate 30 -i frames/f%d.png -c:v libx264 -pix_fmt yuv420p film.mp4\nffmpeg -i film.mp4 -i score.wav -c:v copy -c:a aac -shortest film-with-score.mp4</code></pre>\n"
+  b = b + md("# Every pixel is the program's\n\nThe shading is computed per face from one key light and one fill, the backdrop is painted by `paint_studio` or `paint_dusk`, the ground shadow and the vignette are computed, and the PNG is encoded by a PNG writer written in " + NAME + ": chunks, CRC32, adler32 and a zlib stream. A render needs no image library and no GPU.\n\n# What it costs\n\nThe library's own PNG encoder writes stored deflate blocks, so a 760x1000 frame is about 2.2 MB on disk: fine for stills, heavy for a long render. `frame_png_fast` in the `nativefile` module is the compressed native encoder and is how a long render should be written. In a browser `save_frame` hands the bytes over as a download, which a page can block when it is not the result of a click; the [playground](/playground.html) is built to receive it.\n\nThese numbers, and the fact that the film's audio has never been heard through a sound card, are in [the limits](/docs/limits.html).\n")
+  return Page { path: "3d/video.html", title: "Making video with 3D models in " + NAME + ": render frames, then mux", desc: "The whole path from a model to a video: model, rig, animation file, a frame loop with save_frame, and ffmpeg joining the frames and muxing the score. Every pixel is drawn by the program.", body: b }
+}
+
+fn page_download() -> Page {
+  var b = "<h1>Download " + NAME + " " + VERSION + "</h1>\n"
+  b = b + "<p class=\"lede\">Two ways in: the source tarball, which needs Node 18 or newer and nothing else, and the Windows setup, which brings its own runtime.</p>\n"
+  b = b + md("# The tarball\n\nThe tarball holds the compiler, the runtime, the model library, the examples and the tests. Install it with one line:\n")
+  b = b + "<pre><code>sh install.sh " + tarball_name() + "</code></pre>\n"
+  b = b + md("`install.sh` unpacks it into `~/.avelrik/" + CMD + "-<version>/` and puts the command in `~/.local/bin`. Nothing goes system-wide, nothing needs root, and `AVELRIK_PREFIX` moves the link if you want it somewhere else.\n")
+  b = b + "<table><tr><th>File</th><th>Size</th><th>SHA-256</th></tr>\n"
+  b = b + "<tr><td><a href=\"/download/" + tarball_name() + "\">" + tarball_name() + "</a></td><td>" + tarball_bytes() + " bytes</td><td class=\"sig\">" + tarball_sha() + "</td></tr>\n"
+  b = b + "</table>\n"
+  b = b + "<pre><code>sha256sum " + tarball_name() + "</code></pre>\n"
+  b = b + md("What it needs: Node 18 or newer, and nothing else. No package manager, no C compiler, no build step.\n\n# The Windows setup\n\nThe setup is one file, needs no administrator rights, and puts `" + CMD + "` on your PATH: [what it does and what it needs](/install.html). It is " + setup_kb() + " KB.\n\n# In a browser\n\nNothing to download: [the playground](/playground.html) compiles and runs a program in the page, and hands you what it makes.\n\n# What changed\n\n[The changelog](/changelog.html) for this version, and [the limits](/docs/limits.html) that go with it.\n")
+  return Page { path: "download.html", title: "Download " + NAME + " " + VERSION, desc: "Download " + NAME + " " + VERSION + ": the source tarball with install.sh and its SHA-256, the Windows setup, and the browser playground.", body: b }
+}
+
+fn page_changelog() -> Page {
+  var b = "<h1>Changelog</h1>\n"
+  b = b + "<p class=\"lede\">What " + VERSION + " adds, in the release's own words.</p>\n"
+  b = b + md(file_read("site/changelog-110.md"))
+  b = b + md("The whole file, including the 1.0.0 and 0.1.0 sections, is in the tarball as `CHANGELOG.md`. What this release does not do is in [the limits](/docs/limits.html).\n")
+  return Page { path: "changelog.html", title: NAME + " changelog: what " + VERSION + " adds", desc: "The " + VERSION + " changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.", body: b }
+}
+
+fn page_spec() -> Page {
+  var b = "<h1>The language spec</h1>\n"
+  b = b + "<p class=\"lede\">Republished from <code>docs/SPEC.md</code> at tag v" + VERSION + ", unchanged. The raw file is at <a href=\"/docs/SPEC.md\">/docs/SPEC.md</a>.</p>\n"
+  b = b + md(file_read("docs/SPEC.md"))
+  return Page { path: "docs/spec.html", title: NAME + " language spec", desc: "The " + NAME + " language spec: types, variables, functions, structs, statements, strings, built-ins, memory and the backends.", body: b }
+}
+
+fn page_features() -> Page {
+  var b = "<h1>Features, with honest labels</h1>\n"
+  b = b + "<p class=\"lede\">Republished from <code>docs/FEATURES.md</code> at tag v" + VERSION + ", verbatim, table and all. The raw file is at <a href=\"/docs/FEATURES.md\">/docs/FEATURES.md</a>.</p>\n"
+  b = b + raw_block("docs/FEATURES.md")
+  return Page { path: "docs/features.html", title: NAME + " features, each one next to the test that proves it", desc: "Every built feature of " + NAME + " with an honest label and the test that proves it, republished verbatim from the release.", body: b }
+}
+
+fn page_limits() -> Page {
+  var b = "<h1>Limits</h1>\n"
+  b = b + "<p class=\"lede\">Republished from <code>docs/LIMITS.md</code> at tag v" + VERSION + ", unchanged. The raw file is at <a href=\"/docs/LIMITS.md\">/docs/LIMITS.md</a>.</p>\n"
+  b = b + md(file_read("docs/LIMITS.md"))
+  return Page { path: "docs/limits.html", title: "The limits of " + NAME + " " + VERSION, desc: "What " + NAME + " " + VERSION + " does not do: modules, 3D limits, the PNG encoder, the rig, async, WASM, Windows, Android, and what has never been run.", body: b }
 }
 
 fn page_builtins(rows: [str]) -> Page {
@@ -1077,7 +1239,15 @@ fn sitemap_xml() -> str {
   s = s + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
   s = s + "  <url><loc>" + BASE + "/</loc><priority>1.0</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/install.html</loc><priority>0.9</priority></url>\n"
-  s = s + "  <url><loc>" + BASE + "/play.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/3d.html</loc><priority>0.95</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/3d/rig.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/3d/video.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/playground.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/download.html</loc><priority>0.95</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/changelog.html</loc><priority>0.8</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/spec.html</loc><priority>0.7</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/features.html</loc><priority>0.7</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/limits.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/language.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/builtins.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/cli.html</loc><priority>0.7</priority></url>\n"
@@ -1112,7 +1282,15 @@ fn main() {
   write_page(page_cli())
   write_page(page_forai())
   write_page(page_builtwith())
-  write_page(page_play())
+  write_page(page_playground())
+  write_page(page_3d())
+  write_page(page_3d_rig())
+  write_page(page_3d_video())
+  write_page(page_download())
+  write_page(page_changelog())
+  write_page(page_spec())
+  write_page(page_features())
+  write_page(page_limits())
   write_page(page_language())
   write_page(page_builtins(rows))
 

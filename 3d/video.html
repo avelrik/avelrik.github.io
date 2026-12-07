@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Making video with 3D models in Avelrik: render frames, then mux</title>
+<meta name="description" content="The whole path from a model to a video: model, rig, animation file, a frame loop with save_frame, and ffmpeg joining the frames and muxing the score. Every pixel is drawn by the program.">
+<link rel="canonical" href="https://avelrik.github.io/3d/video.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Making video with 3D models in Avelrik: render frames, then mux">
+<meta property="og:description" content="The whole path from a model to a video: model, rig, animation file, a frame loop with save_frame, and ffmpeg joining the frames and muxing the score. Every pixel is drawn by the program.">
+<meta property="og:url" content="https://avelrik.github.io/3d/video.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Making video with 3D models in Avelrik: render frames, then mux">
+<meta name="twitter:description" content="The whole path from a model to a video: model, rig, animation file, a frame loop with save_frame, and ffmpeg joining the frames and muxing the score. Every pixel is drawn by the program.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>Making video with 3D models</h1>
+<p class="lede">Build the model, rig it, write the animation, render every frame with the program, then let ffmpeg join the frames and lay the score under them. Every pixel in the picture is drawn by Avelrik; ffmpeg only joins and muxes.</p>
+<h2>The five steps</h2>
+<ul>
+<li>A model: five primitives, assembled, checked, written as .obj.</li>
+<li>A rig: joints with parents, and the parts bound to them.</li>
+<li>An animation file: keys per joint per frame, plain text.</li>
+<li>The frames: one loop, <code>save_frame</code> per frame, each frame shaded and encoded to PNG by the program.</li>
+<li>The video: ffmpeg joins the numbered frames into a film and lays the score under it.</li>
+</ul>
+<h2>The frame loop</h2>
+<p>This is the whole render step: one loop, one file per frame, and nothing else involved.</p>
+<pre><code>use model
+
+let body: Mesh = export_and_check(assemble([box(0.30, 0.50, 0.30)]), &quot;models/frame.obj&quot;)
+let cam: Cam = make_cam(v3(1.40, 1.10, 1.70), v3(0.0, 0.50, 0.0), v3(0.0, 1.0, 0.0))
+let key: V3 = norm3(-0.62, 0.50, 0.60)
+let fill: V3 = norm3(0.70, 0.10, -0.60)
+
+var f = 0
+while f &lt; 48 {
+  paint_dusk(640, 360)
+  draw_model(body, cam, focal_for(H, 38.0), key, fill, 198, 208, 222, [0, 0, 0], 0.50)
+  save_frame(&quot;frames/f&quot; + str(f) + &quot;.png&quot;)
+  f = f + 1
+}
+print(&quot;48 frames written&quot;)
+</code></pre>
+<h2>Joining the frames</h2>
+<p>The shape of it is two ffmpeg commands: one that reads the numbered frames at the frame rate the program used, and one that lays the audio under the result.</p>
+<pre><code>ffmpeg -framerate 30 -i frames/f%d.png -c:v libx264 -pix_fmt yuv420p film.mp4
+ffmpeg -i film.mp4 -i score.wav -c:v copy -c:a aac -shortest film-with-score.mp4</code></pre>
+<h2>Every pixel is the program's</h2>
+<p>The shading is computed per face from one key light and one fill, the backdrop is painted by <code>paint_studio</code> or <code>paint_dusk</code>, the ground shadow and the vignette are computed, and the PNG is encoded by a PNG writer written in Avelrik: chunks, CRC32, adler32 and a zlib stream. A render needs no image library and no GPU.</p>
+<h2>What it costs</h2>
+<p>The library's own PNG encoder writes stored deflate blocks, so a 760x1000 frame is about 2.2 MB on disk: fine for stills, heavy for a long render. <code>frame_png_fast</code> in the <code>nativefile</code> module is the compressed native encoder and is how a long render should be written. In a browser <code>save_frame</code> hands the bytes over as a download, which a page can block when it is not the result of a click; the <a href="/playground.html">playground</a> is built to receive it.</p>
+<p>These numbers, and the fact that the film's audio has never been heard through a sound card, are in <a href="/docs/limits.html">the limits</a>.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>

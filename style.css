@@ -35,6 +35,7 @@ pre{background:var(--code-bg);color:var(--code-fg);padding:16px 18px;border-radi
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
 p code,li code,td code{background:var(--accent-soft);padding:1px 5px;border-radius:4px}
 table{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:14px}
+@media (max-width:660px){table{display:block;overflow-x:auto;max-width:100%}}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 td.sig{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
@@ -90,3 +91,10 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
 [hidden]{display:none !important}
 #play-out.note{background:var(--accent-soft);color:var(--fg);border-left:3px solid var(--accent);
   border-radius:0 10px 10px 0}
+
+/* ---- the 3D pages -------------------------------------------------------- */
+img{max-width:100%;height:auto}
+.shot{display:block;border:1px solid var(--line);border-radius:10px;margin:0 0 8px;background:var(--code-bg)}
+code{overflow-wrap:anywhere}
+pre.raw{font-size:12.5px}
+.play-image{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 14px;background:var(--code-bg)}

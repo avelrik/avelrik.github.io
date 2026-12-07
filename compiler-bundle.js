@@ -1,72 +1,85 @@
-// Built by scripts/bundle-compiler.js. Do not edit: run the script.
-// The Avelrik compiler, in one script, for the playground page.
-(function () {
-"use strict";
-var FILES = {"runtime/runtime.js":"// Avelrik JS runtime. Works in Node (stdout) and in the browser (canvas, keyboard, AI via fetch).\nconst $isNode = typeof process !== 'undefined' && process.versions && process.versions.node;\nlet $buf = [];\nfunction $flush() {\n  if (!$buf.length) return;\n  const s = $buf.join(''); $buf = [];\n  if ($isNode) process.stdout.write(s);\n  else { const o = document.getElementById('avelrik-out'); if (o) o.textContent += s; console.log(s.replace(/\\n$/, '')); }\n}\nfunction $print(...a) { $buf.push(a.join(' ') + '\\n'); if ($buf.length > 4096) $flush(); }\nfunction $die(e) {\n  $flush();\n  const m = (e && e.message) || String(e);\n  if ($isNode) { process.stderr.write(m.startsWith('runtime error') ? m + '\\n' : 'runtime error: ' + m + '\\n'); process.exit(1); }\n  else { console.error(e); const o = document.getElementById('avelrik-out'); if (o) o.textContent += '\\n' + m; }\n}\nfunction $exit(c) { $flush(); if ($isNode) process.exit(c); else throw new Error('exit ' + c); }\nfunction $ix(a, i) { if (i < 0 || i >= a.length) throw new Error(`runtime error: index ${i} out of range (length ${a.length})`); return i; }\n// map_get on a missing key returns the type's zero value\nfunction $mg(m, k, z) { return m.has(k) ? m.get(k) : z; }\nfunction $pop(a) { if (!a.length) throw new Error('runtime error: pop from empty array'); return a.pop(); }\nfunction $div(a, b) { if (b === 0) throw new Error('runtime error: division by zero'); return Math.trunc(a / b); }\nfunction $mod(a, b) { if (b === 0) throw new Error('runtime error: division by zero'); return a % b; }\n// strings are measured in code points on every target, so an Arabic letter is\n// one and an emoji is one, not two UTF-16 units\nfunction $cp(s) { return Array.from(s); }\nfunction $len(s) { return $cp(s).length; }\nfunction $substr(s, a, b) { const c = $cp(s); if (a < 0) a = 0; if (b > c.length) b = c.length; if (b < a) b = a; return c.slice(a, b).join(''); }\nfunction $pi(s) { const n = parseInt(s, 10); return Number.isNaN(n) ? 0 : n; }\nfunction $pf(s) { const n = parseFloat(s); return Number.isNaN(n) ? 0 : n; }\nfunction $sleep(ms) { return new Promise(r => setTimeout(r, ms)); }\nfunction $clock() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }\nfunction $rss() { return $isNode ? Math.floor(process.memoryUsage().rss / 1024) : 0; }\nfunction $assert(c, m) { if (!c) throw new Error('runtime error: ' + (m || 'assertion failed')); }\n\n// ---- web built-ins (canvas, input, AI, recording). Browser only unless noted.\nconst $keys = {}; let $mx = 0, $my = 0, $cv = null, $cx = null, $fillStyle = '#fff', $imgs = {};\n// a click is an edge: set by the event, read once per frame\nlet $clickPending = false, $clicked = false, $font = 20, $family = 'sans-serif', $faceSeq = 0, $currentFace = 0;\nconst $faces = new Map(), $faceByUrl = new Map();\nconst $setFont = () => { if ($cx) $cx.font = $font + 'px ' + $family; };\nconst $applyFace = () => {\n  const f = $faces.get($currentFace);\n  $family = f && f.loaded ? f.name + ', sans-serif' : 'sans-serif';\n  $setFont();\n};\n// the keys that were down at the last frame boundary: a press is the edge\nlet $held = {};\n// the text field: one buffer and a caret, filled by key and composition events\nlet $text = '', $caret = 0, $composing = '', $composingAt = 0;\n// the config object programs and pages set; the old name still works\nconst $cfg = (typeof globalThis !== 'undefined' && (globalThis.AVELRIK || globalThis.QALAM)) || {};\nfunction $need() { if (!$cx) throw new Error('runtime error: call canvas(w, h) first'); }\nasync function $aiText(prompt) {\n  const url = $cfg.url || (typeof AVELRIK_AI_URL !== 'undefined' ? AVELRIK_AI_URL : 'http://localhost:11434/api/generate');\n  const model = $cfg.model || 'llama3.2';\n  const chat = /\\/chat\\/completions$/.test(url);\n  const headers = { 'Content-Type': 'application/json' };\n  if ($cfg.key) headers.Authorization = 'Bearer ' + $cfg.key;\n  const body = chat ? { model, messages: [{ role: 'user', content: prompt }] } : { model, prompt, stream: false };\n  const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });\n  if (!r.ok) throw new Error('runtime error: AI endpoint answered ' + r.status);\n  const j = await r.json();\n  return String(chat ? j.choices[0].message.content : j.response).trim();\n}\nasync function $askTyped(prompt, kind) {\n  const hint = { int: 'Answer with one integer only.', float: 'Answer with one number only.', bool: 'Answer with exactly true or false.' }[kind];\n  let last = '';\n  for (let i = 0; i < 3; i++) {\n    last = await $aiText(prompt + '\\n' + hint);\n    const t = last.toLowerCase();\n    if (kind === 'int') { const m = t.match(/-?\\d+/); if (m) return parseInt(m[0], 10); }\n    else if (kind === 'float') { const m = t.match(/-?\\d+(\\.\\d+)?/); if (m) return parseFloat(m[0]); }\n    else { if (/\\btrue\\b|\\byes\\b/.test(t)) return true; if (/\\bfalse\\b|\\bno\\b/.test(t)) return false; }\n  }\n  throw new Error(`runtime error: the AI did not return a valid ${kind}: \"${last.slice(0, 60)}\"`);\n}\nconst $w = {\n  canvas(w, h) {\n    $cv = document.createElement('canvas'); $cv.width = w; $cv.height = h; document.body.appendChild($cv); $cx = $cv.getContext('2d');\n    // the caret counts code points, the same unit len() and substr() use\n    const insertText = (t) => { const c = $cp($text), add = $cp(t); $text = c.slice(0, $caret).concat(add, c.slice($caret)).join(''); $caret += add.length; };\n    addEventListener('keydown', e => {\n      $keys[e.key] = true;\n      if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();\n      if (e.ctrlKey || e.metaKey || e.altKey) return;\n      if (e.key === 'Backspace') { if ($caret > 0) { const c = $cp($text); c.splice($caret - 1, 1); $text = c.join(''); $caret--; } e.preventDefault(); return; }\n      if (e.key === 'Delete') { const c = $cp($text); if ($caret < c.length) { c.splice($caret, 1); $text = c.join(''); } e.preventDefault(); return; }\n      if (e.key === 'ArrowLeft') { if ($caret > 0) $caret--; return; }\n      if (e.key === 'ArrowRight') { if ($caret < $cp($text).length) $caret++; return; }\n      if (e.key === 'Home') { $caret = 0; return; }\n      if (e.key === 'End') { $caret = $cp($text).length; return; }\n      if (e.key.length === 1 && !$composing) insertText(e.key);\n    });\n    addEventListener('compositionstart', () => { $composing = ''; $composingAt = $caret; });\n    addEventListener('compositionupdate', e => { $composing = e.data; });\n    addEventListener('compositionend', e => {\n      const t = e.data || $composing;\n      const c = $cp($text), add = $cp(t);\n      $text = c.slice(0, $composingAt).concat(add, c.slice($composingAt)).join('');\n      $caret = $composingAt + add.length;\n      $composing = ''; $composingAt = 0;\n    });\n    $cv.addEventListener('paste', e => {\n      const t = (e.clipboardData && e.clipboardData.getData('text')) || '';\n      if (t) { insertText(t); e.preventDefault(); }\n    });\n    addEventListener('keyup', e => { $keys[e.key] = false; });\n    $cv.addEventListener('mousedown', () => { $clickPending = true; $cv.focus(); });\n    $cv.addEventListener('mousemove', e => { const r = $cv.getBoundingClientRect(); $mx = (e.clientX - r.left) * w / r.width; $my = (e.clientY - r.top) * h / r.height; });\n    $cx.fillStyle = $fillStyle;\n  },\n  clear() { $need(); $cx.clearRect(0, 0, $cv.width, $cv.height); },\n  fill(c) { $fillStyle = c; if ($cx) $cx.fillStyle = c; },\n  rgb(r, g, b) { return `rgb(${r|0},${g|0},${b|0})`; },\n  rect(x, y, w, h) { $need(); $cx.fillRect(x, y, w, h); },\n  circle(x, y, r) { $need(); $cx.beginPath(); $cx.arc(x, y, r, 0, 6.283185307179586); $cx.fill(); },\n  line(a, b, c, d) { $need(); $cx.strokeStyle = $fillStyle; $cx.beginPath(); $cx.moveTo(a, b); $cx.lineTo(c, d); $cx.stroke(); },\n  text(s, x, y) { $need(); $setFont(); $cx.fillText(s, x, y); },\n  font(url) {\n    const key = String(url);\n    let h = $faceByUrl.get(key);\n    if (h === undefined) {\n      h = ++$faceSeq;\n      const name = 'avelrik-face-' + h, rec = { name: name, loaded: false };\n      $faces.set(h, rec);\n      $faceByUrl.set(key, h);\n      try {\n        const face = new FontFace(name, 'url(' + JSON.stringify(key) + ')');\n        document.fonts.add(face);\n        face.load().then(() => { rec.loaded = true; if ($currentFace === h) $applyFace(); }).catch(() => {});\n      } catch (e) { /* the handle exists, it draws the default face */ }\n    }\n    $currentFace = h;\n    $applyFace();\n    return h;\n  },\n  key(k) { return !!$keys[k]; },\n  key_pressed(k) { return !!$keys[k] && !$held[k]; },\n  text_input() { return $text; },\n  text_set(s) { $text = s; $caret = $cp(s).length; },\n  text_clear() { $text = ''; $caret = 0; $composing = ''; $composingAt = 0; },\n  text_height() { return $font; },\n  mouse_clicked() { return !!$clicked; },\n  text_width(s) { $need(); $setFont(); return $cx.measureText(s).width; },\n  text_size(px) { $font = px; $setFont(); },\n  rect_outline(x, y, w, h, t) { $need(); $cx.lineWidth = t; $cx.strokeStyle = $fillStyle; $cx.strokeRect(x, y, w, h); },\n  mouse_x() { return $mx; }, mouse_y() { return $my; },\n  gray() { $need(); const d = $cx.getImageData(0, 0, $cv.width, $cv.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; p[i] = p[i + 1] = p[i + 2] = g; } $cx.putImageData(d, 0, 0); },\n  image(url, x, y, w, h) { $need(); let im = $imgs[url]; if (!im) { im = $imgs[url] = new Image(); im.src = url; } if (im.complete) $cx.drawImage(im, x, y, w, h); },\n  record(sec) { $need(); const st = $cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: 'video/webm' }), ch = [];\n    rec.ondataavailable = e => ch.push(e.data);\n    rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch, { type: 'video/webm' })); a.download = 'avelrik.webm'; a.click(); };\n    rec.start(); setTimeout(() => rec.stop(), sec * 1000); },\n  ask(p) { return $aiText(p); },\n  ask_int(p) { return $askTyped(p, 'int'); }, ask_float(p) { return $askTyped(p, 'float'); }, ask_bool(p) { return $askTyped(p, 'bool'); },\n};\nfunction $frame(fn) {\n  let last = null;\n  const step = t => { const dt = last === null ? 0 : (t - last) / 1000; last = t; $clicked = $clickPending; $clickPending = false; $held = Object.assign({}, $keys); fn(dt); $flush(); requestAnimationFrame(step); };\n  requestAnimationFrame(step);\n}\n// ---- media library: ffmpeg through the shell (Node only). Same commands as the native backend.\nfunction $q(s) { return \"'\" + String(s).replace(/'/g, \"'\\\\''\") + \"'\"; }\nfunction $sys(cmd) {\n  if (!$isNode) throw new Error('runtime error: media functions need Node or a native build, not the browser');\n  $flush();\n  const r = require('child_process').spawnSync('/bin/sh', ['-c', cmd], { stdio: 'inherit' });\n  return r.status === null ? 1 : r.status;\n}\nconst $FF = 'ffmpeg -y -loglevel error ';\nconst $f3 = x => Number(x).toFixed(3);\nconst $m = {\n  ffmpeg: a => $sys($FF + a),\n  image_resize: (i, o, w, h) => !$sys(`${$FF}-i ${$q(i)} -vf scale=${w}:${h} ${$q(o)}`),\n  image_gray: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vf hue=s=0 ${$q(o)}`),\n  image_blur: (i, o, r) => !$sys(`${$FF}-i ${$q(i)} -vf boxblur=${r} ${$q(o)}`),\n  video_trim: (i, o, a, b) => !$sys(`${$FF}-i ${$q(i)} -ss ${$f3(a)} -to ${$f3(b)} ${$q(o)}`),\n  video_speed: (i, o, f) => !$sys(`${$FF}-i ${$q(i)} -filter:v setpts=PTS/${$f3(f)} -an ${$q(o)}`),\n  video_gif: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vf fps=12,scale=480:-1:flags=lanczos ${$q(o)}`),\n  video_audio: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vn ${$q(o)}`),\n  video_frame: (i, o, t) => !$sys(`${$FF}-ss ${$f3(t)} -i ${$q(i)} -frames:v 1 ${$q(o)}`),\n  video_title: (i, o, t, s) => !$sys(`${$FF}-i ${$q(i)} -vf \"drawtext=text='${String(t).replace(/[^0-9A-Za-z .-]/g, '')}':fontsize=h/12:fontcolor=white:box=1:boxcolor=black@0.5:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,${$f3(s)})'\" ${$q(o)}`),\n  video_join: (a, b, o) => !$sys(`${$FF}-i ${$q(a)} -i ${$q(b)} -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[v]\" -map \"[v]\" -pix_fmt yuv420p ${$q(o)}`),\n  video_testsrc: (o, d, w, h) => !$sys(`${$FF}-f lavfi -i testsrc=duration=${$f3(d)}:size=${w}x${h}:rate=30 -pix_fmt yuv420p ${$q(o)}`),\n  video_from_frames: (p, o, fps) => !$sys(`${$FF}-framerate ${fps} -i ${$q(p)} -pix_fmt yuv420p ${$q(o)}`),\n  ai_image: (p, o) => !$sys(`curl -sfL --max-time 120 -o ${$q(o)} \"https://image.pollinations.ai/prompt/${encodeURIComponent(p).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())}\"`),\n};\nif (typeof module !== 'undefined') module.exports = { $w, $aiText, $askTyped, $mg };\n"};
-var BUILTINS = {};
-BUILTINS["fs"] = (function () { var module = { exports: {} }; var exports = module.exports;
-    function norm(p) { return String(p).replace(/\\/g, '/').split('/').reduce((a, part) => {
-      if (part === '' || part === '.') return a;
-      if (part === '..') return a.slice(0, -1);
-      a.push(part); return a; }, []).join('/'); }
-    module.exports = {
-      readFileSync(p) {
-        const k = norm(p);
-        if (!(k in FILES)) throw new Error('no such file in the browser bundle: ' + k);
-        return FILES[k];
-      },
-      existsSync(p) { return norm(p) in FILES; },
-      writeFileSync() { throw new Error('the browser bundle cannot write files'); },
-      mkdtempSync() { throw new Error('the browser bundle cannot make temporary directories'); },
-    };
-return module.exports; })();
-BUILTINS["path"] = (function () { var module = { exports: {} }; var exports = module.exports;
-    module.exports = {
-      sep: '/',
-      join(...parts) { return parts.filter(x => x !== '').join('/').replace(/\/+/g, '/'); },
-      resolve(...parts) { return module.exports.join(...parts); },
-      dirname(p) { const s = String(p).replace(/\/+/g, '/'); const i = s.lastIndexOf('/'); return i < 0 ? '.' : (i === 0 ? '/' : s.slice(0, i)); },
-      basename(p, ext) { const s = String(p).replace(/\/+/g, '/'); let b = s.slice(s.lastIndexOf('/') + 1); if (ext && b.endsWith(ext)) b = b.slice(0, -ext.length); return b; },
-      extname(p) { const b = module.exports.basename(p); const i = b.lastIndexOf('.'); return i <= 0 ? '' : b.slice(i); },
-    };
-return module.exports; })();
-var DEFS = {};
-DEFS["__entry.js"] = { deps: {"./src/compiler":"src/compiler.js","./src/emit_js":"src/emit_js.js","./src/emit_wasm":"src/emit_wasm.js","./src/emit_c":"src/emit_c.js","./src/opt":"src/opt.js"}, fn: function (module, exports, require, __dirname, __filename) {
+(function (global) {
 
-const { lex, Parser, check } = require('./src/compiler');
-const { emitJS, webPage } = require('./src/emit_js');
-const { emitWasm } = require('./src/emit_wasm');
-const { emitC } = require('./src/emit_c');
-const { optimize } = require('./src/opt');
-
-// the same pipeline bin/avelrik.js runs, minus everything that needs a shell
-function compile(source, target, opts) {
-  opts = opts || {};
-  const toks = lex(source);
-  const names = new Set(), enums = new Set();
-  for (let i = 0; i < toks.length - 1; i++) {
-    if (toks[i].t !== 'kw' || toks[i + 1].t !== 'id') continue;
-    if (toks[i].v === 'struct') names.add(toks[i + 1].v);
-    if (toks[i].v === 'enum') enums.add(toks[i + 1].v);
+  // ---- in-memory filesystem and path shim: the compiler reads one asset,
+  // ---- runtime/runtime.js, which is embedded in this bundle.
+  var __VFS = { 'runtime/runtime.js': "// Avelrik JS runtime. Works in Node (stdout) and in the browser (canvas, keyboard, AI via fetch).\nconst $isNode = typeof process !== 'undefined' && process.versions && process.versions.node;\nlet $buf = [];\nfunction $flush() {\n  if (!$buf.length) return;\n  const s = $buf.join(''); $buf = [];\n  if ($isNode) process.stdout.write(s);\n  else { const o = document.getElementById('avelrik-out'); if (o) o.textContent += s; console.log(s.replace(/\\n$/, '')); }\n}\nfunction $print(...a) { $buf.push(a.join(' ') + '\\n'); if ($buf.length > 4096) $flush(); }\nfunction $die(e) {\n  $flush();\n  const m = (e && e.message) || String(e);\n  if ($isNode) { process.stderr.write(m.startsWith('runtime error') ? m + '\\n' : 'runtime error: ' + m + '\\n'); process.exit(1); }\n  else { console.error(e); const o = document.getElementById('avelrik-out'); if (o) o.textContent += '\\n' + m; }\n}\nfunction $exit(c) { $flush(); if ($isNode) process.exit(c); else throw new Error('exit ' + c); }\n// ---- recursion depth: the same limit the native runtime uses, so a program\n// that recurses too deep fails the same way in the playground as it does when\n// installed. $leave runs before a return, so a tail-recursive loop stays flat.\nlet $depth = 0;\nconst $MAX_DEPTH = 5000;\nfunction $enter() { if (++$depth > $MAX_DEPTH) throw new Error('runtime error: recursion too deep (limit ' + $MAX_DEPTH + ')'); }\nfunction $leave() { if ($depth > 0) $depth--; }\nfunction $ix(a, i) { if (i < 0 || i >= a.length) throw new Error(`runtime error: index ${i} out of range (length ${a.length})`); return i; }\n// map_get on a missing key returns the type's zero value\nfunction $mg(m, k, z) { return m.has(k) ? m.get(k) : z; }\nfunction $pop(a) { if (!a.length) throw new Error('runtime error: pop from empty array'); return a.pop(); }\nfunction $div(a, b) { if (b === 0) throw new Error('runtime error: division by zero'); return Math.trunc(a / b); }\nfunction $mod(a, b) { if (b === 0) throw new Error('runtime error: division by zero'); return a % b; }\n// strings are measured in code points on every target, so an Arabic letter is\n// one and an emoji is one, not two UTF-16 units\nfunction $cp(s) { return Array.from(s); }\nfunction $len(s) { return $cp(s).length; }\nfunction $substr(s, a, b) { const c = $cp(s); if (a < 0) a = 0; if (b > c.length) b = c.length; if (b < a) b = a; return c.slice(a, b).join(''); }\nfunction $pi(s) { const n = parseInt(s, 10); return Number.isNaN(n) ? 0 : n; }\nfunction $pf(s) { const n = parseFloat(s); return Number.isNaN(n) ? 0 : n; }\nfunction $sleep(ms) { return new Promise(r => setTimeout(r, ms)); }\nfunction $clock() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }\nfunction $rss() { return $isNode ? Math.floor(process.memoryUsage().rss / 1024) : 0; }\nfunction $assert(c, m) { if (!c) throw new Error('runtime error: ' + (m || 'assertion failed')); }\n\n// ---- web built-ins (canvas, input, AI, recording). Browser only unless noted.\nconst $keys = {}; let $mx = 0, $my = 0, $cv = null, $cx = null, $fillStyle = '#fff', $imgs = {};\n// a click is an edge: set by the event, read once per frame\nlet $clickPending = false, $clicked = false, $font = 20, $family = 'sans-serif', $faceSeq = 0, $currentFace = 0;\nconst $faces = new Map(), $faceByUrl = new Map();\nconst $setFont = () => { if ($cx) $cx.font = $font + 'px ' + $family; };\nconst $applyFace = () => {\n  const f = $faces.get($currentFace);\n  $family = f && f.loaded ? f.name + ', sans-serif' : 'sans-serif';\n  $setFont();\n};\n// the keys that were down at the last frame boundary: a press is the edge\nlet $held = {};\n// the text field: one buffer and a caret, filled by key and composition events\nlet $text = '', $caret = 0, $composing = '', $composingAt = 0;\n// the config object programs and pages set; the old name still works\nconst $cfg = (typeof globalThis !== 'undefined' && (globalThis.AVELRIK || globalThis.QALAM)) || {};\nfunction $need() { if (!$cx) throw new Error('runtime error: call canvas(w, h) first'); }\nasync function $aiText(prompt) {\n  const url = $cfg.url || (typeof AVELRIK_AI_URL !== 'undefined' ? AVELRIK_AI_URL : 'http://localhost:11434/api/generate');\n  const model = $cfg.model || 'llama3.2';\n  const chat = /\\/chat\\/completions$/.test(url);\n  const headers = { 'Content-Type': 'application/json' };\n  if ($cfg.key) headers.Authorization = 'Bearer ' + $cfg.key;\n  const body = chat ? { model, messages: [{ role: 'user', content: prompt }] } : { model, prompt, stream: false };\n  const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });\n  if (!r.ok) throw new Error('runtime error: AI endpoint answered ' + r.status);\n  const j = await r.json();\n  return String(chat ? j.choices[0].message.content : j.response).trim();\n}\nasync function $askTyped(prompt, kind) {\n  const hint = { int: 'Answer with one integer only.', float: 'Answer with one number only.', bool: 'Answer with exactly true or false.' }[kind];\n  let last = '';\n  for (let i = 0; i < 3; i++) {\n    last = await $aiText(prompt + '\\n' + hint);\n    const t = last.toLowerCase();\n    if (kind === 'int') { const m = t.match(/-?\\d+/); if (m) return parseInt(m[0], 10); }\n    else if (kind === 'float') { const m = t.match(/-?\\d+(\\.\\d+)?/); if (m) return parseFloat(m[0]); }\n    else { if (/\\btrue\\b|\\byes\\b/.test(t)) return true; if (/\\bfalse\\b|\\bno\\b/.test(t)) return false; }\n  }\n  throw new Error(`runtime error: the AI did not return a valid ${kind}: \"${last.slice(0, 60)}\"`);\n}\n// A file the program made, handed to the person: a download in a page, a file\n// on disk when the JS target runs under node. Same call either way, so a model\n// exported from the playground and from an installed build are the same bytes.\nfunction $mimeOf(name) {\n  const n = String(name).toLowerCase();\n  if (n.endsWith('.png')) return 'image/png';\n  if (n.endsWith('.obj')) return 'text/plain';\n  if (n.endsWith('.json')) return 'application/json';\n  if (n.endsWith('.wav')) return 'audio/wav';\n  return 'application/octet-stream';\n}\nfunction $save(name, bytes) {\n  try {\n    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {\n      const url = URL.createObjectURL(new Blob([bytes], { type: $mimeOf(name) }));\n      const a = document.createElement('a');\n      a.href = url; a.download = String(name); a.rel = 'noopener';\n      document.body.appendChild(a); a.click();\n      setTimeout(() => { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1000);\n      return true;\n    }\n    if (typeof require === 'function') { require('fs').writeFileSync(String(name), Buffer.from(bytes)); return true; }\n    return false;\n  } catch (e) { return false; }\n}\n\nconst $w = {\n  download_text(name, body) { return $save(name, new TextEncoder().encode(String(body))); },\n  download_bytes(name, arr) {\n    const bytes = new Uint8Array(arr.length);\n    for (let i = 0; i < arr.length; i++) { const v = arr[i] | 0; bytes[i] = v < 0 ? 0 : v > 255 ? 255 : v; }\n    return $save(name, bytes);\n  },\n  canvas(w, h) {\n    $cv = document.createElement('canvas'); $cv.width = w; $cv.height = h; document.body.appendChild($cv); $cx = $cv.getContext('2d');\n    // the caret counts code points, the same unit len() and substr() use\n    const insertText = (t) => { const c = $cp($text), add = $cp(t); $text = c.slice(0, $caret).concat(add, c.slice($caret)).join(''); $caret += add.length; };\n    addEventListener('keydown', e => {\n      $keys[e.key] = true;\n      if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();\n      if (e.ctrlKey || e.metaKey || e.altKey) return;\n      if (e.key === 'Backspace') { if ($caret > 0) { const c = $cp($text); c.splice($caret - 1, 1); $text = c.join(''); $caret--; } e.preventDefault(); return; }\n      if (e.key === 'Delete') { const c = $cp($text); if ($caret < c.length) { c.splice($caret, 1); $text = c.join(''); } e.preventDefault(); return; }\n      if (e.key === 'ArrowLeft') { if ($caret > 0) $caret--; return; }\n      if (e.key === 'ArrowRight') { if ($caret < $cp($text).length) $caret++; return; }\n      if (e.key === 'Home') { $caret = 0; return; }\n      if (e.key === 'End') { $caret = $cp($text).length; return; }\n      if (e.key.length === 1 && !$composing) insertText(e.key);\n    });\n    addEventListener('compositionstart', () => { $composing = ''; $composingAt = $caret; });\n    addEventListener('compositionupdate', e => { $composing = e.data; });\n    addEventListener('compositionend', e => {\n      const t = e.data || $composing;\n      const c = $cp($text), add = $cp(t);\n      $text = c.slice(0, $composingAt).concat(add, c.slice($composingAt)).join('');\n      $caret = $composingAt + add.length;\n      $composing = ''; $composingAt = 0;\n    });\n    $cv.addEventListener('paste', e => {\n      const t = (e.clipboardData && e.clipboardData.getData('text')) || '';\n      if (t) { insertText(t); e.preventDefault(); }\n    });\n    addEventListener('keyup', e => { $keys[e.key] = false; });\n    $cv.addEventListener('mousedown', () => { $clickPending = true; $cv.focus(); });\n    $cv.addEventListener('mousemove', e => { const r = $cv.getBoundingClientRect(); $mx = (e.clientX - r.left) * w / r.width; $my = (e.clientY - r.top) * h / r.height; });\n    $cx.fillStyle = $fillStyle;\n  },\n  clear() { $need(); $cx.clearRect(0, 0, $cv.width, $cv.height); },\n  fill(c) { $fillStyle = c; if ($cx) $cx.fillStyle = c; },\n  rgb(r, g, b) { return `rgb(${r|0},${g|0},${b|0})`; },\n  rect(x, y, w, h) { $need(); $cx.fillRect(x, y, w, h); },\n  circle(x, y, r) { $need(); $cx.beginPath(); $cx.arc(x, y, r, 0, 6.283185307179586); $cx.fill(); },\n  line(a, b, c, d) { $need(); $cx.strokeStyle = $fillStyle; $cx.beginPath(); $cx.moveTo(a, b); $cx.lineTo(c, d); $cx.stroke(); },\n  text(s, x, y) { $need(); $setFont(); $cx.fillText(s, x, y); },\n  font(url) {\n    const key = String(url);\n    let h = $faceByUrl.get(key);\n    if (h === undefined) {\n      h = ++$faceSeq;\n      const name = 'avelrik-face-' + h, rec = { name: name, loaded: false };\n      $faces.set(h, rec);\n      $faceByUrl.set(key, h);\n      try {\n        const face = new FontFace(name, 'url(' + JSON.stringify(key) + ')');\n        document.fonts.add(face);\n        face.load().then(() => { rec.loaded = true; if ($currentFace === h) $applyFace(); }).catch(() => {});\n      } catch (e) { /* the handle exists, it draws the default face */ }\n    }\n    $currentFace = h;\n    $applyFace();\n    return h;\n  },\n  key(k) { return !!$keys[k]; },\n  key_pressed(k) { return !!$keys[k] && !$held[k]; },\n  text_input() { return $text; },\n  text_set(s) { $text = s; $caret = $cp(s).length; },\n  text_clear() { $text = ''; $caret = 0; $composing = ''; $composingAt = 0; },\n  text_height() { return $font; },\n  mouse_clicked() { return !!$clicked; },\n  text_width(s) { $need(); $setFont(); return $cx.measureText(s).width; },\n  text_size(px) { $font = px; $setFont(); },\n  rect_outline(x, y, w, h, t) { $need(); $cx.lineWidth = t; $cx.strokeStyle = $fillStyle; $cx.strokeRect(x, y, w, h); },\n  mouse_x() { return $mx; }, mouse_y() { return $my; },\n  gray() { $need(); const d = $cx.getImageData(0, 0, $cv.width, $cv.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; p[i] = p[i + 1] = p[i + 2] = g; } $cx.putImageData(d, 0, 0); },\n  image(url, x, y, w, h) { $need(); let im = $imgs[url]; if (!im) { im = $imgs[url] = new Image(); im.src = url; } if (im.complete) $cx.drawImage(im, x, y, w, h); },\n  record(sec) { $need(); const st = $cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: 'video/webm' }), ch = [];\n    rec.ondataavailable = e => ch.push(e.data);\n    rec.onstop = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch, { type: 'video/webm' })); a.download = 'avelrik.webm'; a.click(); };\n    rec.start(); setTimeout(() => rec.stop(), sec * 1000); },\n  ask(p) { return $aiText(p); },\n  ask_int(p) { return $askTyped(p, 'int'); }, ask_float(p) { return $askTyped(p, 'float'); }, ask_bool(p) { return $askTyped(p, 'bool'); },\n};\nfunction $frame(fn) {\n  let last = null;\n  const step = t => { const dt = last === null ? 0 : (t - last) / 1000; last = t; $clicked = $clickPending; $clickPending = false; $held = Object.assign({}, $keys); fn(dt); $flush(); requestAnimationFrame(step); };\n  requestAnimationFrame(step);\n}\n// ---- media library: ffmpeg through the shell (Node only). Same commands as the native backend.\nfunction $q(s) { return \"'\" + String(s).replace(/'/g, \"'\\\\''\") + \"'\"; }\nfunction $sys(cmd) {\n  if (!$isNode) throw new Error('runtime error: media functions need Node or a native build, not the browser');\n  $flush();\n  const r = require('child_process').spawnSync('/bin/sh', ['-c', cmd], { stdio: 'inherit' });\n  return r.status === null ? 1 : r.status;\n}\nconst $FF = 'ffmpeg -y -loglevel error ';\nconst $f3 = x => Number(x).toFixed(3);\nconst $m = {\n  ffmpeg: a => $sys($FF + a),\n  image_resize: (i, o, w, h) => !$sys(`${$FF}-i ${$q(i)} -vf scale=${w}:${h} ${$q(o)}`),\n  image_gray: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vf hue=s=0 ${$q(o)}`),\n  image_blur: (i, o, r) => !$sys(`${$FF}-i ${$q(i)} -vf boxblur=${r} ${$q(o)}`),\n  video_trim: (i, o, a, b) => !$sys(`${$FF}-i ${$q(i)} -ss ${$f3(a)} -to ${$f3(b)} ${$q(o)}`),\n  video_speed: (i, o, f) => !$sys(`${$FF}-i ${$q(i)} -filter:v setpts=PTS/${$f3(f)} -an ${$q(o)}`),\n  video_gif: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vf fps=12,scale=480:-1:flags=lanczos ${$q(o)}`),\n  video_audio: (i, o) => !$sys(`${$FF}-i ${$q(i)} -vn ${$q(o)}`),\n  video_frame: (i, o, t) => !$sys(`${$FF}-ss ${$f3(t)} -i ${$q(i)} -frames:v 1 ${$q(o)}`),\n  video_title: (i, o, t, s) => !$sys(`${$FF}-i ${$q(i)} -vf \"drawtext=text='${String(t).replace(/[^0-9A-Za-z .-]/g, '')}':fontsize=h/12:fontcolor=white:box=1:boxcolor=black@0.5:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,${$f3(s)})'\" ${$q(o)}`),\n  video_join: (a, b, o) => !$sys(`${$FF}-i ${$q(a)} -i ${$q(b)} -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[v]\" -map \"[v]\" -pix_fmt yuv420p ${$q(o)}`),\n  video_testsrc: (o, d, w, h) => !$sys(`${$FF}-f lavfi -i testsrc=duration=${$f3(d)}:size=${w}x${h}:rate=30 -pix_fmt yuv420p ${$q(o)}`),\n  video_from_frames: (p, o, fps) => !$sys(`${$FF}-framerate ${fps} -i ${$q(p)} -pix_fmt yuv420p ${$q(o)}`),\n  ai_image: (p, o) => !$sys(`curl -sfL --max-time 120 -o ${$q(o)} \"https://image.pollinations.ai/prompt/${encodeURIComponent(p).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())}\"`),\n};\nif (typeof module !== 'undefined') module.exports = { $w, $aiText, $askTyped, $mg };\n", "lib/model.avk": "# objlib.avk - the Avelrik 3D model factory, as a library.\n#\n# A model is not a picture. It is a set of points called vertices, and each\n# point is three numbers: v x y z. Points alone make no shape: every 3 or 4\n# points are joined into a face, f 1 2 3, and the faces make the shape.\n# Every shape is broken into basic parts (blade, box, cylinder, sphere). Each\n# part keeps its own vertex list and its own faces; assemble() joins the parts\n# by adding the offset of each part's first vertex to that part's face indices.\n#\n# This file holds no model. Avelrik has no imports yet, so a model program is\n# this file followed by a short program: models/build.sh does that.\n#\n#   models/build.sh sword     # -> models/sword.obj, models/sword_preview.png, models/sword_frame.png\n#\n# What a model program gets:\n#   blade, box, cylinder, sphere   the four primitives, each returning a Part\n#   move_part, spin_y              place a part without touching its own list\n#   assemble(parts)                the assembly, with each part's offset\n#   export_and_check(asm, path)    write the .obj, read it back, check it, return the mesh\n#   paint_studio / paint_dusk      two scenes to draw into\n#   make_cam, project, draw_model  the 3D to 2D projection and the shaded draw\n#   frame_png(path)                save the frame\n\nlet PI2: float = 6.283185307179586\nlet D2R: float = 0.017453292519943295\n\n# ---------------------------------------------------------------------------\n# types\n# ---------------------------------------------------------------------------\nstruct V3 { x: float, y: float, z: float }\n\n# a part: its own points and its own faces, indices counted from 1 inside the part\nstruct Part { name: str, verts: [V3], faces: [[int]] }\n\n# an assembled model: every part's points in one list, faces counted from 1\nstruct Mesh { verts: [V3], faces: [[int]] }\n\nfn v3(x: float, y: float, z: float) -> V3 {\n  var r: V3 = V3 { x: x, y: y, z: z }\n  return r\n}\n\nfn clamp255(v: int) -> int {\n  if v < 0 { return 0 }\n  if v > 255 { return 255 }\n  return v\n}\nfn clampf(v: float, lo: float, hi: float) -> float {\n  if v < lo { return lo }\n  if v > hi { return hi }\n  return v\n}\nfn mix(a: int, b: int, t: float) -> int {\n  return int(float(a) + (float(b) - float(a)) * t)\n}\nfn hash2(x: float, y: float) -> float {\n  let v: float = sin(x * 127.1 + y * 311.7) * 43758.5453\n  return v - float(int(v))\n}\nfn norm3(x: float, y: float, z: float) -> V3 {\n  let n: float = sqrt(x * x + y * y + z * z)\n  if n < 0.000001 { return v3(0.0, 0.0, 0.0) }\n  return v3(x / n, y / n, z / n)\n}\n\n# ---------------------------------------------------------------------------\n# the .obj writer. Two line forms only: \"v x y z\" and \"f i j k\". Do not change\n# this: the format is the contract, and everything else reads it back.\n# ---------------------------------------------------------------------------\nfn obj_vertex_line(p: V3) -> str {\n  return \"v \" + fmt(p.x, 6) + \" \" + fmt(p.y, 6) + \" \" + fmt(p.z, 6)\n}\nfn obj_face_line(f: [int]) -> str {\n  var s: str = \"f\"\n  var i: int = 0\n  while i < len(f) {\n    s = s + \" \" + str(f[i])\n    i = i + 1\n  }\n  return s\n}\nfn obj_text(m: Mesh) -> str {\n  var out: str = \"\"\n  for p in m.verts { out = out + obj_vertex_line(p) + \"\\n\" }\n  for f in m.faces { out = out + obj_face_line(f) + \"\\n\" }\n  return out\n}\nfn obj_write(path: str, m: Mesh) -> bool { return download_text(path, obj_text(m)) }\n\n# ---------------------------------------------------------------------------\n# the primitives, each one a part with its own points\n# ---------------------------------------------------------------------------\n\n# A blade, or anything long: two wide points at the bottom, two narrow points\n# at the top, narrowing to the tip, and a shallow ridge down the centre so each\n# side is two planes meeting at an edge instead of one flat sheet.\n# The outline is his five points: wide bottom pair, narrow top pair, tip.\nfn blade(wide: float, narrow: float, length: float, thick: float) -> Part {\n  let shoulder: float = length * 0.94\n  let edge: float = thick * 0.34           # the cutting edge is thin\n  var vs: [V3] = []\n  # the front side: bottom pair, shoulder pair, the ridge above and below them, the tip\n  push(vs, v3(-wide, 0.0, edge))           # 1 wide, bottom left\n  push(vs, v3(0.0, 0.0, thick))            # 2 the ridge at the bottom\n  push(vs, v3(wide, 0.0, edge))            # 3 wide, bottom right\n  push(vs, v3(-narrow, shoulder, edge))    # 4 narrow, top left\n  push(vs, v3(0.0, shoulder, thick))       # 5 the ridge at the shoulder\n  push(vs, v3(narrow, shoulder, edge))     # 6 narrow, top right\n  push(vs, v3(0.0, length, 0.0))           # 7 the tip\n  # the back side: the same six, mirrored in z, and it shares the tip\n  var i: int = 0\n  while i < 6 {\n    push(vs, v3(vs[i].x, vs[i].y, -vs[i].z))\n    i = i + 1\n  }\n  var fs: [[int]] = []\n  # front: two planes meeting at the ridge, then two triangles to the tip\n  push(fs, [1, 2, 5, 4])\n  push(fs, [2, 3, 6, 5])\n  push(fs, [4, 5, 7])\n  push(fs, [5, 6, 7])\n  # back: the same, wound the other way\n  push(fs, [8, 11, 12, 9])\n  push(fs, [9, 12, 13, 10])\n  push(fs, [11, 7, 12])\n  push(fs, [12, 7, 13])\n  # the rim: the bottom edge in two, the two sides, the two edges to the tip\n  push(fs, [1, 8, 9, 2])\n  push(fs, [2, 9, 10, 3])\n  push(fs, [1, 4, 11, 8])\n  push(fs, [3, 10, 13, 6])\n  push(fs, [4, 7, 11])\n  push(fs, [6, 13, 7])\n  return Part { name: \"blade\", verts: vs, faces: fs }\n}\n\n# A guard, or any box: a cube of 8 points, six faces.\nfn box(hx: float, hy: float, hz: float) -> Part {\n  var vs: [V3] = []\n  push(vs, v3(-hx, -hy, -hz))\n  push(vs, v3(hx, -hy, -hz))\n  push(vs, v3(hx, hy, -hz))\n  push(vs, v3(-hx, hy, -hz))\n  push(vs, v3(-hx, -hy, hz))\n  push(vs, v3(hx, -hy, hz))\n  push(vs, v3(hx, hy, hz))\n  push(vs, v3(-hx, hy, hz))\n  var fs: [[int]] = []\n  push(fs, [1, 4, 3, 2])\n  push(fs, [5, 6, 7, 8])\n  push(fs, [1, 2, 6, 5])\n  push(fs, [2, 3, 7, 6])\n  push(fs, [3, 4, 8, 7])\n  push(fs, [4, 1, 5, 8])\n  return Part { name: \"box\", verts: vs, faces: fs }\n}\n\n# A handle, or any cylinder: a circle on top and a circle on the bottom, `seg`\n# points each, joined side by side, with a centre point closing each circle.\nfn cylinder(radius: float, y_top: float, y_bot: float, seg: int) -> Part {\n  var vs: [V3] = []\n  var i: int = 0\n  while i < seg {\n    let a: float = PI2 * float(i) / float(seg)\n    push(vs, v3(radius * cos(a), y_top, radius * sin(a)))\n    i = i + 1\n  }\n  i = 0\n  while i < seg {\n    let a: float = PI2 * float(i) / float(seg)\n    push(vs, v3(radius * cos(a), y_bot, radius * sin(a)))\n    i = i + 1\n  }\n  let ct: int = len(vs) + 1\n  push(vs, v3(0.0, y_top, 0.0))\n  let cb: int = len(vs) + 1\n  push(vs, v3(0.0, y_bot, 0.0))\n  var fs: [[int]] = []\n  i = 0\n  while i < seg {\n    let j: int = (i + 1) % seg\n    push(fs, [i + 1, j + 1, seg + j + 1, seg + i + 1])\n    push(fs, [ct, i + 1, j + 1])\n    push(fs, [cb, seg + j + 1, seg + i + 1])\n    i = i + 1\n  }\n  return Part { name: \"cylinder\", verts: vs, faces: fs }\n}\n\n# A sphere: circles stacked on top of each other, each smaller than the one\n# before, closed with a point at the bottom and a point at the top.\n# a tapered tube: a circle at the bottom, a circle at the top, and as many\n# circles in between as the bend needs. A cylinder is the case where the two\n# radii are equal; a cone is the case where one of them is zero. The circles in\n# between are what stop an elbow or a knee pinching when it bends.\nfn frustum(r_bot: float, r_top: float, y_bot: float, y_top: float, seg: int, loops: int) -> Part {\n  var lp: int = loops\n  if lp < 1 { lp = 1 }\n  var vs: [V3] = []\n  var k: int = 0\n  while k <= lp {\n    let t: float = float(k) / float(lp)\n    let y: float = y_bot + (y_top - y_bot) * t\n    let r: float = r_bot + (r_top - r_bot) * t\n    var i: int = 0\n    while i < seg {\n      let a: float = PI2 * float(i) / float(seg)\n      push(vs, v3(r * cos(a), y, r * sin(a)))\n      i = i + 1\n    }\n    k = k + 1\n  }\n  let cb: int = len(vs) + 1\n  push(vs, v3(0.0, y_bot, 0.0))\n  let ct: int = len(vs) + 1\n  push(vs, v3(0.0, y_top, 0.0))\n  var fs: [[int]] = []\n  k = 0\n  while k < lp {\n    let b0: int = k * seg\n    var i: int = 0\n    while i < seg {\n      let j: int = (i + 1) % seg\n      push(fs, [b0 + i + 1, b0 + j + 1, b0 + seg + j + 1, b0 + seg + i + 1])\n      i = i + 1\n    }\n    k = k + 1\n  }\n  let t0: int = lp * seg\n  var i: int = 0\n  while i < seg {\n    let j: int = (i + 1) % seg\n    push(fs, [cb, j + 1, i + 1])\n    push(fs, [ct, t0 + i + 1, t0 + j + 1])\n    i = i + 1\n  }\n  return Part { name: \"frustum\", verts: vs, faces: fs }\n}\n\n# a part stretched along each axis, so a sphere can become a skull and a box a\n# palm without a new primitive for every shape\nfn scale_part(p: Part, sx: float, sy: float, sz: float) -> Part {\n  var vs: [V3] = []\n  for v in p.verts { push(vs, v3(v.x * sx, v.y * sy, v.z * sz)) }\n  var fs: [[int]] = []\n  for f in p.faces { push(fs, f) }\n  var r: Part = Part { name: p.name, verts: vs, faces: fs }\n  return r\n}\n\nfn sphere(radius: float, cy: float, seg: int, rings: int) -> Part {\n  var vs: [V3] = []\n  let span: float = 75.0 * D2R\n  var k: int = 0\n  while k < rings {\n    let lat: float = -span + (2.0 * span) * float(k) / float(rings - 1)\n    let r: float = radius * cos(lat)\n    let y: float = cy + radius * sin(lat)\n    var i: int = 0\n    while i < seg {\n      let a: float = PI2 * float(i) / float(seg)\n      push(vs, v3(r * cos(a), y, r * sin(a)))\n      i = i + 1\n    }\n    k = k + 1\n  }\n  let bot: int = len(vs) + 1\n  push(vs, v3(0.0, cy - radius, 0.0))\n  let top: int = len(vs) + 1\n  push(vs, v3(0.0, cy + radius, 0.0))\n  var fs: [[int]] = []\n  k = 0\n  while k < rings - 1 {\n    let b0: int = k * seg\n    var i: int = 0\n    while i < seg {\n      let j: int = (i + 1) % seg\n      push(fs, [b0 + i + 1, b0 + j + 1, b0 + seg + j + 1, b0 + seg + i + 1])\n      i = i + 1\n    }\n    k = k + 1\n  }\n  let t0: int = (rings - 1) * seg\n  var i: int = 0\n  while i < seg {\n    let j: int = (i + 1) % seg\n    push(fs, [bot, j + 1, i + 1])\n    push(fs, [top, t0 + i + 1, t0 + j + 1])\n    i = i + 1\n  }\n  return Part { name: \"sphere\", verts: vs, faces: fs }\n}\n\n# ---------------------------------------------------------------------------\n# placing a part: the part keeps its own list, the copy is moved or turned\n# ---------------------------------------------------------------------------\nfn move_part(p: Part, dx: float, dy: float, dz: float) -> Part {\n  var vs: [V3] = []\n  for v in p.verts { push(vs, v3(v.x + dx, v.y + dy, v.z + dz)) }\n  var fs: [[int]] = []\n  for f in p.faces {\n    var g: [int] = []\n    for i in f { push(g, i) }\n    push(fs, g)\n  }\n  return Part { name: p.name, verts: vs, faces: fs }\n}\n\nfn spin_y(p: Part, deg: float) -> Part {\n  let a: float = deg * D2R\n  var vs: [V3] = []\n  for v in p.verts {\n    push(vs, v3(v.x * cos(a) + v.z * sin(a), v.y, -v.x * sin(a) + v.z * cos(a)))\n  }\n  var fs: [[int]] = []\n  for f in p.faces {\n    var g: [int] = []\n    for i in f { push(g, i) }\n    push(fs, g)\n  }\n  return Part { name: p.name, verts: vs, faces: fs }\n}\n\n# ---------------------------------------------------------------------------\n# assembly: each part keeps its own vertex list, then the parts are joined\n# ---------------------------------------------------------------------------\nstruct Assembly {\n  mesh: Mesh,\n  names: [str],\n  first: [int],\n  counts: [int],\n  faces_per_part: [int],\n}\n\nfn assemble(parts: [Part]) -> Assembly {\n  var verts: [V3] = []\n  var faces: [[int]] = []\n  var names: [str] = []\n  var first: [int] = []\n  var counts: [int] = []\n  var fcount: [int] = []\n  for p in parts {\n    let off: int = len(verts)            # how many points came before this part\n    push(names, p.name)\n    push(first, off + 1)                 # 1-based index of this part's first point\n    push(counts, len(p.verts))\n    push(fcount, len(p.faces))\n    for v in p.verts { push(verts, v) }\n    for f in p.faces {\n      var g: [int] = []\n      var i: int = 0\n      while i < len(f) {\n        push(g, f[i] + off)              # the offset: part index -> model index\n        i = i + 1\n      }\n      push(faces, g)\n    }\n  }\n  return Assembly {\n    mesh: Mesh { verts: verts, faces: faces },\n    names: names, first: first, counts: counts, faces_per_part: fcount\n  }\n}\n\n# ---------------------------------------------------------------------------\n# loading a .obj back in: only \"v\" and \"f\" lines are read\n# ---------------------------------------------------------------------------\nstruct Cursor { i: int }\n\nfn digit_of(ch: str) -> int {\n  if ch == \"0\" { return 0 }\n  if ch == \"1\" { return 1 }\n  if ch == \"2\" { return 2 }\n  if ch == \"3\" { return 3 }\n  if ch == \"4\" { return 4 }\n  if ch == \"5\" { return 5 }\n  if ch == \"6\" { return 6 }\n  if ch == \"7\" { return 7 }\n  if ch == \"8\" { return 8 }\n  if ch == \"9\" { return 9 }\n  return -1\n}\n\nfn next_num(s: str, c: Cursor) -> float {\n  while c.i < len(s) and substr(s, c.i, c.i + 1) == \" \" { c.i = c.i + 1 }\n  var sign: float = 1.0\n  if c.i < len(s) and substr(s, c.i, c.i + 1) == \"-\" {\n    sign = -1.0\n    c.i = c.i + 1\n  }\n  var v: float = 0.0\n  var frac: float = 0.1\n  var dot: bool = false\n  while c.i < len(s) {\n    let ch: str = substr(s, c.i, c.i + 1)\n    if ch == \".\" {\n      dot = true\n      c.i = c.i + 1\n      continue\n    }\n    let d: int = digit_of(ch)\n    if d < 0 { break }\n    if dot {\n      v = v + float(d) * frac\n      frac = frac / 10.0\n    } else {\n      v = v * 10.0 + float(d)\n    }\n    c.i = c.i + 1\n  }\n  return sign * v\n}\n\nfn obj_parse(text: str) -> Mesh {\n  var verts: [V3] = []\n  var faces: [[int]] = []\n  var start: int = 0\n  var i: int = 0\n  while i <= len(text) {\n    let at_end: bool = i == len(text)\n    if at_end or substr(text, i, i + 1) == \"\\n\" {\n      let line: str = substr(text, start, i)\n      if len(line) > 0 {\n        let head: str = substr(line, 0, 1)\n        if head == \"v\" {\n          let c = Cursor { i: 1 }\n          let x: float = next_num(line, c)\n          let y: float = next_num(line, c)\n          let z: float = next_num(line, c)\n          push(verts, v3(x, y, z))\n        } else if head == \"f\" {\n          let c = Cursor { i: 1 }\n          var f: [int] = []\n          while c.i < len(line) {\n            let before: int = c.i\n            push(f, int(next_num(line, c)))\n            if c.i == before { c.i = c.i + 1 }   # never spin on a stray character\n          }\n          push(faces, f)\n        }\n      }\n      start = i + 1\n    }\n    i = i + 1\n  }\n  return Mesh { verts: verts, faces: faces }\n}\n\n# ---------------------------------------------------------------------------\n# validation: the file that was written is read back and checked\n# ---------------------------------------------------------------------------\nfn face_normal(m: Mesh, f: [int]) -> V3 {\n  var nx: float = 0.0\n  var ny: float = 0.0\n  var nz: float = 0.0\n  var k: int = 0\n  while k < len(f) {\n    let a: V3 = m.verts[f[k] - 1]\n    let b: V3 = m.verts[f[(k + 1) % len(f)] - 1]\n    nx += (a.y - b.y) * (a.z + b.z)\n    ny += (a.z - b.z) * (a.x + b.x)\n    nz += (a.x - b.x) * (a.y + b.y)\n    k = k + 1\n  }\n  return v3(nx, ny, nz)\n}\n\nfn face_centre(m: Mesh, f: [int]) -> V3 {\n  var x: float = 0.0\n  var y: float = 0.0\n  var z: float = 0.0\n  for i in f {\n    x += m.verts[i - 1].x\n    y += m.verts[i - 1].y\n    z += m.verts[i - 1].z\n  }\n  let n: float = float(len(f))\n  return v3(x / n, y / n, z / n)\n}\n\nfn mesh_centre(m: Mesh) -> V3 {\n  var x: float = 0.0\n  var y: float = 0.0\n  var z: float = 0.0\n  for v in m.verts {\n    x += v.x\n    y += v.y\n    z += v.z\n  }\n  let n: float = float(len(m.verts))\n  return v3(x / n, y / n, z / n)\n}\n\nfn face_key(f: [int]) -> str {\n  var a: [int] = []\n  for i in f { push(a, i) }\n  var k: int = 1\n  while k < len(a) {\n    let v: int = a[k]\n    var j: int = k - 1\n    while j >= 0 and a[j] > v {\n      a[j + 1] = a[j]\n      j = j - 1\n    }\n    a[j + 1] = v\n    k = k + 1\n  }\n  var s: str = \"\"\n  for i in a { s = s + str(i) + \",\" }\n  return s\n}\n\nstruct Check {\n  vertices: int,\n  faces: int,\n  bad_index: int,\n  bad_size: int,\n  repeated_index: int,\n  zero_area: int,\n  duplicate_face: int,\n}\n\nfn check_mesh(m: Mesh) -> Check {\n  var bad_index: int = 0\n  var bad_size: int = 0\n  var repeated: int = 0\n  var zero_area: int = 0\n  var duplicate: int = 0\n  var seen_faces: map[str, int] = map_new()\n  for f in m.faces {\n    if len(f) != 3 and len(f) != 4 { bad_size = bad_size + 1 }\n    var in_range: bool = true\n    var seen: map[int, int] = map_new()\n    for i in f {\n      if i < 1 or i > len(m.verts) {\n        bad_index = bad_index + 1\n        in_range = false\n      } else if map_has(seen, i) {\n        repeated = repeated + 1\n      } else {\n        map_set(seen, i, 1)\n      }\n    }\n    if in_range {\n      let n: V3 = face_normal(m, f)\n      if sqrt(n.x * n.x + n.y * n.y + n.z * n.z) < 0.000000000001 { zero_area = zero_area + 1 }\n    }\n    let key: str = face_key(f)\n    if map_has(seen_faces, key) {\n      duplicate = duplicate + 1\n    } else {\n      map_set(seen_faces, key, 1)\n    }\n  }\n  return Check {\n    vertices: len(m.verts), faces: len(m.faces), bad_index: bad_index,\n    bad_size: bad_size, repeated_index: repeated, zero_area: zero_area,\n    duplicate_face: duplicate\n  }\n}\n\nfn check_passes(c: Check) -> bool {\n  let ok: bool = c.bad_index == 0 and c.bad_size == 0 and c.repeated_index == 0\n  if not ok { return false }\n  return c.zero_area == 0 and c.duplicate_face == 0\n}\n\n# write the .obj, read it back from disk, check the copy on disk, print the report\nfn export_and_check(asm: Assembly, path: str) -> Mesh {\n  print(\"parts:\", len(asm.names))\n  var pi: int = 0\n  while pi < len(asm.names) {\n    print(\"  \", asm.names[pi], \" points\", asm.first[pi], \"..\",\n          asm.first[pi] + asm.counts[pi] - 1, \" (\", asm.counts[pi], \"points,\",\n          asm.faces_per_part[pi], \"faces )\")\n    pi = pi + 1\n  }\n  print(\"model:\", len(asm.mesh.verts), \"points,\", len(asm.mesh.faces), \"faces\")\n  print(\"wrote\", path, obj_write(path, asm.mesh))\n  let back: Mesh = obj_parse(obj_text(asm.mesh))\n  let c: Check = check_mesh(back)\n  print(\"read back:\", c.vertices, \"points,\", c.faces, \"faces\")\n  print(\"check: bad indices\", c.bad_index, \"| bad face sizes\", c.bad_size,\n        \"| repeated indices\", c.repeated_index, \"| zero area faces\", c.zero_area,\n        \"| duplicate faces\", c.duplicate_face)\n  var verdict: str = \"FAIL\"\n  if check_passes(c) { verdict = \"PASS\" }\n  print(\"validation:\", verdict)\n  return back\n}\n\n# ---------------------------------------------------------------------------\n# 3D to 2D: a camera, a projection, and a shaded z-buffered draw\n# ---------------------------------------------------------------------------\nstruct P2 { x: float, y: float, z: float }\nstruct Cam {\n  ex: float, ey: float, ez: float,\n  fx: float, fy: float, fz: float,\n  rx: float, ry: float, rz: float,\n  ux: float, uy: float, uz: float,\n}\n\n# the camera is an eye point, a point it looks at, and an up vector\nfn make_cam(eye: V3, target: V3, up: V3) -> Cam {\n  let f: V3 = norm3(target.x - eye.x, target.y - eye.y, target.z - eye.z)\n  let r: V3 = norm3(f.y * up.z - f.z * up.y, f.z * up.x - f.x * up.z, f.x * up.y - f.y * up.x)\n  let u: V3 = v3(r.y * f.z - r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y - r.y * f.x)\n  return Cam {\n    ex: eye.x, ey: eye.y, ez: eye.z,\n    fx: f.x, fy: f.y, fz: f.z,\n    rx: r.x, ry: r.y, rz: r.z,\n    ux: u.x, uy: u.y, uz: u.z,\n  }\n}\n\n# one 3D point -> one 2D pixel, with the camera depth kept for the z-buffer\nfn project(p: V3, cam: Cam, w: int, h: int, focal: float) -> P2 {\n  let dx: float = p.x - cam.ex\n  let dy: float = p.y - cam.ey\n  let dz: float = p.z - cam.ez\n  let zc: float = dx * cam.fx + dy * cam.fy + dz * cam.fz\n  if zc < 0.001 { return P2 { x: 0.0, y: 0.0, z: -1.0 } }\n  let xc: float = dx * cam.rx + dy * cam.ry + dz * cam.rz\n  let yc: float = dx * cam.ux + dy * cam.uy + dz * cam.uz\n  return P2 {\n    x: float(w) * 0.5 + (xc / zc) * focal,\n    y: float(h) * 0.5 - (yc / zc) * focal,\n    z: zc,\n  }\n}\n\nfn focal_for(h: int, fov_deg: float) -> float {\n  return (float(h) * 0.5) / (sin(fov_deg * 0.5 * D2R) / cos(fov_deg * 0.5 * D2R))\n}\n\n# --- the frame buffer: a flat [int] of w*h*3 and a put_g()\nvar W: int = 900\nvar H: int = 900\nvar px: [int] = []\nvar zb: [float] = []\n\nfn put_g(x: int, y: int, r: int, g: int, b: int) {\n  if x < 0 or y < 0 or x >= W or y >= H { return }\n  let i: int = (y * W + x) * 3\n  px[i] = clamp255(r)\n  px[i + 1] = clamp255(g)\n  px[i + 2] = clamp255(b)\n}\nfn getc(x: int, y: int, c: int) -> int {\n  if x < 0 or y < 0 or x >= W or y >= H { return 0 }\n  return px[(y * W + x) * 3 + c]\n}\nfn shade(x: int, y: int, k: float) {\n  if x < 0 or y < 0 or x >= W or y >= H { return }\n  let i: int = (y * W + x) * 3\n  px[i] = clamp255(int(float(px[i]) * k))\n  px[i + 1] = clamp255(int(float(px[i + 1]) * k))\n  px[i + 2] = clamp255(int(float(px[i + 2]) * k))\n}\nfn clear_frame(w: int, h: int, r: int, g: int, b: int) {\n  W = w\n  H = h\n  px = []\n  zb = []\n  let n: int = W * H\n  var i: int = 0\n  while i < n {\n    push(px, r)\n    push(px, g)\n    push(px, b)\n    push(zb, 1000000.0)\n    i = i + 1\n  }\n}\n\n# a filled triangle with a depth test: the nearest point wins the pixel\nfn tri(a: P2, b: P2, cc: P2, r: int, g: int, bcol: int) {\n  if a.z < 0.0 or b.z < 0.0 or cc.z < 0.0 { return }\n  var p0: P2 = a\n  var p1: P2 = b\n  var p2: P2 = cc\n  var area: float = (p1.x - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (p1.y - p0.y)\n  if area < 0.0 {\n    let t: P2 = p1\n    p1 = p2\n    p2 = t\n    area = -area\n  }\n  if area < 0.0001 { return }\n  let minx: int = int(floor(min(p0.x, min(p1.x, p2.x))))\n  let maxx: int = int(floor(max(p0.x, max(p1.x, p2.x)))) + 1\n  let miny: int = int(floor(min(p0.y, min(p1.y, p2.y))))\n  let maxy: int = int(floor(max(p0.y, max(p1.y, p2.y)))) + 1\n  var y: int = miny\n  while y <= maxy {\n    var x: int = minx\n    while x <= maxx {\n      let sxp: float = float(x) + 0.5\n      let syp: float = float(y) + 0.5\n      let w0: float = ((p1.x - sxp) * (p2.y - syp) - (p2.x - sxp) * (p1.y - syp)) / area\n      let w1: float = ((p2.x - sxp) * (p0.y - syp) - (p0.x - sxp) * (p2.y - syp)) / area\n      let w2: float = 1.0 - w0 - w1\n      if w0 >= 0.0 and w1 >= 0.0 and w2 >= 0.0 {\n        let inv: float = w0 / p0.z + w1 / p1.z + w2 / p2.z\n        if inv > 0.0 {\n          let z: float = 1.0 / inv\n          if x >= 0 and y >= 0 and x < W and y < H {\n            let idx: int = y * W + x\n            if z < zb[idx] {\n              zb[idx] = z\n              put_g(x, y, r, g, bcol)\n            }\n          }\n        }\n      }\n      x = x + 1\n    }\n    y = y + 1\n  }\n}\n\n# draw a model: every point is projected, every face is lit by its own normal\n# against one key light and one fill, so each plane gets its own tone.\nfn draw_model(m: Mesh, cam: Cam, focal: float, key: V3, fill: V3,\n              base_r: int, base_g: int, base_b: int, tint: [int], shine: float) {\n  var scr: [P2] = []\n  for v in m.verts { push(scr, project(v, cam, W, H, focal)) }\n  for f in m.faces {\n    let n0: V3 = face_normal(m, f)\n    let nl: float = sqrt(n0.x * n0.x + n0.y * n0.y + n0.z * n0.z)\n    if nl < 0.000001 { continue }\n    var nx: float = n0.x / nl\n    var ny: float = n0.y / nl\n    var nz: float = n0.z / nl\n    # turn the normal towards the camera, so the plane we can see is the one\n    # that gets lit, whichever way the face happened to be wound\n    let fc: V3 = face_centre(m, f)\n    let tx: float = cam.ex - fc.x\n    let ty: float = cam.ey - fc.y\n    let tz: float = cam.ez - fc.z\n    if nx * tx + ny * ty + nz * tz < 0.0 {\n      nx = -nx\n      ny = -ny\n      nz = -nz\n    }\n    let dk: float = nx * key.x + ny * key.y + nz * key.z\n    let df: float = nx * fill.x + ny * fill.y + nz * fill.z\n    let kl: float = max(0.0, dk)\n    let fl: float = max(0.0, df)\n    var tone: float = 0.15 + 0.86 * kl + 0.20 * fl\n    # a tight highlight where the face looks back along the key light\n    var spec: float = 0.0\n    if shine > 0.0 and kl > 0.0 {\n      let vx: float = cam.ex - fc.x\n      let vy: float = cam.ey - fc.y\n      let vz: float = cam.ez - fc.z\n      let vl: float = sqrt(vx * vx + vy * vy + vz * vz)\n      if vl > 0.0001 {\n        let hx: float = (key.x + vx / vl) * 0.5\n        let hy: float = (key.y + vy / vl) * 0.5\n        let hz: float = (key.z + vz / vl) * 0.5\n        let hl: float = sqrt(hx * hx + hy * hy + hz * hz)\n        if hl > 0.0001 {\n          let hd: float = (nx * hx + ny * hy + nz * hz) / hl\n          if hd > 0.0 { spec = pow(hd, 26.0) * shine }\n        }\n      }\n    }\n    let cr: int = clamp255(int(float(base_r) * tone + float(tint[0]) + spec * 210.0))\n    let cg: int = clamp255(int(float(base_g) * tone + float(tint[1]) + spec * 215.0))\n    let cb: int = clamp255(int(float(base_b) * tone + float(tint[2]) + spec * 225.0))\n    var k: int = 1\n    while k < len(f) - 1 {                 # a quad is two triangles\n      tri(scr[f[0] - 1], scr[f[k] - 1], scr[f[k + 1] - 1], cr, cg, cb)\n      k = k + 1\n    }\n  }\n}\n\n# the frame on disk, encoded here in the language so it also works in a page\nfn frame_png(path: str) -> bool { return download_bytes(path, png_bytes(W, H, px)) }\n\n# ---------------------------------------------------------------------------\n# two scenes to draw a model into\n# ---------------------------------------------------------------------------\nfn paint_studio(w: int, h: int) {\n  clear_frame(w, h, 16, 18, 24)\n  var y: int = 0\n  while y < H {\n    let t: float = float(y) / float(H)\n    var x: int = 0\n    while x < W {\n      put_g(x, y, mix(16, 30, t), mix(18, 34, t), mix(24, 46, t))\n      x = x + 1\n    }\n    y = y + 1\n  }\n}\n\nfn paint_dusk(w: int, h: int) {\n  clear_frame(w, h, 0, 0, 0)\n  var y: int = 0\n  while y < H {\n    let t: float = clampf(float(y) / float(H), 0.0, 1.0)\n    var x: int = 0\n    while x < W {\n      put_g(x, y, mix(18, 96, t * t), mix(22, 104, t * t), mix(40, 140, t * t))\n      x = x + 1\n    }\n    y = y + 1\n  }\n  # stars, only in the upper sky\n  y = 0\n  while y < int(float(H) * 0.42) {\n    var x: int = 0\n    while x < W {\n      let n: float = hash2(float(x) * 0.37, float(y) * 0.61)\n      if n > 0.9975 {\n        put_g(x, y, 220, 228, 240)\n        put_g(x + 1, y, 180, 190, 210)\n      }\n      x = x + 2\n    }\n    y = y + 2\n  }\n  # two ridges, the far one lighter, and the ground under them\n  let horizon: int = int(float(H) * 0.54)\n  var x: int = 0\n  while x < W {\n    let h1: float = float(horizon) - 68.0 + 30.0 * sin(float(x) * 0.004) + 16.0 * sin(float(x) * 0.011 + 1.7)\n    var yy: int = int(h1)\n    while yy < H {\n      put_g(x, yy, 58, 62, 88)\n      yy = yy + 1\n    }\n    let h2: float = float(horizon) - 12.0 + 22.0 * sin(float(x) * 0.006 + 2.1) + 10.0 * sin(float(x) * 0.019)\n    yy = int(h2)\n    while yy < H {\n      put_g(x, yy, 34, 40, 58)\n      yy = yy + 1\n    }\n    x = x + 1\n  }\n  y = horizon\n  while y < H {\n    let t: float = clampf(float(y - horizon) / float(H - horizon), 0.0, 1.0)\n    var x: int = 0\n    while x < W {\n      let n: float = hash2(float(x) * 0.9, float(y) * 1.7) * 10.0\n      put_g(x, y, int(mix(40, 22, t) + n), int(mix(48, 26, t) + n), int(mix(46, 24, t) + n))\n      x = x + 1\n    }\n    y = y + 1\n  }\n}\n\n# a soft shadow on the ground under a model, before the model is drawn\nfn ground_shadow(cam: Cam, focal: float, cx: float, cz: float, rx: int, ry: int, strength: float) {\n  let base: P2 = project(v3(cx, 0.0, cz), cam, W, H, focal)\n  var sy: int = int(base.y) - ry\n  while sy < int(base.y) + ry {\n    var sx: int = int(base.x) - rx\n    while sx < int(base.x) + rx {\n      let dxs: float = (float(sx) - base.x) / float(rx)\n      let dys: float = (float(sy) - base.y) / float(ry)\n      let ds: float = dxs * dxs + dys * dys\n      if ds < 1.0 { shade(sx, sy, 1.0 - strength * (1.0 - ds)) }\n      sx = sx + 1\n    }\n    sy = sy + 1\n  }\n}\n\n# a vignette, so a frame reads like a film still\nfn vignette(strength: float) {\n  var y: int = 0\n  while y < H {\n    var x: int = 0\n    while x < W {\n      let dx: float = (float(x) - float(W) * 0.5) / (float(W) * 0.5)\n      let dy: float = (float(y) - float(H) * 0.5) / (float(H) * 0.5)\n      let d: float = clampf(sqrt(dx * dx + dy * dy) - 0.55, 0.0, 1.0)\n      if d > 0.0 { shade(x, y, 1.0 - strength * d) }\n      x = x + 1\n    }\n    y = y + 1\n  }\n}\n\n# ---------------------------------------------------------------------------\n# tests: models/build.sh test\n# ---------------------------------------------------------------------------\ntest \"the writer emits only the two line forms\" {\n  var vs: [V3] = []\n  push(vs, v3(0.0, 0.0, 0.0))\n  push(vs, v3(1.0, 0.0, 0.0))\n  push(vs, v3(1.0, 1.0, 0.0))\n  var fs: [[int]] = []\n  push(fs, [1, 2, 3])\n  let m: Mesh = Mesh { verts: vs, faces: fs }\n  let text: str = obj_text(m)\n  assert(substr(text, 0, 2) == \"v \", \"the first line is not a vertex\")\n  assert(substr(text, len(text) - 1, len(text)) == \"\\n\", \"no trailing newline\")\n  var lines: int = 0\n  var i: int = 0\n  while i < len(text) {\n    if substr(text, i, i + 1) == \"\\n\" { lines = lines + 1 }\n    i = i + 1\n  }\n  assert(lines == 4, \"expected 3 vertex lines and 1 face line\")\n}\n\ntest \"the primitives match their descriptions\" {\n  let b: Part = box(1.0, 1.0, 1.0)\n  assert(len(b.verts) == 8, \"a box is a cube of 8 points\")\n  assert(len(b.faces) == 6, \"a box has 6 faces\")\n  let bl: Part = blade(0.1, 0.02, 1.0, 0.02)\n  assert(len(bl.verts) == 13, \"a blade is 2 wide + 2 narrow + tip + 2 ridge, front and back\")\n  assert(len(bl.faces) == 14, \"a blade is 4 planes a side plus 6 rim faces\")\n  let cy: Part = cylinder(0.1, 0.0, -0.3, 16)\n  assert(len(cy.verts) == 34, \"a cylinder is two circles of 16 plus two centres\")\n  let sp: Part = sphere(0.1, 0.0, 12, 7)\n  assert(len(sp.verts) == 86, \"a sphere is 7 circles of 12 plus two poles\")\n}\n\ntest \"assembly adds the offset of each part\" {\n  var ps: [Part] = []\n  push(ps, box(0.1, 0.1, 0.1))\n  push(ps, box(0.2, 0.2, 0.2))\n  let a: Assembly = assemble(ps)\n  assert(len(a.mesh.verts) == 16, \"two boxes are 16 points\")\n  assert(a.first[0] == 1, \"the first part starts at point 1\")\n  assert(a.first[1] == 9, \"the second part starts at point 9\")\n  let f: [int] = a.mesh.faces[6]\n  assert(f[0] == 9, \"the second part's first face starts at point 9\")\n}\n\ntest \"a written model reads back clean\" {\n  var ps: [Part] = []\n  push(ps, blade(0.1, 0.02, 1.0, 0.02))\n  push(ps, box(0.1, 0.02, 0.02))\n  let a: Assembly = assemble(ps)\n  let path: str = \"/tmp/avelrik_roundtrip.obj\"\n  assert(obj_write(path, a.mesh), \"could not write the test model\")\n  let m: Mesh = obj_parse(obj_text(a.mesh))\n  let c: Check = check_mesh(m)\n  assert(check_passes(c), \"the file read back fails its check\")\n  assert(c.vertices == 21, \"21 points expected back\")\n  assert(c.faces == 20, \"20 faces expected back\")\n}\n\n# ---------------------------------------------------------------------------\n# joining two parts into one, and turning a part about an axis\n# ---------------------------------------------------------------------------\nfn join(a: Part, b: Part) -> Part {\n  var vs: [V3] = []\n  for v in a.verts { push(vs, v) }\n  for v in b.verts { push(vs, v) }\n  let off: int = len(a.verts)\n  var fs: [[int]] = []\n  for f in a.faces {\n    var g: [int] = []\n    for i in f { push(g, i) }\n    push(fs, g)\n  }\n  for f in b.faces {\n    var g: [int] = []\n    for i in f { push(g, i + off) }\n    push(fs, g)\n  }\n  return Part { name: a.name, verts: vs, faces: fs }\n}\n\nfn spin_x(p: Part, deg: float) -> Part {\n  let a: float = deg * D2R\n  let c: float = cos(a)\n  let s: float = sin(a)\n  var vs: [V3] = []\n  for v in p.verts { push(vs, v3(v.x, v.y * c - v.z * s, v.y * s + v.z * c)) }\n  var fs: [[int]] = []\n  for f in p.faces {\n    var g: [int] = []\n    for i in f { push(g, i) }\n    push(fs, g)\n  }\n  return Part { name: p.name, verts: vs, faces: fs }\n}\n\nfn spin_z(p: Part, deg: float) -> Part {\n  let a: float = deg * D2R\n  let c: float = cos(a)\n  let s: float = sin(a)\n  var vs: [V3] = []\n  for v in p.verts { push(vs, v3(v.x * c - v.y * s, v.x * s + v.y * c, v.z)) }\n  var fs: [[int]] = []\n  for f in p.faces {\n    var g: [int] = []\n    for i in f { push(g, i) }\n    push(fs, g)\n  }\n  return Part { name: p.name, verts: vs, faces: fs }\n}\n\n# draw one part in its own colour: a part is already a mesh, so this is the\n# same z-buffered shaded draw with the part's own base colour\nfn draw_part(p: Part, cam: Cam, focal: float, key: V3, fill: V3,\n             base_r: int, base_g: int, base_b: int, tint: [int], shine: float) {\n  let m: Mesh = Mesh { verts: p.verts, faces: p.faces }\n  draw_model(m, cam, focal, key, fill, base_r, base_g, base_b, tint, shine)\n}\n\n# ---------------------------------------------------------------------------\n# the skeleton: joints, a parent for each joint, a bind pose, and the model's\n# points bound to joints, so the mesh deforms when the skeleton moves.\n# A joint is a name, a parent (-1 for the root), and a bind position. A pose is\n# three angles per joint. rig_solve() walks the chain parents-first; deform()\n# turns each bound point about its own joint.\n# ---------------------------------------------------------------------------\nstruct Rig {\n  names: [str],\n  parent: [int],\n  bx: [float], by: [float], bz: [float],\n  ax: [float], ay: [float], az: [float],\n}\n\nfn rig_new() -> Rig {\n  return Rig {\n    names: [], parent: [], bx: [], by: [], bz: [], ax: [], ay: [], az: []\n  }\n}\n\nfn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -> int {\n  var names: [str] = r.names\n  var parents: [int] = r.parent\n  var bx: [float] = r.bx\n  var by: [float] = r.by\n  var bz: [float] = r.bz\n  var ax: [float] = r.ax\n  var ay: [float] = r.ay\n  var az: [float] = r.az\n  push(names, name)\n  push(parents, parent)\n  push(bx, x)\n  push(by, y)\n  push(bz, z)\n  push(ax, 0.0)\n  push(ay, 0.0)\n  push(az, 0.0)\n  r.names = names\n  r.parent = parents\n  r.bx = bx\n  r.by = by\n  r.bz = bz\n  r.ax = ax\n  r.ay = ay\n  r.az = az\n  return len(r.names) - 1\n}\n\nfn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float) {\n  var ax: [float] = r.ax\n  var ay: [float] = r.ay\n  var az: [float] = r.az\n  ax[j] = rx\n  ay[j] = ry\n  az[j] = rz\n  r.ax = ax\n  r.ay = ay\n  r.az = az\n}\n\nfn rig_clear(r: Rig) {\n  var j: int = 0\n  var ax: [float] = r.ax\n  var ay: [float] = r.ay\n  var az: [float] = r.az\n  while j < len(r.names) {\n    ax[j] = 0.0\n    ay[j] = 0.0\n    az[j] = 0.0\n    j = j + 1\n  }\n  r.ax = ax\n  r.ay = ay\n  r.az = az\n}\n\nfn rig_index(r: Rig, name: str) -> int {\n  var i: int = 0\n  while i < len(r.names) {\n    if r.names[i] == name { return i }\n    i = i + 1\n  }\n  return -1\n}\n\n# a 3x3 rotation, row major, from three angles in degrees (Rz * Ry * Rx)\nfn euler_mat(rx: float, ry: float, rz: float) -> [float] {\n  let a: float = rx * D2R\n  let b: float = ry * D2R\n  let c: float = rz * D2R\n  let sa: float = sin(a)\n  let ca: float = cos(a)\n  let sb: float = sin(b)\n  let cb: float = cos(b)\n  let sc: float = sin(c)\n  let cc: float = cos(c)\n  var m: [float] = []\n  push(m, cb * cc)\n  push(m, cc * sa * sb - ca * sc)\n  push(m, ca * cc * sb + sa * sc)\n  push(m, cb * sc)\n  push(m, ca * cc + sa * sb * sc)\n  push(m, -cc * sa + ca * sb * sc)\n  push(m, -sb)\n  push(m, cb * sa)\n  push(m, ca * cb)\n  return m\n}\n\nfn mat_mul(a: [float], b: [float]) -> [float] {\n  var m: [float] = []\n  var i: int = 0\n  while i < 3 {\n    var j: int = 0\n    while j < 3 {\n      push(m, a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j])\n      j = j + 1\n    }\n    i = i + 1\n  }\n  return m\n}\n\nstruct Skeleton {\n  tx: [float], ty: [float], tz: [float],\n  bx: [float], by: [float], bz: [float],   # the bind position of each joint\n  m: [float],          # nine numbers per joint\n}\n\nfn rig_solve(r: Rig) -> Skeleton {\n  var tx: [float] = []\n  var ty: [float] = []\n  var tz: [float] = []\n  var m: [float] = []\n  var j: int = 0\n  while j < len(r.names) {\n    let local: [float] = euler_mat(r.ax[j], r.ay[j], r.az[j])\n    let p: int = r.parent[j]\n    if p < 0 {\n      push(tx, r.bx[j])\n      push(ty, r.by[j])\n      push(tz, r.bz[j])\n      var k: int = 0\n      while k < 9 { push(m, local[k]); k = k + 1 }\n    } else {\n      # the joint's bind offset from its parent, carried by the parent's rotation\n      let ox: float = r.bx[j] - r.bx[p]\n      let oy: float = r.by[j] - r.by[p]\n      let oz: float = r.bz[j] - r.bz[p]\n      let q: int = p * 9\n      let wx: float = m[q] * ox + m[q + 1] * oy + m[q + 2] * oz\n      let wy: float = m[q + 3] * ox + m[q + 4] * oy + m[q + 5] * oz\n      let wz: float = m[q + 6] * ox + m[q + 7] * oy + m[q + 8] * oz\n      push(tx, tx[p] + wx)\n      push(ty, ty[p] + wy)\n      push(tz, tz[p] + wz)\n      var pm: [float] = []\n      var k: int = 0\n      while k < 9 { push(pm, m[q + k]); k = k + 1 }\n      let wm: [float] = mat_mul(pm, local)\n      k = 0\n      while k < 9 { push(m, wm[k]); k = k + 1 }\n    }\n    j = j + 1\n  }\n  var bx: [float] = []\n  var by: [float] = []\n  var bz: [float] = []\n  j = 0\n  while j < len(r.names) {\n    push(bx, r.bx[j])\n    push(by, r.by[j])\n    push(bz, r.bz[j])\n    j = j + 1\n  }\n  return Skeleton { tx: tx, ty: ty, tz: tz, bx: bx, by: by, bz: bz, m: m }\n}\n\n# one vertex list per part, one joint per part: the bind list says which joint\n# each point belongs to, in the same order the points were assembled\nfn bind_parts(parts: [Part], joints: [int]) -> [int] {\n  var bind: [int] = []\n  var pi: int = 0\n  while pi < len(parts) {\n    var k: int = 0\n    while k < len(parts[pi].verts) {\n      push(bind, joints[pi])\n      k = k + 1\n    }\n    pi = pi + 1\n  }\n  return bind\n}\n\nfn deform(m: Mesh, bind: [int], sk: Skeleton) -> Mesh {\n  var vs: [V3] = []\n  var i: int = 0\n  while i < len(m.verts) {\n    let j: int = bind[i]\n    let v: V3 = m.verts[i]\n    let q: int = j * 9\n    # turn the point about its joint: take the joint's bind position off, spin,\n    # then put the joint back where the skeleton says it is now\n    let ox: float = v.x - sk.bx[j]\n    let oy: float = v.y - sk.by[j]\n    let oz: float = v.z - sk.bz[j]\n    push(vs, v3(\n      sk.tx[j] + sk.m[q] * ox + sk.m[q + 1] * oy + sk.m[q + 2] * oz,\n      sk.ty[j] + sk.m[q + 3] * ox + sk.m[q + 4] * oy + sk.m[q + 5] * oz,\n      sk.tz[j] + sk.m[q + 6] * ox + sk.m[q + 7] * oy + sk.m[q + 8] * oz))\n    i = i + 1\n  }\n  var fs: [[int]] = []\n  for f in m.faces {\n    var g: [int] = []\n    for k2 in f { push(g, k2) }\n    push(fs, g)\n  }\n  return Mesh { verts: vs, faces: fs }\n}\n\n# ---------------------------------------------------------------------------\n# a PNG made by the program itself\n# ---------------------------------------------------------------------------\n# The image encoder is here, in the language, not in a native call: a frame\n# drawn in the playground downloads the same way a frame drawn by an installed\n# build does. The compression is the simplest one a PNG allows (stored\n# deflate blocks), so the bytes are bigger than the native encoder's and just\n# as valid.\nvar CRC_TABLE: [int] = []\n\nfn crc_table() -> [int] {\n  if len(CRC_TABLE) == 0 {\n    var table: [int] = CRC_TABLE\n    var n: int = 0\n    while n < 256 {\n      var c: int = n\n      var k: int = 0\n      while k < 8 {\n        if band(c, 1) == 1 {\n          c = bxor(3988292384, shr(c, 1))\n        } else {\n          c = shr(c, 1)\n        }\n        k = k + 1\n      }\n      push(table, c)\n      n = n + 1\n    }\n    CRC_TABLE = table\n  }\n  return CRC_TABLE\n}\n\nfn crc32(data: [int], from: int, to: int) -> int {\n  let t: [int] = crc_table()\n  var c: int = 4294967295\n  var i: int = from\n  while i < to {\n    c = bxor(t[band(bxor(c, data[i]), 255)], shr(c, 8))\n    i = i + 1\n  }\n  return bxor(c, 4294967295)\n}\n\nfn adler32(data: [int], from: int, to: int) -> int {\n  var a: int = 1\n  var b: int = 0\n  var i: int = from\n  while i < to {\n    a = (a + band(data[i], 255)) % 65521\n    b = (b + a) % 65521\n    i = i + 1\n  }\n  return bor(shl(b, 16), a)\n}\n\n# one number, biggest byte first: a PNG header is all big-endian\nfn put_be(out: [int], v: int, n: int) {\n  var k: int = n - 1\n  while k >= 0 {\n    push(out, band(shr(v, k * 8), 255))\n    k = k - 1\n  }\n}\n\nfn put_bytes(out: [int], more: [int]) {\n  var i: int = 0\n  while i < len(more) {\n    push(out, more[i])\n    i = i + 1\n  }\n}\n\n# a PNG chunk: length, the four-letter name, the data, then the CRC of both\nfn png_chunk(out: [int], kind: [int], data: [int]) {\n  put_be(out, len(data), 4)\n  let start: int = len(out)\n  put_bytes(out, kind)\n  put_bytes(out, data)\n  put_be(out, crc32(out, start, len(out)), 4)\n}\n\n# the picture as PNG wants it: every row is a filter byte then the pixels\nfn png_raw(w: int, h: int, pix: [int]) -> [int] {\n  var out: [int] = []\n  var y: int = 0\n  while y < h {\n    push(out, 0)\n    var x: int = 0\n    while x < w {\n      let i: int = (y * w + x) * 3\n      push(out, clamp255(pix[i]))\n      push(out, clamp255(pix[i + 1]))\n      push(out, clamp255(pix[i + 2]))\n      x = x + 1\n    }\n    y = y + 1\n  }\n  return out\n}\n\n# the zlib wrapper, with the data stored instead of compressed\nfn zlib_store(out: [int], data: [int]) {\n  push(out, 120)\n  push(out, 1)\n  var i: int = 0\n  while i < len(data) {\n    var n: int = 65535\n    if len(data) - i < n { n = len(data) - i }\n    var last: int = 0\n    if i + n >= len(data) { last = 1 }\n    push(out, last)\n    push(out, n % 256)\n    push(out, n / 256)\n    let inv: int = 65535 - n\n    push(out, inv % 256)\n    push(out, inv / 256)\n    var k: int = 0\n    while k < n {\n      push(out, band(data[i + k], 255))\n      k = k + 1\n    }\n    i = i + n\n  }\n  put_be(out, adler32(data, 0, len(data)), 4)\n}\n\nfn png_bytes(w: int, h: int, pix: [int]) -> [int] {\n  var out: [int] = []\n  # the eight bytes that say \"this is a PNG\"\n  push(out, 137)\n  push(out, 80)\n  push(out, 78)\n  push(out, 71)\n  push(out, 13)\n  push(out, 10)\n  push(out, 26)\n  push(out, 10)\n  var ihdr: [int] = []\n  put_be(ihdr, w, 4)\n  put_be(ihdr, h, 4)\n  push(ihdr, 8)      # eight bits a channel\n  push(ihdr, 2)      # red, green, blue\n  push(ihdr, 0)      # deflate\n  push(ihdr, 0)      # the only filter method there is\n  push(ihdr, 0)      # not interlaced\n  png_chunk(out, [73, 72, 68, 82], ihdr)\n  let raw: [int] = png_raw(w, h, pix)\n  var z: [int] = []\n  zlib_store(z, raw)\n  png_chunk(out, [73, 68, 65, 84], z)\n  png_chunk(out, [73, 69, 78, 68], [])\n  return out\n}\n\n# ---------------------------------------------------------------------------\n# handing a file to the person\n# ---------------------------------------------------------------------------\n# These three are the download path: on native the file lands next to the\n# program, in the playground the page saves it. Same call, same bytes.\nfn save_model(path: str, m: Mesh) -> bool { return download_text(path, obj_text(m)) }\nfn save_frame(path: str) -> bool { return download_bytes(path, png_bytes(W, H, px)) }\nfn save_anim(path: str, a: Anim) -> bool { return download_text(path, anim_text(a)) }\n\n# ---------------------------------------------------------------------------\n# an animation file: a skeleton, and the angles of its joints over time\n# ---------------------------------------------------------------------------\n# Plain text, one record a line, so a person can read it and a program can\n# write it:\n#\n#   avelrik-anim 1\n#   name walk\n#   fps 30\n#   frames 48\n#   joint 0 root -1 0.000 0.800 0.000\n#   joint 1 spine 0 0.000 0.960 0.000\n#   key 0 1 0.000 0.000 0.000\n#   key 12 1 2.000 0.000 -5.000\n#\n# `joint <number> <name> <parent> <x> <y> <z>` is the skeleton in its bind\n# pose, the same numbers rig_add takes. `key <frame> <joint> <rx> <ry> <rz>`\n# turns one joint at one frame, in degrees, the same numbers rig_set takes.\n# Between two keys the angle is blended, so a pose can be read at any frame.\nstruct Anim {\n  name: str,\n  fps: int,\n  frames: int,\n  names: [str],\n  parent: [int],\n  bx: [float], by: [float], bz: [float],\n  kf: [int], kj: [int],\n  krx: [float], kry: [float], krz: [float],\n}\n\nfn anim_new(name: str, fps: int, frames: int) -> Anim {\n  var a: Anim = Anim {\n    name: name, fps: fps, frames: frames,\n    names: [], parent: [], bx: [], by: [], bz: [],\n    kf: [], kj: [], krx: [], kry: [], krz: [],\n  }\n  return a\n}\n\nfn anim_add_joint(a: Anim, name: str, parent: int, x: float, y: float, z: float) -> int {\n  var names: [str] = a.names\n  var parents: [int] = a.parent\n  var bx: [float] = a.bx\n  var by: [float] = a.by\n  var bz: [float] = a.bz\n  push(names, name)\n  push(parents, parent)\n  push(bx, x)\n  push(by, y)\n  push(bz, z)\n  a.names = names\n  a.parent = parents\n  a.bx = bx\n  a.by = by\n  a.bz = bz\n  return len(names) - 1\n}\n\n# a skeleton copied out of a rig, so the model and the animation share joints\nfn anim_from_rig(a: Anim, r: Rig) {\n  var j: int = 0\n  while j < len(r.names) {\n    anim_add_joint(a, r.names[j], r.parent[j], r.bx[j], r.by[j], r.bz[j])\n    j = j + 1\n  }\n}\n\nfn anim_key(a: Anim, frame: int, joint: int, rx: float, ry: float, rz: float) {\n  var kf: [int] = a.kf\n  var kj: [int] = a.kj\n  var krx: [float] = a.krx\n  var kry: [float] = a.kry\n  var krz: [float] = a.krz\n  push(kf, frame)\n  push(kj, joint)\n  push(krx, rx)\n  push(kry, ry)\n  push(krz, rz)\n  a.kf = kf\n  a.kj = kj\n  a.krx = krx\n  a.kry = kry\n  a.krz = krz\n}\n\nfn anim_joint_at(a: Anim, joint: int, frame: float) -> [float] {\n  var pf: int = -1\n  var nf: int = -1\n  var prx: float = 0.0\n  var pry: float = 0.0\n  var prz: float = 0.0\n  var nrx: float = 0.0\n  var nry: float = 0.0\n  var nrz: float = 0.0\n  var i: int = 0\n  while i < len(a.kf) {\n    if a.kj[i] == joint {\n      if float(a.kf[i]) <= frame and a.kf[i] > pf {\n        pf = a.kf[i]\n        prx = a.krx[i]\n        pry = a.kry[i]\n        prz = a.krz[i]\n      }\n      if float(a.kf[i]) > frame and (nf < 0 or a.kf[i] < nf) {\n        nf = a.kf[i]\n        nrx = a.krx[i]\n        nry = a.kry[i]\n        nrz = a.krz[i]\n      }\n    }\n    i = i + 1\n  }\n  var out: [float] = [prx, pry, prz]\n  if pf < 0 or nf < 0 { return out }\n  let span: float = float(nf - pf)\n  if span < 0.0001 { return out }\n  let t: float = (frame - float(pf)) / span\n  out[0] = prx + (nrx - prx) * t\n  out[1] = pry + (nry - pry) * t\n  out[2] = prz + (nrz - prz) * t\n  return out\n}\n\n# the pose at a frame: the skeleton with every joint turned to where the keys\n# say it is at that moment\nfn anim_pose(a: Anim, frame: float) -> Skeleton {\n  var r: Rig = rig_new()\n  var j: int = 0\n  while j < len(a.names) {\n    rig_add(r, a.names[j], a.parent[j], a.bx[j], a.by[j], a.bz[j])\n    j = j + 1\n  }\n  j = 0\n  while j < len(a.names) {\n    let ang: [float] = anim_joint_at(a, j, frame)\n    rig_set(r, j, ang[0], ang[1], ang[2])\n    j = j + 1\n  }\n  return rig_solve(r)\n}\n\nfn anim_text(a: Anim) -> str {\n  var s: str = \"avelrik-anim 1\\n\"\n  s = s + \"name \" + a.name + \"\\n\"\n  s = s + \"fps \" + str(a.fps) + \"\\n\"\n  s = s + \"frames \" + str(a.frames) + \"\\n\"\n  var j: int = 0\n  while j < len(a.names) {\n    s = s + \"joint \" + str(j) + \" \" + a.names[j] + \" \" + str(a.parent[j]) + \" \"\n    s = s + fmt(a.bx[j], 4) + \" \" + fmt(a.by[j], 4) + \" \" + fmt(a.bz[j], 4) + \"\\n\"\n    j = j + 1\n  }\n  var k: int = 0\n  while k < len(a.kf) {\n    s = s + \"key \" + str(a.kf[k]) + \" \" + str(a.kj[k]) + \" \"\n    s = s + fmt(a.krx[k], 3) + \" \" + fmt(a.kry[k], 3) + \" \" + fmt(a.krz[k], 3) + \"\\n\"\n    k = k + 1\n  }\n  return s\n}\n\nfn words(s: str) -> [str] {\n  var out: [str] = []\n  var cur: str = \"\"\n  var i: int = 0\n  while i < len(s) {\n    let ch: str = substr(s, i, i + 1)\n    if ch == \" \" {\n      if len(cur) > 0 {\n        push(out, cur)\n        cur = \"\"\n      }\n    } else {\n      cur = cur + ch\n    }\n    i = i + 1\n  }\n  if len(cur) > 0 { push(out, cur) }\n  return out\n}\n\nfn lines(s: str) -> [str] {\n  var out: [str] = []\n  var cur: str = \"\"\n  var i: int = 0\n  while i < len(s) {\n    let ch: str = substr(s, i, i + 1)\n    if ch == \"\\n\" {\n      push(out, cur)\n      cur = \"\"\n    } else {\n      cur = cur + ch\n    }\n    i = i + 1\n  }\n  push(out, cur)\n  return out\n}\n\n# reading the file back: the same skeleton and keys the writer had\nfn anim_parse(text: str) -> Anim {\n  var a: Anim = anim_new(\"\", 30, 0)\n  for line in lines(text) {\n    let w: [str] = words(line)\n    if len(w) == 0 { continue }\n    if w[0] == \"name\" and len(w) > 1 { a.name = w[1] }\n    if w[0] == \"fps\" and len(w) > 1 { a.fps = int(w[1]) }\n    if w[0] == \"frames\" and len(w) > 1 { a.frames = int(w[1]) }\n    if w[0] == \"joint\" and len(w) >= 7 {\n      let idx: int = int(w[1])\n      var names: [str] = a.names\n      var parents: [int] = a.parent\n      var bx: [float] = a.bx\n      var by: [float] = a.by\n      var bz: [float] = a.bz\n      # keep the joint numbers in order even if a file lists them out of order\n      while len(names) < idx {\n        push(names, \"\")\n        push(parents, -1)\n        push(bx, 0.0)\n        push(by, 0.0)\n        push(bz, 0.0)\n      }\n      push(names, w[2])\n      push(parents, int(w[3]))\n      push(bx, float(w[4]))\n      push(by, float(w[5]))\n      push(bz, float(w[6]))\n      a.names = names\n      a.parent = parents\n      a.bx = bx\n      a.by = by\n      a.bz = bz\n    }\n    if w[0] == \"key\" and len(w) >= 6 {\n      anim_key(a, int(w[1]), int(w[2]), float(w[3]), float(w[4]), float(w[5]))\n    }\n  }\n  return a\n}\n\n# ---------------------------------------------------------------------------\n# the polygon budget: a target face count, and the detail that fits under it\n# ---------------------------------------------------------------------------\n# A model is described as a list of specs, each one a primitive and where it\n# goes. build_specs picks the finest tessellation (4) that keeps the whole\n# model at or under the target, and reports what it settled on, so a program\n# can say \"keep this under 400 faces\" and then print target against actual.\nstruct Spec {\n  kind: str,\n  a: float, b: float, c: float, d: float,\n  x: float, y: float, z: float,\n  seg: int,\n}\n\nstruct Built {\n  asm: Assembly,\n  level: int,\n  target: int,\n}\n\nfn spec_box(w: float, h: float, d: float, x: float, y: float, z: float) -> Spec {\n  var s: Spec = Spec { kind: \"box\", a: w, b: h, c: d, d: 0.0, x: x, y: y, z: z, seg: 4 }\n  return s\n}\n\nfn spec_cyl(r: float, y_top: float, y_bot: float, seg: int, x: float, y: float, z: float) -> Spec {\n  var s: Spec = Spec { kind: \"cyl\", a: r, b: y_top, c: y_bot, d: 0.0, x: x, y: y, z: z, seg: seg }\n  return s\n}\n\nfn spec_sphere(r: float, seg: int, rings: int, x: float, y: float, z: float) -> Spec {\n  var s: Spec = Spec { kind: \"sphere\", a: r, b: float(rings), c: 0.0, d: 0.0, x: x, y: y, z: z, seg: seg }\n  return s\n}\n\nfn spec_blade(wide: float, narrow: float, length: float, thick: float, x: float, y: float, z: float) -> Spec {\n  var s: Spec = Spec { kind: \"blade\", a: wide, b: narrow, c: length, d: thick, x: x, y: y, z: z, seg: 4 }\n  return s\n}\n\n# how many cuts a level asks for: level 4 is the full detail the spec was\n# written with, 1 is the coarsest shape that still reads as the same thing\nfn level_seg(base: int, level: int) -> int {\n  var n: int = base * level / 4\n  if n < 4 { n = 4 }\n  return n\n}\n\nfn spec_part(s: Spec, level: int) -> Part {\n  if s.kind == \"box\" { return move_part(box(s.a, s.b, s.c), s.x, s.y, s.z) }\n  if s.kind == \"cyl\" { return move_part(cylinder(s.a, s.b, s.c, level_seg(s.seg, level)), s.x, s.y, s.z) }\n  if s.kind == \"sphere\" {\n    var rings: int = int(s.b) * level / 4\n    if rings < 3 { rings = 3 }\n    return move_part(sphere(s.a, 0.0, level_seg(s.seg, level), rings), s.x, s.y, s.z)\n  }\n  return move_part(blade(s.a, s.b, s.c, s.d), s.x, s.y, s.z)\n}\n\nfn spec_faces(s: Spec, level: int) -> int {\n  return len(spec_part(s, level).faces)\n}\n\nfn model_faces(specs: [Spec], level: int) -> int {\n  var n: int = 0\n  var i: int = 0\n  while i < len(specs) {\n    n = n + spec_faces(specs[i], level)\n    i = i + 1\n  }\n  return n\n}\n\nfn build_specs(specs: [Spec], target: int) -> Built {\n  var level: int = 4\n  var fits: bool = false\n  while level >= 1 {\n    if model_faces(specs, level) <= target {\n      fits = true\n      break\n    }\n    level = level - 1\n  }\n  if not fits { level = 1 }\n  var parts: [Part] = []\n  var i: int = 0\n  while i < len(specs) {\n    push(parts, spec_part(specs[i], level))\n    i = i + 1\n  }\n  var b: Built = Built { asm: assemble(parts), level: level, target: target }\n  return b\n}\n\nfn budget_report(b: Built) -> str {\n  return \"target \" + str(b.target) + \" faces, actual \" + str(len(b.asm.mesh.faces)) + \" faces at detail \" + str(b.level) + \" of 4\"\n}\n", "lib/nativefile.avk": "use model\n\n# nativefile.avk - the calls that need a disk.\n#\n# `use model` is portable: it draws, encodes PNG and writes .obj through the\n# download path, so the same program runs in the playground. These three read\n# or write a file directly, which only an installed build can do, so they live\n# in their own module: a program that needs them says `use nativefile`.\n\n# read a .obj from disk, as the text it is\nfn load_obj(path: str) -> Mesh { return obj_parse(file_read(path)) }\n\n# read an animation file from disk\nfn anim_load(path: str) -> Anim { return anim_parse(file_read(path)) }\n\n# the native PNG encoder: the same pixels, compressed, for a long render\nfn frame_png_fast(path: str) -> bool { return image_write(path, W, H, px) }\n" };
+  function __norm(p) {
+    var parts = String(p).split('/'), out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i];
+      if (!s || s === '.') continue;
+      if (s === '..') { out.pop(); continue; }
+      out.push(s);
+    }
+    return out.join('/');
   }
-  const prog = new Parser(toks, names, enums).program();
-  const native = target === 'source' || target === 'native';
-  const info = check(prog, { target: native ? 'c' : 'js', gui: !!opts.gui });
-  if (target === 'source') { optimize(prog, opts.opt || {}); return emitC(prog, info, opts); }
-  if (target === 'module') return emitWasm(prog, info, opts);
+  var __path = {
+    sep: '/',
+    join: function () { return __norm(Array.prototype.slice.call(arguments).join('/')); },
+    resolve: function () { return __norm(Array.prototype.slice.call(arguments).join('/')); },
+    dirname: function (p) { var n = __norm(p).split('/'); n.pop(); return n.join('/'); },
+    basename: function (p) { var n = __norm(p).split('/'); return n[n.length - 1]; },
+    isAbsolute: function (p) { return String(p).charAt(0) === '/'; }
+  };
+  var __fs = {
+    readFileSync: function (p) {
+      var k = __norm(p);
+      if (__VFS[k] === undefined) throw new Error('fs shim: no such file in the virtual fs: ' + p);
+      return __VFS[k];
+    },
+    existsSync: function (p) { return __VFS[__norm(p)] !== undefined; },
+    statSync: function (p) { if (__VFS[__norm(p)] === undefined) throw new Error('fs shim: no such file: ' + p); return { isFile: function () { return true; } }; }
+  };
+  // ---- Buffer shim: the C and WASM emitters turn strings into UTF-8 bytes and
+  // ---- write one little-endian int32. That is the whole of what they use.
+  var __Buffer = {
+    from: function (s, enc) { return new TextEncoder().encode(String(s)); },
+    alloc: function (n) {
+      var u = new Uint8Array(n);
+      u.writeInt32LE = function (v, o) { new DataView(u.buffer).setInt32(o, v | 0, true); return o + 4; };
+      return u;
+    },
+    isBuffer: function () { return false; }
+  };
+  var __shims = { fs: __fs, path: __path, buffer: { Buffer: __Buffer } };
+
+  global.Buffer = __Buffer;
+  var defs = {};
+  // ---- src/browser_entry.js (22 lines)
+  defs[0] = { file: "src/browser_entry.js", deps: [{"spec":"./compiler","id":1},{"spec":"./compiler","id":1},{"spec":"./emit_c","id":2},{"spec":"./compiler","id":1},{"spec":"./emit_c","id":2},{"spec":"./emit_js","id":6},{"spec":"./compiler","id":1},{"spec":"./emit_c","id":2},{"spec":"./emit_js","id":6},{"spec":"./emit_wasm","id":7},{"spec":"./compiler","id":1},{"spec":"./emit_c","id":2},{"spec":"./emit_js","id":6},{"spec":"./emit_wasm","id":7},{"spec":"./opt","id":8},{"spec":"./compiler","id":1},{"spec":"./emit_c","id":2},{"spec":"./emit_js","id":6},{"spec":"./emit_wasm","id":7},{"spec":"./opt","id":8}], fn: function (module, exports, require, __dirname, __filename) {
+'use strict';
+// browser_entry.js - the compiler's front door for a browser bundle.
+// Same pipeline as bin/avelrik.js compile(), minus the CLI: no filesystem, no
+// child processes, no output writing. Whatever this cannot do in a browser is
+// exactly what a page-hosted compiler cannot do either.
+const { lex, Parser, check, QError, expandModules, parseSource } = require('./compiler');
+const { emitC } = require('./emit_c');
+const { emitJS, webPage } = require('./emit_js');
+const { emitWasm } = require('./emit_wasm');
+const { optimize } = require('./opt');
+
+function compile(src, target, opts = {}) {
+  const prog = parseSource(src);
+  const info = check(prog, { target: target === 'c' ? 'c' : 'js', gui: !!opts.gui });
+  if (target === 'c') { if (opts.opt !== false) optimize(prog, opts.opt || {}); return emitC(prog, info, opts); }
+  if (target === 'wasm') return emitWasm(prog, info, opts);
   const js = emitJS(prog, info, opts);
   return target === 'web' ? webPage(js, opts.title || 'Avelrik') : js;
 }
 
-module.exports = { compile };
+module.exports = { compile, lex, check, QError };
 
-} };
-DEFS["src/compiler.js"] = { deps: {}, fn: function (module, exports, require, __dirname, __filename) {
+  } };
+  // ---- src/compiler.js (1248 lines)
+  defs[1] = { file: "src/compiler.js", deps: [{"spec":"fs","id":null},{"spec":"path","id":null}], fn: function (module, exports, require, __dirname, __filename) {
 'use strict';
 // Avelrik compiler: lexer -> parser -> type checker -> C and JavaScript emitters.
 // One source, two backends. English keywords only.
 
-const KEYWORDS = new Set(['fn','let','var','if','else','while','for','in','return','break','continue','struct','true','false','and','or','not','test','enum','match','trait','impl','self','async','await']);
+const fs = require('fs');
+const path = require('path');
+
+const KEYWORDS = new Set(['fn','let','var','if','else','while','for','in','return','break','continue','struct','true','false','and','or','not','test','enum','match','trait','impl','self','async','await','use']);
 
 class QError extends Error {
   constructor(msg, line) { super(line ? `line ${line}: ${msg}` : msg); this.line = line; }
@@ -131,8 +144,11 @@ function lex(src) {
 }
 
 // ---------------------------------------------------------------- parser
+const MAX_DEPTH = 400;
+const MAX_CHAIN = 1000;
+
 class Parser {
-  constructor(toks, structNames, enumNames) { this.toks = toks; this.p = 0; this.structs = structNames; this.enums = enumNames || new Set(); this.noLit = 0; }
+  constructor(toks, structNames, enumNames) { this.toks = toks; this.p = 0; this.structs = structNames; this.enums = enumNames || new Set(); this.noLit = 0; this.depth = 0; }
   get tok() { return this.toks[this.p]; }
   peek(n = 1) { return this.toks[Math.min(this.p + n, this.toks.length - 1)]; }
   is(v) { const t = this.tok; return (t.t === 'op' || t.t === 'kw') && t.v === v; }
@@ -144,6 +160,12 @@ class Parser {
     const decls = [], stmts = [];
     while (this.tok.t !== 'eof') {
       if (this.eat(';')) continue;
+      if (this.is('use')) {
+        // use model: bring a standard module into this program. The module is
+        // read by expandModules below, before the type checker sees anything.
+        const line = this.tok.line; this.p++; const name = this.ident();
+        decls.push({ k: 'use', name, line }); continue;
+      }
       if (this.is('fn')) decls.push(this.fnDecl());
       else if (this.is('struct')) decls.push(this.structDecl());
       else if (this.is('enum')) decls.push(this.enumDecl());
@@ -333,11 +355,24 @@ class Parser {
     }
     return { k: 'expr', e, line };
   }
-  expr() { return this.or(); }
+  // A nesting limit, so that a file full of ((((((...)))))) is rejected with a
+  // diagnostic naming the line instead of blowing the JS call stack. The limit is
+  // far above anything a real program writes and far below the stack limit.
+  expr() {
+    if (++this.depth > MAX_DEPTH) throw new QError(`expression nests too deeply (limit ${MAX_DEPTH})`, this.tok.line);
+    const e = this.or();
+    this.depth--;
+    return e;
+  }
   bin(next, ops) {
     let l = next.call(this);
+    let chain = 0;
     while (this.tok.t === 'op' || this.tok.t === 'kw') {
       const t = this.tok;
+      // A flat chain a + a + a + ... builds a left-deep tree, so its depth is its
+      // length. Past a thousand operators the checker and the emitters would run
+      // out of stack, so the chain is rejected here, with the line, instead.
+      if (++chain > MAX_CHAIN) throw new QError(`expression has more than ${MAX_CHAIN} chained operators; split it into smaller expressions`, t.line);
       if (t.nl || !ops.includes(t.v)) break;
       this.p++;
       l = { k: 'bin', op: t.v, l, r: next.call(this), line: t.line };
@@ -362,15 +397,32 @@ class Parser {
   add() { return this.bin(this.mul, ['+', '-']); }
   mul() { return this.bin(this.unary, ['*', '/', '%']); }
   unary() {
-    if (this.is('await')) { const line = this.tok.line; this.p++; return { k: 'await', e: this.unary(), line }; }
-    if (this.is('-')) { const line = this.tok.line; this.p++; return { k: 'un', op: '-', e: this.unary(), line }; }
-    return this.postfix();
+    // prefix operators are collected in a loop rather than recursed, so a file
+    // holding ten thousand '-' is rejected with a diagnostic naming the line
+    // instead of overflowing the stack
+    const ops = [];
+    while (this.is('await') || this.is('-')) {
+      const line = this.tok.line, v = this.tok.v;
+      this.p++;
+      ops.push({ v, line });
+      if (ops.length > MAX_DEPTH) throw new QError(`expression nests too deeply (limit ${MAX_DEPTH})`, line);
+    }
+    let e = this.postfix();
+    for (let i = ops.length - 1; i >= 0; i--) {
+      const o = ops[i];
+      e = o.v === 'await' ? { k: 'await', e, line: o.line } : { k: 'un', op: o.v, e, line: o.line };
+    }
+    return e;
   }
   postfix() {
     let e = this.primary();
+    let chain = 0;
     for (;;) {
       const t = this.tok;
       if (t.nl) break;
+      // a.b.b.b / f()()() / a[0][0][0] also build a left-deep tree, one node per
+      // step, so the same length limit applies here
+      if (++chain > MAX_CHAIN) throw new QError(`expression has more than ${MAX_CHAIN} chained operators; split it into smaller expressions`, t.line);
       if (this.is('(') && e.k === 'id') {
         this.p++; const args = [];
         while (!this.is(')')) { args.push(this.expr()); if (!this.eat(',')) break; }
@@ -495,7 +547,7 @@ const WEB = {
 };
 
 // AI calls. On JS they are async (the runtime awaits fetch); on the native
-// backend they are one blocking request, so the native target gets no async.
+// backend they are one blocking request, so the C target gets no async.
 const AI = {
   ask: { p: ['str'], r: 'str' }, ask_int: { p: ['str'], r: 'int' },
   ask_float: { p: ['str'], r: 'float' }, ask_bool: { p: ['str'], r: 'bool' },
@@ -535,6 +587,15 @@ const GUI_ONLY = {
   fullscreen: { p: ['bool'], r: 'void' },
   vsync: { p: ['bool'], r: 'void' },
   image_tint: { p: ['int', 'int', 'int', 'num'], r: 'void' },
+};
+
+// Download: hand a finished file to the person, on every target. On native it
+// writes the file next to the program; in the browser it saves it through the
+// page, which is what makes a model or an animation downloadable from the
+// playground as well as from an installed build.
+const DOWNLOAD = {
+  download_text: { p: ['str', 'str'], r: 'bool' },
+  download_bytes: { p: ['str', '[int]'], r: 'bool' },
 };
 
 // Files: native builds only (the C target, with or without the window).
@@ -910,10 +971,20 @@ function check(prog, opts = {}) {
       need(e, 1);
       const t = expr(A[0]);
       if (t !== 'str') throw new QError(`${n} takes a string prompt, got ${t}`, line);
-      if (target === 'wasm') throw new QError(`${n} is not supported by the module backend yet`, line);
+      if (target === 'wasm') throw new QError(`${n} is not supported by the wasm backend yet`, line);
       e.ai = true;
-      if (target !== 'c') note(n, true);   // page: async; native: one blocking request
+      if (target !== 'c') note(n, true);   // JS: async; C: one blocking request
       return e.t = ai.r;
+    }
+    const dl = DOWNLOAD[n];
+    if (dl) {
+      need(e, 2);
+      const t0 = expr(A[0]);
+      if (t0 !== 'str') throw new QError(`${n}: argument 1 should be the file name, a str`, line);
+      const t1 = expr(A[1]);
+      const want = dl.p[1];
+      if (want === '[int]' ? t1 !== '[int]' : t1 !== want) throw new QError(`${n}: argument 2 should be ${want === '[int]' ? 'an [int] of bytes' : want}, got ${t1}`, line);
+      e.dl = true; return e.t = 'bool';
     }
     const web = WEB[n];
     // the native window has its own version of a few of these (mouse_clicked takes
@@ -921,7 +992,7 @@ function check(prog, opts = {}) {
     // --gui the window's definition wins over the web one
     if (web && !(target === 'c' && opts.gui && GUI_ONLY[n])) {
       usesWeb = true;
-      if (target === 'c' && !opts.gui) throw new QError(`'${n}' is a web-only built-in. Compile with --target page, or run in the browser`, line);
+      if (target === 'c' && !opts.gui) throw new QError(`'${n}' is a web-only built-in. Compile with --target js, or run in the browser`, line);
       if (web.special) { // frame(fnName)
         need(e, 1);
         if (A[0].k !== 'id' || !fns.has(A[0].name)) throw new QError('frame needs the name of a function: frame(update)', line);
@@ -943,7 +1014,7 @@ function check(prog, opts = {}) {
     }
     const guiOnly = GUI_ONLY[n];
     if (guiOnly) {
-      if (target !== 'c' || !opts.gui) throw new QError(`'${n}' is a native-window built-in: build with --target windows --gui or --target native --gui`, line);
+      if (target !== 'c' || !opts.gui) throw new QError(`'${n}' is a native-window built-in: build with --target windows --gui or --target c --gui`, line);
       need(e, guiOnly.p.length);
       A.forEach((a, i) => { const t = expr(a); const w = guiOnly.p[i]; if (w === 'num' ? !isNum(t) : t !== w) throw new QError(`${n}: argument ${i + 1} should be ${w === 'num' ? 'a number' : w}, got ${t}`, line); });
       e.web = true; return e.t = guiOnly.r;
@@ -987,6 +1058,13 @@ function check(prog, opts = {}) {
       case 'str': { need(e, 1); const t = expr(A[0]); if (!['int', 'float', 'bool', 'str'].includes(t)) throw new QError(`str cannot convert ${t}`, line); return e.t = 'str'; }
       case 'int': { need(e, 1); const t = expr(A[0]); if (!['int', 'float', 'str'].includes(t)) throw new QError(`int cannot convert ${t}`, line); return e.t = 'int'; }
       case 'float': { need(e, 1); const t = expr(A[0]); if (!['int', 'float', 'str'].includes(t)) throw new QError(`float cannot convert ${t}`, line); return e.t = 'float'; }
+      case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': {
+        // 32-bit unsigned bitwise: the same answer on C, JS and wasm, which is
+        // what a checksum or a PNG header needs
+        need(e, 2);
+        A.forEach(a => { const t = expr(a); if (t !== 'int') throw new QError(`${n} needs two ints, got ${t}`, line); });
+        return e.t = 'int';
+      }
       case 'sqrt': case 'sin': case 'cos': case 'floor': case 'exp': case 'log': {
         need(e, 1); if (!isNum(expr(A[0]))) throw new QError(`${n} needs a number`, line); return e.t = 'float';
       }
@@ -1001,14 +1079,14 @@ function check(prog, opts = {}) {
       case 'clock': case 'random': need(e, 0); return e.t = 'float';
       case 'dom_text': {
         need(e, 2);
-        if (target === 'c') throw new QError('dom_text is for the web: build with --target page or module', line);
+        if (target === 'c') throw new QError('dom_text is for the web: build with --target js or wasm', line);
         const a = expr(e.args[0]), b = expr(e.args[1]);
         if (a !== 'str' || b !== 'str') throw new QError('dom_text takes an element id and a string', line);
         e.dom = true; return e.t = 'void';
       }
       case 'dom_value': {
         need(e, 1);
-        if (target === 'c') throw new QError('dom_value is for the web: build with --target page or module', line);
+        if (target === 'c') throw new QError('dom_value is for the web: build with --target js or wasm', line);
         if (expr(e.args[0]) !== 'str') throw new QError('dom_value takes an element id', line);
         e.dom = true; return e.t = 'str';
       }
@@ -1168,10 +1246,1175 @@ function check(prog, opts = {}) {
   return { structs, enums, fns, generics, types, traits, impls, isAsync, explicitAsync, usesWeb, globals, closures };
 }
 
-module.exports = { lex, Parser, check, QError, isArr, elOf, isMap, mapKV, isFn, fnSig, isNum, WEB, MEDIA };
+// ---------------------------------------------------------------- modules
+// A standard module is a .avk file in lib/ that the compiler reads and splices
+// in ahead of the program: `use model` puts the whole model library (points,
+// faces, the .obj writer, the four primitives, the rig, the animation file) in
+// scope with no files to copy and no join step. A module's own test blocks stay
+// in the module: they run with `avelrik test lib/model.avk`, not in the program
+// that uses it.
+const MODULE_DIR = path.join(__dirname, '..', 'lib');
+function moduleSource(name) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new QError(`'${name}' is not a module name`);
+  const file = path.join(MODULE_DIR, name + '.avk');
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) { throw new QError(`no standard module named '${name}' (looked for ${file})`); }
+}
+function parseModule(name) {
+  const toks = lex(moduleSource(name));
+  const names = new Set(), enums = new Set();
+  for (let i = 0; i < toks.length - 1; i++) {
+    if (toks[i].t !== 'kw' || toks[i + 1].t !== 'id') continue;
+    if (toks[i].v === 'struct') names.add(toks[i + 1].v);
+    if (toks[i].v === 'enum') enums.add(toks[i + 1].v);
+  }
+  return new Parser(toks, names, enums).program();
+}
+// Names a program declares, so the parser knows `Mesh { .. }` is a struct
+// literal. A module's names count too: `use model` has to be understood before
+// the program that uses it is parsed.
+function scanDeclNames(toks, names, enums) {
+  for (let i = 0; i < toks.length - 1; i++) {
+    if (toks[i].t !== 'kw' || toks[i + 1].t !== 'id') continue;
+    if (toks[i].v === 'struct') names.add(toks[i + 1].v);
+    if (toks[i].v === 'enum') enums.add(toks[i + 1].v);
+  }
+}
+function usedModules(toks) {
+  const out = [];
+  for (let i = 0; i < toks.length - 1; i++) if (toks[i].t === 'kw' && toks[i].v === 'use' && toks[i + 1].t === 'id') out.push(toks[i + 1].v);
+  return out;
+}
+function parseSource(src) {
+  const toks = lex(src);
+  const names = new Set(), enums = new Set();
+  scanDeclNames(toks, names, enums);
+  const seen = new Set();
+  const addModule = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const mtoks = lex(moduleSource(name));
+    scanDeclNames(mtoks, names, enums);
+    for (const inner of usedModules(mtoks)) addModule(inner);
+  };
+  for (const name of usedModules(toks)) addModule(name);
+  return expandModules(new Parser(toks, names, enums).program());
+}
 
-} };
-DEFS["src/emit_js.js"] = { deps: {"fs":"__builtin:fs","path":"__builtin:path","./compiler":"src/compiler.js"}, fn: function (module, exports, require, __dirname, __filename) {
+function expandModules(prog) {
+  if (!prog.decls.some(d => d.k === 'use')) return prog;
+  const seen = new Set(), decls = [], stmts = [];
+  const load = (name, line) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    let mod;
+    try { mod = parseModule(name); } catch (e) { if (e instanceof QError && e.line) e.message = `${name}.avk, ${e.message}`; throw e; }
+    for (const d of mod.decls) if (d.k === 'use') load(d.name, d.line);
+    for (const d of mod.decls) if (d.k !== 'use' && d.k !== 'test') decls.push(d);
+    for (const st of mod.stmts) stmts.push(st);
+  };
+  for (const d of prog.decls) if (d.k === 'use') load(d.name, d.line);
+  for (const d of prog.decls) if (d.k !== 'use') decls.push(d);
+  for (const st of prog.stmts) stmts.push(st);
+  return { decls, stmts };
+}
+
+module.exports = { lex, Parser, check, QError, isArr, elOf, isMap, mapKV, isFn, fnSig, isNum, WEB, MEDIA, DOWNLOAD, expandModules, moduleSource, parseSource };
+
+  } };
+  // ---- src/emit_c.js (643 lines)
+  defs[2] = { file: "src/emit_c.js", deps: [{"spec":"./compiler","id":1},{"spec":"./img_c","id":3},{"spec":"./compiler","id":1},{"spec":"./img_c","id":3},{"spec":"./ai_c","id":4},{"spec":"./compiler","id":1},{"spec":"./img_c","id":3},{"spec":"./ai_c","id":4},{"spec":"./dl_c","id":5},{"spec":"./compiler","id":1},{"spec":"./img_c","id":3},{"spec":"./ai_c","id":4},{"spec":"./dl_c","id":5}], fn: function (module, exports, require, __dirname, __filename) {
+'use strict';
+const { isArr, elOf, isMap, mapKV, isFn, fnSig, isNum, QError } = require('./compiler');
+const IMG_C = require('./img_c');
+const AI_C = require('./ai_c');
+const DL_C = require('./dl_c');
+
+const mangle = n => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? 'v_' + n : 'v_u' + [...n].map(c => c.codePointAt(0).toString(16)).join('_');
+const fnName = t => { const [ps, ret] = fnSig(t); return 'F_' + (ps.length ? ps.map(tn).join('_') : 'v') + '_' + tn(ret); };
+const tn = t => t === 'int' ? 'int' : t === 'float' ? 'float' : t === 'bool' ? 'bool' : t === 'str' ? 'str' : t === 'void' ? 'void' : isArr(t) ? 'A_' + tn(elOf(t)) : isMap(t) ? 'M_' + tn(mapKV(t)[0]) + '_' + tn(mapKV(t)[1]) : isFn(t) ? fnName(t) : 'S_' + mangle(t);
+const ct0 = t => t === 'int' ? 'int64_t' : t === 'float' ? 'double' : t === 'bool' ? 'bool' : t === 'str' ? 'Str' : t === 'void' ? 'void' : isArr(t) ? tn(t) + '*' : isMap(t) ? tn(t) + '*' : isFn(t) ? tn(t) : tn(t) + '*';
+const cstr = s => {
+  const b = Buffer.from(s, 'utf8');
+  let o = ''; for (const x of b) o += '\\' + x.toString(8).padStart(3, '0');
+  return `((Str){"${o}",${b.length}})`;
+};
+
+const PRELUDE = `#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <time.h>
+typedef struct { const char* p; int64_t n; } Str;
+static void q_fatal(const char* m){ fflush(stdout); fprintf(stderr, "runtime error: %s\\n", m); exit(1); }
+// ---- recursion depth ------------------------------------------------------
+// Every user function enters here and leaves on the way out (including on a
+// tail call, which decrements before the call so a tail-recursive loop keeps
+// working). The counter, not the C stack, is what stops runaway recursion: the
+// same limit is used by the page backend, so a program behaves the same in the
+// playground as it does installed.
+#define Q_MAX_DEPTH 5000
+static int64_t q_depth = 0;
+static void q_depth_enter(void){ if (++q_depth > Q_MAX_DEPTH) q_fatal("recursion too deep (limit 5000)"); }
+static void q_depth_leave(void){ if (q_depth > 0) q_depth--; }
+/* Memory: conservative mark-sweep garbage collector (stop-the-world, single thread).
+   Roots: the C stack, registers (setjmp) and the program's global variables. Build with --no-gc for the old leak-until-exit mode. */
+#ifdef QNOGC
+static void* q_gcalloc(size_t n, int atomic){ (void)atomic; void* p = calloc(1, n ? n : 1); if (!p) q_fatal("out of memory"); return p; }
+static void q_root(void* p, size_t n){ (void)p; (void)n; }
+static char* q_stack_base;
+#define q_gc_collect() ((void)0)
+#else
+#include <setjmp.h>
+typedef struct { char* p; size_t n; unsigned char mark, atomic; } QObj;
+static QObj* q_objs; static size_t q_nobj, q_capobj;
+static size_t q_since, q_thresh = 32u << 20, q_live, q_ncollect;
+static char* q_stack_base;
+static struct { void* p; size_t n; } q_roots[512]; static int q_nroots;
+static void q_root(void* p, size_t n){ if (q_nroots < 512) { q_roots[q_nroots].p = p; q_roots[q_nroots].n = n; q_nroots++; } }
+static QObj** q_mstack; static size_t q_msp, q_mcap;
+static int q_cmp(const void* a, const void* b){ char* x = ((const QObj*)a)->p; char* y = ((const QObj*)b)->p; return x < y ? -1 : x > y; }
+static QObj* q_find(uintptr_t w){
+  size_t lo = 0, hi = q_nobj;
+  while (lo < hi) { size_t mid = (lo + hi) / 2; if ((uintptr_t)q_objs[mid].p <= w) lo = mid + 1; else hi = mid; }
+  if (!lo) return 0;
+  QObj* o = &q_objs[lo - 1];
+  return (w - (uintptr_t)o->p < o->n) ? o : 0;
+}
+static void q_markword(uintptr_t w){
+  QObj* o = q_find(w); if (!o || o->mark) return; o->mark = 1;
+  if (o->atomic) return;
+  if (q_msp == q_mcap) { q_mcap = q_mcap ? q_mcap * 2 : 4096; q_mstack = (QObj**)realloc(q_mstack, q_mcap * sizeof(QObj*)); if (!q_mstack) q_fatal("out of memory"); }
+  q_mstack[q_msp++] = o;
+}
+/* The collector's stack scan is deliberately conservative: it reads every word
+   between two stack addresses, including words that belong to no live object.
+   AddressSanitizer treats those reads as redzone violations, so the scan is
+   excluded from instrumentation instead of being made slower and narrower. */
+#if defined(__GNUC__)
+#define Q_NO_ASAN __attribute__((no_sanitize_address))
+#else
+#define Q_NO_ASAN
+#endif
+Q_NO_ASAN static void q_markrange(void* lo, void* hi){
+  uintptr_t a = ((uintptr_t)lo + 7) & ~(uintptr_t)7;
+  for (; a + 8 <= (uintptr_t)hi; a += 8) q_markword(*(uintptr_t*)a);
+}
+static void q_drain(void){ while (q_msp) { QObj* o = q_mstack[--q_msp]; q_markrange(o->p, o->p + o->n); } }
+Q_NO_ASAN __attribute__((noinline)) static void q_scan_stack(void){
+  /* Scan this thread's stack from the current frame up to the frame the program
+     started in, and no further: the old upper bound ran 64 bytes past the top of
+     the stack, which is memory the collector does not own (ASan reports it as a
+     stack-buffer-overflow on any run that triggers a collection). */
+  volatile char m = 0; (void)m;
+  void* lo = (void*)&m; void* hi = (void*)q_stack_base;
+  if (hi > lo) q_markrange(lo, hi);
+  q_drain();
+}
+__attribute__((noinline)) static void q_gc_collect(void){
+  jmp_buf jb; setjmp(jb);
+  qsort(q_objs, q_nobj, sizeof(QObj), q_cmp);
+  q_scan_stack();
+  for (int i = 0; i < q_nroots; i++) { q_markrange(q_roots[i].p, (char*)q_roots[i].p + q_roots[i].n); q_drain(); }
+  size_t j = 0, live = 0;
+  for (size_t i = 0; i < q_nobj; i++) {
+    if (q_objs[i].mark) { q_objs[i].mark = 0; live += q_objs[i].n; q_objs[j++] = q_objs[i]; } else free(q_objs[i].p);
+  }
+  q_nobj = j; q_live = live; q_since = 0; q_ncollect++;
+  q_thresh = live > (32u << 20) ? live : (32u << 20);
+  (void)jb;
+}
+static void* q_gcalloc(size_t n, int atomic){
+  if (n == 0) n = 1;
+  if (q_since >= q_thresh && q_stack_base) q_gc_collect();
+  /* atomic only says "no pointers in here", it never means "leave it uninitialised":
+     map slot tables and value arrays rely on zeroed memory for their empty state. */
+  void* p = calloc(1, n);
+  if (!p) { q_gc_collect(); p = calloc(1, n); if (!p) q_fatal("out of memory"); }
+  if (q_nobj == q_capobj) { q_capobj = q_capobj ? q_capobj * 2 : 65536; q_objs = (QObj*)realloc(q_objs, q_capobj * sizeof(QObj)); if (!q_objs) q_fatal("out of memory"); }
+  q_objs[q_nobj].p = (char*)p; q_objs[q_nobj].n = n; q_objs[q_nobj].mark = 0; q_objs[q_nobj].atomic = (unsigned char)atomic; q_nobj++;
+  q_since += n;
+  return p;
+}
+#endif
+#define q_alloc(n) q_gcalloc((n), 0)
+#define q_sa(n) ((char*)q_gcalloc((n), 1))
+#ifdef _WIN32
+#include <windows.h>
+#include <psapi.h>
+/* Windows: working set of this process, in KB. */
+static int64_t q_rss_kb(void){ PROCESS_MEMORY_COUNTERS pmc; if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) return (int64_t)(pmc.WorkingSetSize / 1024); return 0; }
+#else
+static int64_t q_rss_kb(void){ FILE* f = fopen("/proc/self/statm", "r"); long a = 0, r = 0; if (f) { if (fscanf(f, "%ld %ld", &a, &r) != 2) r = 0; fclose(f); } return (int64_t)r * 4; }
+#endif
+static void q_oob(int64_t i, int64_t n){ char b[96]; snprintf(b, sizeof b, "index %lld out of range (length %lld)", (long long)i, (long long)n); q_fatal(b); }
+#ifdef QUNSAFE
+static inline int64_t q_div(int64_t a, int64_t b){ return a / b; }
+static inline int64_t q_mod(int64_t a, int64_t b){ return a % b; }
+#else
+static inline int64_t q_div(int64_t a, int64_t b){ if (b == 0) q_fatal("division by zero"); return a / b; }
+static inline int64_t q_mod(int64_t a, int64_t b){ if (b == 0) q_fatal("division by zero"); return a % b; }
+#endif
+static inline Str q_cat(Str a, Str b){ char* p = q_sa(a.n + b.n + 1); memcpy(p, a.p, a.n); memcpy(p + a.n, b.p, b.n); p[a.n+b.n]=0; return (Str){p, a.n + b.n}; }
+static inline bool q_streq(Str a, Str b){ return a.n == b.n && memcmp(a.p, b.p, a.n) == 0; }
+static inline int q_strcmp(Str a, Str b){ int64_t m = a.n < b.n ? a.n : b.n; int c = memcmp(a.p, b.p, m); if (c) return c; return a.n < b.n ? -1 : a.n > b.n; }
+static Str q_str_i(int64_t v){ char b[32]; int n = snprintf(b, 32, "%lld", (long long)v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
+static Str q_str_f(double v){ char b[400]; int n = snprintf(b, 400, "%.6f", v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
+static Str q_fmt(double v, int64_t d){ char b[400]; if (d < 0) d = 0; if (d > 40) d = 40; int n = snprintf(b, 400, "%.*f", (int)d, v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
+static inline Str q_str_b(bool v){ return v ? (Str){"true",4} : (Str){"false",5}; }
+static int64_t q_cp_len(Str s){ int64_t n = 0; for (int64_t i = 0; i < s.n; i++) if (((unsigned char)s.p[i] & 0xC0) != 0x80) n++; return n; }
+// a code-point index to a byte offset: every byte that is not a UTF-8
+// continuation byte starts one code point
+static int64_t q_cp_off(Str s, int64_t cp){ int64_t seen = 0, i = 0; while (i < s.n && seen < cp) { i++; if (((unsigned char)s.p[i] & 0xC0) != 0x80) seen++; } return i; }
+static Str q_substr(Str s, int64_t a, int64_t b){ if (a < 0) a = 0; if (b < a) b = a; int64_t pa = q_cp_off(s, a), pb = q_cp_off(s, b); return (Str){s.p + pa, pb - pa}; }
+static int64_t q_parse_i(Str s){ char b[64]; int64_t n = s.n < 63 ? s.n : 63; memcpy(b, s.p, n); b[n]=0; return strtoll(b, 0, 10); }
+static double q_parse_f(Str s){ char b[64]; int64_t n = s.n < 63 ? s.n : 63; memcpy(b, s.p, n); b[n]=0; return strtod(b, 0); }
+static inline void q_ps(Str s){ fwrite(s.p, 1, s.n, stdout); }
+static inline void q_sp(void){ putchar(' '); }
+static inline void q_nl(void){ putchar('\\n'); }
+#ifdef _WIN32
+/* Windows: seconds since the machine booted, from the high-resolution counter. */
+static double q_clock(void){ LARGE_INTEGER f, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / (double)f.QuadPart; }
+#else
+static double q_clock(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
+#endif
+static inline int64_t q_mini(int64_t a, int64_t b){ return a < b ? a : b; }
+static inline int64_t q_maxi(int64_t a, int64_t b){ return a > b ? a : b; }
+static inline double q_minf(double a, double b){ return a < b ? a : b; }
+static inline double q_maxf(double a, double b){ return a > b ? a : b; }
+static inline int64_t q_absi(int64_t a){ return a < 0 ? -a : a; }
+`;
+
+// The native canvas: implemented in runtime/windows/gui.c, which a gui build links.
+const GUI_DECLS = `
+/* native canvas (runtime/windows/gui.c) */
+void q_canvas(int64_t w, int64_t h);
+void q_clear(void);
+void q_fill(Str s);
+Str q_rgb(int64_t r, int64_t g, int64_t b);
+Str q_text_input(void);
+void q_text_clear(void);
+void q_text_set(Str s);
+void q_rect(double x, double y, double w, double h);
+void q_rect_outline(double x, double y, double w, double h, double t);
+void q_circle(double x, double y, double r);
+void q_line(double x1, double y1, double x2, double y2);
+void q_text(Str s, double x, double y);
+int q_key(Str s);
+int q_key_pressed(Str s);
+int64_t q_text_width(Str s);
+int64_t q_text_height(Str s);
+void q_text_size(double px);
+double q_mouse_x(void);
+double q_mouse_y(void);
+void q_frame(void (*update)(double));
+int64_t q_mouse_down(int64_t button);
+int64_t q_mouse_clicked(int64_t button);
+int64_t q_hit_rect(double px, double py, double x, double y, double w, double h);
+int64_t q_mouse_in(double x, double y, double w, double h);
+int64_t q_clicked_in(double x, double y, double w, double h);
+void q_window_title(Str s);
+void q_fullscreen(int64_t on);
+void q_vsync(int64_t on);
+void q_image(Str path, double x, double y, double w, double h);
+int64_t q_image_load(Str path);
+int64_t q_image_width(int64_t idx);
+int64_t q_image_height(int64_t idx);
+void q_image_draw(int64_t idx, double x, double y);
+void q_image_draw_scaled(int64_t idx, double x, double y, double w, double h, int64_t flip_x, int64_t flip_y);
+void q_image_draw_part(int64_t idx, double sx, double sy, double sw, double sh, double x, double y, double w, double h, int64_t flip_x, int64_t flip_y);
+void q_image_draw_rot(int64_t idx, double cx, double cy, double w, double h, double deg, int64_t flip_x, int64_t flip_y);
+int64_t q_sound_load(Str path);
+void q_sound_play(int64_t idx, double volume);
+void q_sound_loop(int64_t idx, double volume);
+void q_sound_stop(int64_t idx);
+void q_sound_stop_all(void);
+int64_t q_sound_playing(int64_t idx);
+void q_sound_volume(int64_t idx, double volume);
+void q_image_tint(int64_t r, int64_t g, int64_t b, double a);
+`;
+
+// Files, for a game's settings and its high score. Emitted for every C build;
+// the strings come from the same allocator as every other string.
+// Assets embedded in the .exe: `avelrik build --embed a.png,b.wav` turns each file
+// into a byte table in the program's own C, and q_emb_find() is the name lookup
+// the image and sound loaders try before they touch the disk. Emitted for every
+// C build, empty when nothing is embedded, so the runtime always links.
+function embedC(list) {
+  const cstr = t => '"' + String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  let o = '\n/* ---- assets embedded by avelrik build --embed ---- */\n';
+  o += 'typedef struct QEmb { const char *name; const char *base; const unsigned char *data; unsigned long len; } QEmb;\n';
+  if (!list || !list.length) {
+    o += 'const QEmb *q_emb_find(const char *name) { (void)name; return 0; }\n';
+    return o;
+  }
+  list.forEach((a, i) => {
+    o += `static const unsigned char q_emb_${i}[] = {\n`;
+    for (let j = 0; j < a.data.length; j += 24) o += '  ' + Array.from(a.data.slice(j, j + 24)).join(',') + ',\n';
+    o += '};\n';
+  });
+  o += 'static const QEmb q_emb_tab[] = {\n';
+  list.forEach((a, i) => { o += `  { ${cstr(a.name)}, ${cstr(a.base)}, q_emb_${i}, ${a.data.length} },\n`; });
+  o += '};\n';
+  o += 'const QEmb *q_emb_find(const char *name) {\n';
+  o += '  const char *base = strrchr(name, \'/\');\n  base = base ? base + 1 : name;\n';
+  o += '  for (unsigned long i = 0; i < sizeof q_emb_tab / sizeof q_emb_tab[0]; i++)\n';
+  o += '    if (!strcmp(q_emb_tab[i].name, name) || !strcmp(q_emb_tab[i].base, base)) return &q_emb_tab[i];\n';
+  o += '  return 0;\n}\n';
+  return o;
+}
+
+const FS_C = `
+static Str q_file_read(Str path){ FILE* f = fopen(q_z(path), "rb"); if (!f) return (Str){"", 0}; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n < 0) n = 0; char* b = q_sa((size_t)n + 1); size_t got = n > 0 ? fread(b, 1, (size_t)n, f) : 0; fclose(f); b[got] = 0; return (Str){b, (int64_t)got}; }
+static bool q_file_write(Str path, Str text){ FILE* f = fopen(q_z(path), "wb"); if (!f) return false; size_t w = text.n > 0 ? fwrite(text.p, 1, (size_t)text.n, f) : 0; fclose(f); return w == (size_t)text.n; }
+static bool q_file_append(Str path, Str text){ FILE* f = fopen(q_z(path), "ab"); if (!f) return false; size_t w = text.n > 0 ? fwrite(text.p, 1, (size_t)text.n, f) : 0; fclose(f); return w == (size_t)text.n; }
+static bool q_file_exists(Str path){ FILE* f = fopen(q_z(path), "rb"); if (f) { fclose(f); return true; } return false; }
+static bool q_file_delete(Str path){ return remove(q_z(path)) == 0; }
+`;
+
+const MEDIA_C = `#include <stdarg.h>
+static Str q_q(Str s){ char* p = q_sa(s.n * 4 + 3); int64_t k = 0; p[k++] = '\\''; for (int64_t i = 0; i < s.n; i++) { if (s.p[i] == '\\'') { memcpy(p + k, "'\\\\''", 4); k += 4; } else p[k++] = s.p[i]; } p[k++] = '\\''; p[k] = 0; return (Str){p, k}; }
+static const char* q_z(Str s){ char* p = q_sa(s.n + 1); memcpy(p, s.p, s.n); p[s.n] = 0; return p; }
+static int q_sys(const char* fmt, ...){ char b[8192]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); fflush(stdout); int r = system(b); return r; }
+#define FF "ffmpeg -y -loglevel error "
+static int64_t q_m_ffmpeg(Str a){ return q_sys(FF "%s", q_z(a)); }
+static bool q_m_image_resize(Str i, Str o, int64_t w, int64_t h){ return !q_sys(FF "-i %s -vf scale=%lld:%lld %s", q_q(i).p, (long long)w, (long long)h, q_q(o).p); }
+static bool q_m_image_gray(Str i, Str o){ return !q_sys(FF "-i %s -vf hue=s=0 %s", q_q(i).p, q_q(o).p); }
+static bool q_m_image_blur(Str i, Str o, int64_t r){ return !q_sys(FF "-i %s -vf boxblur=%lld %s", q_q(i).p, (long long)r, q_q(o).p); }
+static bool q_m_video_trim(Str i, Str o, double a, double b){ return !q_sys(FF "-i %s -ss %.3f -to %.3f %s", q_q(i).p, a, b, q_q(o).p); }
+static bool q_m_video_speed(Str i, Str o, double f){ return !q_sys(FF "-i %s -filter:v setpts=PTS/%.3f -an %s", q_q(i).p, f, q_q(o).p); }
+static bool q_m_video_gif(Str i, Str o){ return !q_sys(FF "-i %s -vf fps=12,scale=480:-1:flags=lanczos %s", q_q(i).p, q_q(o).p); }
+static bool q_m_video_audio(Str i, Str o){ return !q_sys(FF "-i %s -vn %s", q_q(i).p, q_q(o).p); }
+static bool q_m_video_frame(Str i, Str o, double t){ return !q_sys(FF "-ss %.3f -i %s -frames:v 1 %s", t, q_q(i).p, q_q(o).p); }
+static bool q_m_video_title(Str i, Str o, Str t, double s){ char* c = q_sa(t.n + 1); int64_t k = 0; for (int64_t j = 0; j < t.n; j++) { unsigned char ch = t.p[j]; if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == ' ' || ch == '.' || ch == '-') c[k++] = ch; } c[k] = 0;
+  return !q_sys(FF "-i %s -vf \\"drawtext=text='%s':fontsize=h/12:fontcolor=white:box=1:boxcolor=black@0.5:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,%.3f)'\\" %s", q_q(i).p, c, s, q_q(o).p); }
+static bool q_m_video_join(Str a, Str b, Str o){ return !q_sys(FF "-i %s -i %s -filter_complex \\"[0:v][1:v]concat=n=2:v=1:a=0[v]\\" -map \\"[v]\\" -pix_fmt yuv420p %s", q_q(a).p, q_q(b).p, q_q(o).p); }
+static bool q_m_video_testsrc(Str o, double d, int64_t w, int64_t h){ return !q_sys(FF "-f lavfi -i testsrc=duration=%.3f:size=%lldx%lld:rate=30 -pix_fmt yuv420p %s", d, (long long)w, (long long)h, q_q(o).p); }
+static bool q_m_video_from_frames(Str pat, Str o, int64_t fps){ return !q_sys(FF "-framerate %lld -i %s -pix_fmt yuv420p %s", (long long)fps, q_q(pat).p, q_q(o).p); }
+static bool q_m_ai_image(Str prompt, Str o){ char* e = q_sa(prompt.n * 3 + 1); int64_t k = 0; for (int64_t j = 0; j < prompt.n; j++) { unsigned char ch = prompt.p[j]; if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) e[k++] = ch; else k += sprintf(e + k, "%%%02X", ch); } e[k] = 0;
+  return !q_sys("curl -sfL --max-time 120 -o %s \\"https://image.pollinations.ai/prompt/%s\\"", q_q(o).p, e); }
+`;
+
+function emitC(prog, info, opts = {}) {
+  const { structs, enums, fns, types } = info;
+  const closures = info.closures || [];
+  let curCtx = null, curCl = null;
+  const implFns = [];
+  if (info.impls) for (const m of info.impls.values()) for (const d of m.values()) implFns.push(d);
+  const traits = info.traits || new Map(), impls = info.impls || new Map();
+  const isTrait = t => traits.has(t);
+  const vtName = (tr, st) => `q_${tr}_${st}_vt`;
+  // a struct value going into a trait slot becomes { data pointer, method table }
+  const box = (e, want) => `((${want}_box){ (void*)(${ex(e)}), ${vtName(want, e.t)} })`;
+  const adapt = (e, want) => (want && isTrait(want) && e.t !== want) ? box(e, want) : ex(e);
+  const ct = t => (traits.has(t) ? t + '_box' : ct0(t));
+  let curRet = null;
+  const EN = enums || new Map();
+  let tmp = 0;
+  const out = [];
+  const L = s => out.push(s);
+  out.push((opts.unsafe ? '#define QUNSAFE 1\n' : '') + (opts.nogc ? '#define QNOGC 1\n' : '') + PRELUDE + MEDIA_C + FS_C + DL_C.TEXT + AI_C + embedC(opts.embed) + (opts.gui ? GUI_DECLS : ''));
+
+  // forward declarations
+  for (const d of structs.values()) L(`typedef struct ${tn(d.name)} ${tn(d.name)};`);
+  for (const d of EN.values()) L(`typedef struct ${tn(d.name)} ${tn(d.name)};`);
+  const arrTypes = [...types];
+  // include element types nested inside
+  const all = new Set(); const add = t => { if (isArr(t)) { add(elOf(t)); all.add(t); } };
+  arrTypes.forEach(add);
+  const mapList = [...types].filter(isMap);
+  // map_keys() hands back an array of the key type, so that array type always
+  // needs emitting even when the program never builds one itself
+  for (const t of mapList) add('[' + mapKV(t)[0] + ']');
+  const arrList = [...all];
+  for (const t of arrList) L(`typedef struct ${tn(t)} ${tn(t)};`);
+  // function values: one typedef per signature, shallow signatures first so a
+  // signature that takes a function value still has its own typedef by then
+  const fnList = [...types].filter(isFn).sort((a, b) => a.length - b.length);
+  for (const t of fnList) L(`typedef struct { void* code; void* env; } ${fnName(t)};`);
+  for (const d of structs.values()) {
+    L(`struct ${tn(d.name)} {`);
+    for (const f of d.fields) L(`  ${ct(f.t)} ${mangle(f.n)};`);
+    if (!d.fields.length) L('  char _empty;');
+    L('};');
+  }
+  for (const d of EN.values()) {
+    const a = tn(d.name);
+    L(`struct ${a} { int32_t tag; union {`);
+    d.variants.forEach((v, i) => {
+      if (!v.fields.length) L(`  struct { char _e; } v${i};`);
+      else L(`  struct { ${v.fields.map(f => `${ct(f.t)} f_${mangle(f.n)};`).join(' ')} } v${i};`);
+    });
+    L('} u; };');
+  }
+  for (const t of arrList) {
+    const a = tn(t), T = ct(elOf(t));
+    L(`struct ${a} { ${T}* d; int64_t n, cap; };`);
+    L(`static ${a}* ${a}_new(void){ ${a}* a = (${a}*)q_alloc(sizeof(${a})); a->d = 0; a->n = 0; a->cap = 0; return a; }`);
+    L(`static void ${a}_push(${a}* a, ${T} v){ if (a->n == a->cap) { int64_t nc = a->cap ? a->cap * 2 : 8; ${T}* nd = (${T}*)q_gcalloc(nc * sizeof(${T}), ${['int','float','bool'].includes(elOf(t)) ? 1 : 0}); if (a->n) memcpy(nd, a->d, a->n * sizeof(${T})); a->d = nd; a->cap = nc; } a->d[a->n++] = v; }`);
+    L(`static ${T} ${a}_pop(${a}* a){ if (!a->n) q_fatal("pop from empty array"); ${T} r = a->d[--a->n]; memset(&a->d[a->n], 0, sizeof(${T})); return r; }`);
+    L(`#ifdef QUNSAFE\nstatic inline ${T}* ${a}_at(${a}* a, int64_t i){ return &a->d[i]; }\n#else\nstatic inline ${T}* ${a}_at(${a}* a, int64_t i){ if ((uint64_t)i >= (uint64_t)a->n) q_oob(i, a->n); return &a->d[i]; }\n#endif`);
+  }
+  for (const t of mapList) {
+    const a = tn(t), [k, v] = mapKV(t);
+    const K = ct0(k), V = ct0(v);
+    const kAtomic = k === 'str' ? 0 : 1;
+    const vAtomic = ['int', 'float', 'bool'].includes(v) ? 1 : 0;
+    const hash = k === 'str'
+      ? `static uint64_t ${a}_hash(${K} s){ uint64_t h = 1469598103934665603ULL; for (int64_t i = 0; i < s.n; i++) { h ^= (unsigned char)s.p[i]; h *= 1099511628211ULL; } return h; }`
+      : `static uint64_t ${a}_hash(${K} x){ uint64_t h = (uint64_t)x; h ^= h >> 33; h *= 0xff51afd7ed558ccdULL; h ^= h >> 33; return h; }`;
+    const eq = k === 'str'
+      ? `static int ${a}_eq(${K} x, ${K} y){ return x.n == y.n && (x.n == 0 || memcmp(x.p, y.p, (size_t)x.n) == 0); }`
+      : `static int ${a}_eq(${K} x, ${K} y){ return x == y; }`;
+    L(`typedef struct ${a} ${a};`);
+    L(`struct ${a} { int64_t n, cap; ${K}* k; unsigned char* used; ${V}* v; };`);
+    L(hash);
+    L(eq);
+    L(`static ${a}* ${a}_new(void){ ${a}* m = (${a}*)q_alloc(sizeof(${a})); memset(m, 0, sizeof *m); return m; }`);
+    L(`static void ${a}_put(${a}* m, ${K} key, ${V} val);`);
+    L(`static void ${a}_grow(${a}* m){ int64_t oc = m->cap; ${K}* ok = m->k; unsigned char* ou = m->used; ${V}* ov = m->v; m->cap = oc ? oc * 2 : 16; m->n = 0; m->k = (${K}*)q_gcalloc(m->cap * sizeof(${K}), ${kAtomic}); m->used = (unsigned char*)q_gcalloc(m->cap, 1); m->v = (${V}*)q_gcalloc(m->cap * sizeof(${V}), ${vAtomic}); for (int64_t i = 0; i < oc; i++) if (ou[i] == 1) ${a}_put(m, ok[i], ov[i]); }`);
+    L(`static void ${a}_put(${a}* m, ${K} key, ${V} val){ uint64_t mask = (uint64_t)(m->cap - 1), i = ${a}_hash(key) & mask; while (m->used[i] == 1) { if (${a}_eq(m->k[i], key)) { m->v[i] = val; return; } i = (i + 1) & mask; } m->used[i] = 1; m->k[i] = key; m->v[i] = val; m->n++; }`);
+    L(`static void ${a}_set(${a}* m, ${K} key, ${V} val){ if ((m->n + 1) * 10 >= m->cap * 7) ${a}_grow(m); ${a}_put(m, key, val); }`);
+    L(`static int64_t ${a}_find(${a}* m, ${K} key){ if (!m->cap) return -1; uint64_t mask = (uint64_t)(m->cap - 1), i = ${a}_hash(key) & mask; while (m->used[i]) { if (m->used[i] == 1 && ${a}_eq(m->k[i], key)) return (int64_t)i; i = (i + 1) & mask; } return -1; }`);
+    L(`static ${V} ${a}_get(${a}* m, ${K} key){ ${V} z; memset(&z, 0, sizeof z); int64_t i = ${a}_find(m, key); return i < 0 ? z : m->v[i]; }`);
+    L(`static bool ${a}_has(${a}* m, ${K} key){ return ${a}_find(m, key) >= 0; }`);
+    L(`static void ${a}_del(${a}* m, ${K} key){ int64_t i = ${a}_find(m, key); if (i < 0) return; m->used[i] = 2; m->n--; memset(&m->k[i], 0, sizeof(${K})); memset(&m->v[i], 0, sizeof(${V})); }`);
+    L(`static ${tn('[' + k + ']')}* ${a}_keys(${a}* m){ ${tn('[' + k + ']')}* a = ${tn('[' + k + ']')}_new(); for (int64_t i = 0; i < m->cap; i++) if (m->used[i] == 1) ${tn('[' + k + ']')}_push(a, m->k[i]); return a; }`);
+  }
+  if (arrList.includes('[int]')) L(IMG_C + DL_C.BYTES);
+  // prototypes
+  for (const [tn] of traits) L(`typedef struct { void* d; const void** vt; } ${tn}_box;`);
+  for (const d of implFns) L(`static ${ct(d.ret)} ${mangle(d.selfType + '_' + d.name)}(${d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ')});`);
+  for (const d of fns.values()) L(`static ${ct(d.ret)} ${mangle(d.name)}(${d.params.length ? d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ') : 'void'});`);
+  // every function value is called as code(env, args), so a plain function needs
+  // a thunk that ignores the environment slot
+  for (const d of fns.values()) {
+    const ps = d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ');
+    const call = `${mangle(d.name)}(${d.params.map(p => mangle(p.n)).join(', ')})`;
+    L(`static ${ct(d.ret)} ${mangle(d.name)}__thunk(void* q_env${ps ? ', ' + ps : ''}) { (void)q_env; ${d.ret === 'void' ? call : 'return ' + call}; }`);
+  }
+  // closures: an environment struct holding one slot per capture, a make
+  // function that fills it, and the body itself taking the environment first
+  for (const c of closures) {
+    c.ft = 'fn(' + c.params.map(p => p.t).join(',') + ')->' + c.ret;
+    c.captureMap = new Map(c.captures.map(x => [x.n, x]));
+    L(`typedef struct { ${c.captures.length ? c.captures.map(x => `${ct0(x.t)} ${x.mut ? '*' : ''}${mangle(x.n)};`).join(' ') : 'char _empty;'} } env_${c.name};`);
+  }
+  for (const c of closures) {
+    L(`static ${ct0(c.ret)} ${mangle(c.name)}(void* q_env${c.params.map(p => ', ' + ct(p.t) + ' ' + mangle(p.n)).join('')});`);
+    L(`static ${fnName(c.ft)} ${mangle(c.name)}_make(${c.captures.map(x => `${ct0(x.t)}${x.mut ? '*' : ''} ${mangle('cap_' + x.n)}`).join(', ') || 'void'}) {`);
+    L(`  env_${c.name}* q_e = (env_${c.name}*)q_alloc(sizeof(env_${c.name}));`);
+    for (const x of c.captures) L(`  q_e->${mangle(x.n)} = ${mangle('cap_' + x.n)};`);
+    L(`  return (${fnName(c.ft)}){ (void*)${mangle(c.name)}, (void*)q_e };`);
+    L('}');
+  }
+  for (const [tn, tr] of traits) {
+    for (const [sn, ms] of impls) {
+      if (!tr.methods.every(m => ms.has(m.n))) continue;
+      L(`static const void* ${vtName(tn, sn)}[] = { ${tr.methods.map(m => `(void*)${mangle(sn + '_' + m.n)}`).join(', ')} };`);
+    }
+  }
+  for (const [n, v] of info.globals) L(`static ${ct(v.t)} ${mangle(n)};`);
+
+  // expressions
+  const num = e => e.t === 'float' ? (Number.isInteger(e.v) ? e.v + '.0' : String(e.v)) : (e.v > 9007199254740991 ? `${e.v}ULL` : `${e.v}LL`);
+  function ex(e) {
+    switch (e.k) {
+      case 'num': return num(e);
+      case 'bool': return e.v ? 'true' : 'false';
+      case 'strlit': return cstr(e.v);
+      case 'id': {
+        if (curCl && curCl.captureMap && curCl.captureMap.has(e.name)) {
+          const c = curCl.captureMap.get(e.name);
+          return c.mut ? `(*q_e->${mangle(e.name)})` : `q_e->${mangle(e.name)}`;
+        }
+        if (curCtx && curCtx.boxed && curCtx.boxed.has(e.name)) return `(*${mangle(e.name)})`;
+        if (e.fnref) return `(${tn(e.t)}){ (void*)${mangle(e.name)}__thunk, 0 }`;
+        return mangle(e.name);
+      }
+      case 'un': return e.op === '-' ? `(-${ex(e.e)})` : `(!${ex(e.e)})`;
+      case 'bin': {
+        const l = ex(e.l), r = ex(e.r), lt = e.l.t, op = e.op;
+        if (lt === 'str' && e.r.t === 'str') {
+          if (op === '+') return `q_cat(${l}, ${r})`;
+          if (op === '==') return `q_streq(${l}, ${r})`;
+          if (op === '!=') return `(!q_streq(${l}, ${r}))`;
+          return `(q_strcmp(${l}, ${r}) ${op} 0)`;
+        }
+        if (e.t === 'int' && op === '/') return `q_div(${l}, ${r})`;
+        if (op === '%') return `q_mod(${l}, ${r})`;
+        return `(${l} ${op} ${r})`;
+      }
+      case 'arr': {
+        const a = tn(e.t), id = '_a' + (tmp++);
+        return `({ ${a}* ${id} = ${a}_new(); ${e.items.map(i => `${a}_push(${id}, ${ex(i)});`).join(' ')} ${id}; })`;
+      }
+      case 'slit': {
+        const s = tn(e.name), id = '_s' + (tmp++);
+        return `({ ${s}* ${id} = (${s}*)q_alloc(sizeof(${s})); ${e.fields.map(f => `${id}->${mangle(f.n)} = ${ex(f.e)};`).join(' ')} ${id}; })`;
+      }
+      case 'fld': return `(${ex(e.e)})->${mangle(e.name)}`;
+      case 'idx': return `(*${tn(e.e.t)}_at(${ex(e.e)}, ${ex(e.i)}))`;
+      case 'ctor': case 'evariant': {
+        const a = tn(e.en), id = '_e' + (tmp++);
+        const set = (e.args || []).map((x, i) => `${id}->u.v${e.vi}.f_${mangle(e.enum.variants[e.vi].fields[i].n)} = ${ex(x)};`).join(' ');
+        return `({ ${a}* ${id} = (${a}*)q_alloc(sizeof(${a})); ${id}->tag = ${e.vi}; ${set} ${id}; })`;
+      }
+      case 'mcall': {
+        if (e.dispatch === 'static') return `${mangle(e.implFn.selfType + '_' + e.name)}(${[e.e, ...e.args].map(ex).join(', ')})`;
+        const tr = traits.get(e.traitName);
+        const idx = tr.methods.findIndex(m => m.n === e.name);
+        const sig = tr.methods[idx];
+        const sigT = `${ct(sig.ret)} (*)(void*${sig.params.map(p => ', ' + ct(p.t)).join('')})`;
+        const id = '_b' + (tmp++);
+        return `({ ${e.traitName}_box ${id} = ${ex(e.e)}; ((${sigT})${id}.vt[${idx}])(${id}.d${e.args.map(a => ', ' + ex(a)).join('')}); })`;
+      }
+      case 'await': throw new QError('async functions need the JS backend: build with --target js');
+      case 'shiftl': return `(int64_t)((uint64_t)(${ex(e.e)}) << ${e.n})`;
+      case 'closure': {
+        const c = closures.find(x => x.body === e.body);
+        // a captured var is already a cell pointer in the enclosing function, a
+        // captured let is a plain value: both are just the name here. A captured
+        // var that is a top-level global is a plain value too, so its address is
+        // what the closure needs.
+        const args = c.captures.map(x => (x.mut && info.globals && info.globals.has(x.n)) ? '&' + mangle(x.n) : mangle(x.n));
+        return `${mangle(c.name)}_make(${args.join(', ')})`;
+      }
+      case 'call': return call(e);
+    }
+    throw new Error('emit ' + e.k);
+  }
+  function call(e) {
+    const A = e.args, n = e.name;
+    if (e.thru) {
+      const sig = e.sig;
+      return `((${ct0(sig.ret)} (*)(void*${sig.params.map(p => ', ' + ct0(p)).join('')}))${mangle(n)}.code)(${mangle(n)}.env${A.length ? ', ' + A.map(ex).join(', ') : ''})`;
+    }
+    if (e.media) return `q_m_${n}(${A.map(ex).join(', ')})`;
+    if (e.dl) return `q_dl_${n.slice(9)}(${A.map(ex).join(', ')})`;
+    if (e.user) return `${mangle(n)}(${A.map(ex).join(', ')})`;
+    if (e.web) {
+      if (n === 'frame') return `q_frame(${mangle(A[0].name)})`;
+      return `q_${n}(${A.map(ex).join(', ')})`;
+    }
+    switch (n) {
+      case 'print': {
+        const parts = [];
+        A.forEach((a, i) => { if (i) parts.push('q_sp()'); parts.push(`q_ps(${toStr(a)})`); });
+        parts.push('q_nl()'); return `(${parts.join(', ')})`;
+      }
+      case 'len': return A[0].t === 'str' ? `q_cp_len(${ex(A[0])})` : `(${ex(A[0])})->n`;
+      case 'ask': return `q_ai_ask(${ex(A[0])})`;
+      case 'ask_int': return `q_ai_int(${ex(A[0])})`;
+      case 'ask_float': return `q_ai_float(${ex(A[0])})`;
+      case 'ask_bool': return `q_ai_bool(${ex(A[0])})`;
+      case 'map_new': return `${tn(e.t)}_new()`;
+      case 'map_set': return `${tn(A[0].t)}_set(${ex(A[0])}, ${ex(A[1])}, ${ex(A[2])})`;
+      case 'map_get': return `${tn(A[0].t)}_get(${ex(A[0])}, ${ex(A[1])})`;
+      case 'map_has': return `${tn(A[0].t)}_has(${ex(A[0])}, ${ex(A[1])})`;
+      case 'map_del': return `${tn(A[0].t)}_del(${ex(A[0])}, ${ex(A[1])})`;
+      case 'map_keys': return `${tn(A[0].t)}_keys(${ex(A[0])})`;
+      case 'push': return `${tn(A[0].t)}_push(${ex(A[0])}, ${ex(A[1])})`;
+      case 'pop': return `${tn(A[0].t)}_pop(${ex(A[0])})`;
+      case 'str': return toStr(A[0]);
+      case 'int': return A[0].t === 'str' ? `q_parse_i(${ex(A[0])})` : `((int64_t)(${ex(A[0])}))`;
+      case 'float': return A[0].t === 'str' ? `q_parse_f(${ex(A[0])})` : `((double)(${ex(A[0])}))`;
+      case 'band': return `((int64_t)(uint32_t)((uint32_t)${ex(A[0])} & (uint32_t)${ex(A[1])}))`;
+      case 'bor': return `((int64_t)(uint32_t)((uint32_t)${ex(A[0])} | (uint32_t)${ex(A[1])}))`;
+      case 'bxor': return `((int64_t)(uint32_t)((uint32_t)${ex(A[0])} ^ (uint32_t)${ex(A[1])}))`;
+      case 'shl': return `((int64_t)(uint32_t)((uint32_t)${ex(A[0])} << ((uint32_t)${ex(A[1])} & 31u)))`;
+      case 'shr': return `((int64_t)((uint32_t)${ex(A[0])} >> ((uint32_t)${ex(A[1])} & 31u)))`;
+      case 'sqrt': case 'sin': case 'cos': case 'floor': case 'exp': return `${n}(${ex(A[0])})`;
+      case 'log': return `log(${ex(A[0])})`;
+      case 'pow': return `pow(${ex(A[0])}, ${ex(A[1])})`;
+      case 'abs': return e.t === 'int' ? `q_absi(${ex(A[0])})` : `fabs(${ex(A[0])})`;
+      case 'min': case 'max': return `q_${n}${e.t === 'int' ? 'i' : 'f'}(${ex(A[0])}, ${ex(A[1])})`;
+      case 'substr': return `q_substr(${ex(A[0])}, ${ex(A[1])}, ${ex(A[2])})`;
+      case 'fmt': return `q_fmt(${ex(A[0])}, ${ex(A[1])})`;
+      case 'clock': return 'q_clock()';
+      case 'rss_kb': return 'q_rss_kb()';
+      case 'random': return '(rand() / (double)RAND_MAX)';
+      case 'exit': return `(fflush(stdout), exit((int)${ex(A[0])}))`;
+      case 'assert': return `((${ex(A[0])}) ? (void)0 : q_fatal(${A[1] ? `(${ex(A[1])}).p` : '"assertion failed"'}))`;
+    }
+    throw new Error('emit call ' + n);
+  }
+  function toStr(a) {
+    const s = ex(a);
+    return a.t === 'str' ? s : a.t === 'int' ? `q_str_i(${s})` : a.t === 'float' ? `q_str_f(${s})` : `q_str_b(${s})`;
+  }
+
+  // statements
+  const ind = n => '  '.repeat(n);
+  function st(s, d, brk) {
+    const I = ind(d);
+    switch (s.k) {
+      case 'let': {
+        if (curCtx && curCtx.boxed && curCtx.boxed.has(s.name)) {
+          L(`${I}${ct(s.t)}* ${mangle(s.name)} = (${ct(s.t)}*)q_alloc(sizeof(${ct(s.t)})); ${I}*${mangle(s.name)} = ${adapt(s.e, s.t)};`);
+        } else L(`${I}${ct(s.t)} ${mangle(s.name)} = ${adapt(s.e, s.t)};`);
+        break;
+      }
+      case 'assign': {
+        const t = ex(s.target);
+        if (s.tt === 'str' && s.op === '+=') L(`${I}${t} = q_cat(${t}, ${ex(s.e)});`);
+        else if (s.tt === 'int' && s.op === '/=') L(`${I}${t} = q_div(${t}, ${ex(s.e)});`);
+        else if (s.op === '%=') L(`${I}${t} = q_mod(${t}, ${ex(s.e)});`);
+        else L(`${I}${t} ${s.op} ${ex(s.e)};`);
+        break;
+      }
+      case 'if':
+        L(`${I}if (${ex(s.c)}) {`); s.a.forEach(x => st(x, d + 1)); 
+        if (s.b) { L(`${I}} else {`); s.b.forEach(x => st(x, d + 1)); }
+        L(`${I}}`); break;
+      case 'while': L(`${I}while (${ex(s.c)}) {`); s.body.forEach(x => st(x, d + 1)); L(`${I}}`); break;
+      case 'forr': {
+        const e = '_e' + (tmp++), v = mangle(s.v);
+        L(`${I}for (int64_t ${v} = ${ex(s.from)}, ${e} = ${ex(s.to)}; ${v} < ${e}; ${v}++) {`);
+        s.body.forEach(x => st(x, d + 1)); L(`${I}}`); break;
+      }
+      case 'fore': {
+        const a = '_a' + (tmp++), i = '_i' + (tmp++);
+        L(`${I}{ ${tn(s.e.t)}* ${a} = ${ex(s.e)};`);
+        L(`${I}for (int64_t ${i} = 0; ${i} < ${a}->n; ${i}++) { ${ct(s.t)} ${mangle(s.v)} = ${a}->d[${i}];`);
+        s.body.forEach(x => st(x, d + 1)); L(`${I}} }`); break;
+      }
+      case 'match': {
+        const a = tn(s.en), m = '_m' + (tmp++);
+        L(`${I}{ ${a}* ${m} = ${ex(s.e)};`);
+        L(`${I}  switch (${m}->tag) {`);
+        s.arms.forEach(arm => {
+          L(arm.wild ? `${I}  default: {` : `${I}  case ${arm.vi}: {`);
+          if (!arm.wild) arm.binds.forEach((b, i) => L(`${I}    ${ct(s.enum.variants[arm.vi].fields[i].t)} ${mangle(b)} = ${m}->u.v${arm.vi}.f_${mangle(s.enum.variants[arm.vi].fields[i].n)};`));
+          arm.body.forEach(x => st(x, d + 2));
+          L(`${I}  } break;`);
+        });
+        L(`${I}  }`);
+        L(`${I}}`);
+        break;
+      }
+      case 'ret': {
+        // The depth counter must fall when the frame dies, not before the
+        // expression runs. A direct call in return position is a tail call, so
+        // the frame is gone before the callee starts and the counter can drop
+        // first (that keeps a tail-recursive loop flat). Anything else keeps the
+        // frame alive until the expression is evaluated, so the value is taken
+        // first and the counter drops after it.
+        if (!s.e) { L(`${I}q_depth_leave(); return;`); break; }
+        const isTail = s.e.k === 'call' || s.e.k === 'mcall';
+        if (isTail) { L(`${I}q_depth_leave(); return ${adapt(s.e, curRet)};`); break; }
+        L(`${I}{ ${ct(curRet)} q_ret = ${adapt(s.e, curRet)}; q_depth_leave(); return q_ret; }`);
+        break;
+      }
+      case 'break': L(`${I}break;`); break;
+      case 'continue': L(`${I}continue;`); break;
+      case 'expr': L(`${I}${s.e.name === 'print' || true ? '(void)' : ''}${ex(s.e)};`); break;
+    }
+  }
+  for (const d of implFns) {
+    curRet = d.ret;
+    L(`static ${ct(d.ret)} ${mangle(d.selfType + '_' + d.name)}(${d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ')}) {`);
+    L('  q_depth_enter();');
+    d.body.forEach(x => st(x, 1));
+    if (d.needsTail) L('  q_fatal("function ended without return"); ' + (d.ret === 'void' ? '' : `return ${d.ret === 'float' ? '0.0' : d.ret === 'str' ? '(Str){0,0}' : d.ret === 'bool' ? 'false' : d.ret === 'int' ? '0' : '0'};`));
+    L('  q_depth_leave();');
+    L('}');
+  }
+  for (const c of closures) {
+    curRet = c.ret; curCl = c; curCtx = c;
+    L(`static ${ct0(c.ret)} ${mangle(c.name)}(void* q_env${c.params.map(p => ', ' + ct(p.t) + ' ' + mangle(p.n)).join('')}) {`);
+    L('  q_depth_enter();');
+    L(`  env_${c.name}* q_e = (env_${c.name}*)q_env; (void)q_e;`);
+    c.body.forEach(x => st(x, 1));
+    if (c.ret !== 'void') L(`  return ${c.ret === 'float' ? '0.0' : c.ret === 'str' ? '(Str){0,0}' : c.ret === 'bool' ? 'false' : c.ret === 'int' ? '0' : '0'};`);
+    L('  q_depth_leave();');
+    L('}');
+    curCl = null; curCtx = null;
+  }
+  for (const d of fns.values()) {
+    curRet = d.ret; curCtx = d;
+    L(`static ${ct(d.ret)} ${mangle(d.name)}(${d.params.length ? d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ') : 'void'}) {`);
+    L('  q_depth_enter();');
+    d.body.forEach(x => st(x, 1));
+    if (d.needsTail) L('  q_fatal("function ended without return"); ' + (d.ret === 'void' ? '' : `return ${d.ret === 'float' ? '0.0' : d.ret === 'str' ? '(Str){0,0}' : d.ret === 'bool' ? 'false' : d.ret === 'int' ? '0' : '0'};`));
+    L('  q_depth_leave();');
+    L('}');
+    curCtx = null;
+  }
+  const tests = prog.decls.filter(d => d.k === 'test');
+  tests.forEach((t, i) => { L(`static void q_test_${i}(void) {`); t.body.forEach(x => st(x, 1)); L('}'); });
+  L(`int ${opts.mainName || 'main'}(int argc, char** argv) {`);
+  L('  q_stack_base = (char*)__builtin_frame_address(0);');
+  for (const [n, v] of info.globals) L(`  q_root(&${mangle(n)}, sizeof ${mangle(n)});`);
+  L('  (void)argc; (void)argv; static char obuf[1<<16]; setvbuf(stdout, obuf, _IOFBF, sizeof obuf);');
+  if (opts.test) {
+    prog.stmts.forEach(s => { if (s.k === 'let') L(`  ${mangle(s.name)} = ${adapt(s.e, s.t)};`); });
+    tests.forEach((t, i) => { L(`  q_test_${i}(); printf("ok  %s\\n", ${JSON.stringify(t.name)});`); });
+    L(`  printf("${tests.length} test(s) passed\\n"); fflush(stdout); return 0; }`);
+  } else {
+    // A let the optimizer hoisted out of a loop is not one of the globals the
+    // checker declared, so main has to declare it here instead of assigning.
+    prog.stmts.forEach(s => {
+      if (s.k === 'let') L(info.globals.has(s.name) ? `  ${mangle(s.name)} = ${adapt(s.e, s.t)};` : `  ${ct(s.t)} ${mangle(s.name)} = ${adapt(s.e, s.t)};`);
+      else st(s, 1);
+    });
+    L('  fflush(stdout); return 0; }');
+  }
+  return out.join('\n') + '\n';
+}
+
+module.exports = { emitC };
+
+  } };
+  // ---- src/img_c.js (184 lines)
+  defs[3] = { file: "src/img_c.js", deps: [], fn: function (module, exports, require, __dirname, __filename) {
+// C source for image_write: writes a PNG (stored-deflate zlib, CRC32) or a binary PPM
+// from an [int] array of RGB triples computed by Avelrik code. No image library, no deps.
+module.exports = String.raw`
+static uint32_t q_crc32(const unsigned char* b, size_t n, uint32_t c){
+  static uint32_t t[256]; static int init = 0;
+  if (!init) { for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = (v & 1) ? 0xEDB88320u ^ (v >> 1) : v >> 1; t[i] = v; } init = 1; }
+  c = ~c; for (size_t i = 0; i < n; i++) c = t[(c ^ b[i]) & 0xFF] ^ (c >> 8); return ~c;
+}
+static void q_put32(unsigned char* p, uint32_t v){ p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+static void q_png_chunk(FILE* f, const char* type, const unsigned char* d, uint32_t n){
+  unsigned char h[8]; q_put32(h, n); memcpy(h + 4, type, 4); fwrite(h, 1, 8, f);
+  if (n) fwrite(d, 1, n, f);
+  unsigned char* b = (unsigned char*)malloc((size_t)n + 4); memcpy(b, type, 4); if (n) memcpy(b + 4, d, n);
+  unsigned char c[4]; q_put32(c, q_crc32(b, (size_t)n + 4, 0)); fwrite(c, 1, 4, f); free(b);
+}
+
+// ---- a real deflate for the PNG writer
+// Row filters (Sub, Up, Paeth) turn a smooth gradient into long runs of zeros,
+// then a fixed-Huffman deflate with run-length matches at distance 1 squeezes
+// those runs to a few bytes. No LZ77 hash chains: runs are what pixel data has.
+typedef struct { unsigned char* p; size_t n, cap; unsigned int bits; int nbits; } q_bw;
+static void q_bw_init(q_bw* b, size_t cap){ b->p = (unsigned char*)malloc(cap); b->n = 0; b->cap = cap; b->bits = 0; b->nbits = 0; }
+static void q_bw_byte(q_bw* b, unsigned char v){ if (b->n < b->cap) b->p[b->n++] = v; }
+// extra bits and block headers go in least-significant bit first
+static void q_bw_bits(q_bw* b, unsigned int v, int n){ for (int i = 0; i < n; i++) { b->bits |= ((v >> i) & 1u) << b->nbits; if (++b->nbits == 8) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } } }
+// a Huffman code goes in most-significant bit first
+static void q_bw_code(q_bw* b, unsigned int c, int n){ for (int i = n - 1; i >= 0; i--) { b->bits |= ((c >> i) & 1u) << b->nbits; if (++b->nbits == 8) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } } }
+static void q_bw_done(q_bw* b){ if (b->nbits) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } }
+static void q_bw_lit(q_bw* b, int sym){
+  if (sym <= 143) q_bw_code(b, 0x30u + (unsigned int)sym, 8);
+  else if (sym <= 255) q_bw_code(b, 0x190u + (unsigned int)(sym - 144), 9);
+  else if (sym <= 279) q_bw_code(b, (unsigned int)(sym - 256), 7);
+  else q_bw_code(b, 0xC0u + (unsigned int)(sym - 280), 8);
+}
+static const int q_len_base[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
+static const int q_len_extra[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
+static const int q_dst_base[30] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
+static const int q_dst_extra[30] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
+static void q_bw_match(q_bw* b, int len, int dist){
+  int i = 28;
+  while (i > 0 && q_len_base[i] > len) i--;
+  q_bw_lit(b, 257 + i);
+  if (q_len_extra[i]) q_bw_bits(b, (unsigned int)(len - q_len_base[i]), q_len_extra[i]);
+  int d = 29;
+  while (d > 0 && q_dst_base[d] > dist) d--;
+  q_bw_code(b, (unsigned int)d, 5);
+  if (q_dst_extra[d]) q_bw_bits(b, (unsigned int)(dist - q_dst_base[d]), q_dst_extra[d]);
+}
+// LZ77 over a 32 KiB window with a 16-deep hash chain, then fixed Huffman:
+// the ordinary shape of a deflate encoder, small enough to live in one file
+#define Q_HSIZE 16384
+static void q_deflate_rle(q_bw* b, const unsigned char* d, size_t n){
+  q_bw_bits(b, 1, 1);   // BFINAL
+  q_bw_bits(b, 1, 2);   // fixed Huffman
+  int* head = (int*)malloc(sizeof(int) * Q_HSIZE);
+  int* prev = (int*)malloc(sizeof(int) * (n ? n : 1));
+  if (!head || !prev) { free(head); free(prev); q_bw_lit(b, 256); q_bw_done(b); return; }
+  for (int h = 0; h < Q_HSIZE; h++) head[h] = -1;
+  size_t i = 0;
+  while (i < n) {
+    int best_len = 0, best_dist = 0;
+    if (i + 2 < n) {
+      unsigned h = ((unsigned)d[i] << 10 ^ (unsigned)d[i + 1] << 5 ^ (unsigned)d[i + 2]) & (Q_HSIZE - 1);
+      int cand = head[h], chain = 16;
+      while (cand >= 0 && chain-- > 0 && (size_t)(i - (size_t)cand) <= 32768) {
+        int len = 0;
+        while (len < 258 && i + (size_t)len < n && d[(size_t)cand + (size_t)len] == d[i + (size_t)len]) len++;
+        if (len > best_len) { best_len = len; best_dist = (int)(i - (size_t)cand); if (len >= 258) break; }
+        cand = prev[cand];
+      }
+      prev[i] = head[h];
+      head[h] = (int)i;
+    }
+    if (best_len >= 3) {
+      q_bw_match(b, best_len, best_dist);
+      for (int k = 1; k < best_len; k++) {
+        size_t at = i + (size_t)k;
+        if (at + 2 < n) {
+          unsigned h2 = ((unsigned)d[at] << 10 ^ (unsigned)d[at + 1] << 5 ^ (unsigned)d[at + 2]) & (Q_HSIZE - 1);
+          prev[at] = head[h2];
+          head[h2] = (int)at;
+        }
+      }
+      i += (size_t)best_len;
+    } else {
+      q_bw_lit(b, d[i]);
+      i++;
+    }
+  }
+  q_bw_lit(b, 256);     // end of block
+  q_bw_done(b);
+  free(head); free(prev);
+}
+static int q_paeth(int a, int b, int c){ int p = a + b - c, pa = p > a ? p - a : a - p, pb = p > b ? p - b : b - p, pc = p > c ? p - c : c - p; if (pa <= pb && pa <= pc) return a; if (pb <= pc) return b; return c; }
+// filter every row with whichever of None/Sub/Up/Paeth leaves the smallest
+// signed sum, the usual PNG heuristic
+static void q_png_filter(const unsigned char* raw, unsigned char* out, int64_t w, int64_t h, size_t stride){
+  const size_t bpp = 3;
+  for (int64_t y = 0; y < h; y++) {
+    const unsigned char* row = raw + stride * (size_t)y + 1;
+    const unsigned char* prev = y ? raw + stride * (size_t)(y - 1) + 1 : 0;
+    unsigned char* dst = out + stride * (size_t)y;
+    long best = -1; int bestf = 0;
+    unsigned char* tmp = (unsigned char*)malloc((size_t)w * bpp);
+    // PNG filter types: 0 none, 1 sub, 2 up, 4 paeth (3 is average, unused here)
+    static const int q_filters[4] = {0, 1, 2, 4};
+    for (int fi = 0; fi < 4; fi++) {
+      const int f = q_filters[fi];
+      long sum = 0;
+      for (int64_t x = 0; x < w * bpp; x++) {
+        int a = x >= (int64_t)bpp ? row[x - bpp] : 0;
+        int b = prev ? prev[x] : 0;
+        int c = (prev && x >= (int64_t)bpp) ? prev[x - bpp] : 0;
+        int v;
+        if (f == 0) v = row[x];
+        else if (f == 1) v = row[x] - a;
+        else if (f == 2) v = row[x] - b;
+        else v = row[x] - q_paeth(a, b, c);
+        unsigned char uv = (unsigned char)(v & 0xFF);
+        tmp[x] = uv;
+        sum += uv < 128 ? uv : 256 - uv;
+      }
+      if (best < 0 || sum < best) { best = sum; bestf = f; dst[0] = (unsigned char)f; memcpy(dst + 1, tmp, (size_t)w * bpp); }
+    }
+    free(tmp);
+  }
+}
+
+static bool q_m_image_write(Str path, int64_t w, int64_t h, A_int* px){
+  if (w <= 0 || h <= 0 || !px || px->n < w * h * 3) { fprintf(stderr, "image_write: needs %lld values for a %lldx%lld RGB image\n", (long long)(w * h * 3), (long long)w, (long long)h); return false; }
+  size_t stride = (size_t)w * 3 + 1, raw_n = stride * (size_t)h;
+  unsigned char* raw = (unsigned char*)malloc(raw_n); if (!raw) return false;
+  for (int64_t y = 0; y < h; y++) {
+    unsigned char* row = raw + stride * (size_t)y; row[0] = 0;
+    for (int64_t x = 0; x < w; x++) for (int k = 0; k < 3; k++) {
+      int64_t v = px->d[(y * w + x) * 3 + k]; if (v < 0) v = 0; if (v > 255) v = 255; row[1 + x * 3 + k] = (unsigned char)v;
+    }
+  }
+  int ppm = path.n > 4 && strcmp(path.p + path.n - 4, ".ppm") == 0;
+  FILE* f = fopen(q_z(path), "wb"); if (!f) { free(raw); return false; }
+  if (ppm) {
+    fprintf(f, "P6\n%lld %lld\n255\n", (long long)w, (long long)h);
+    for (int64_t y = 0; y < h; y++) fwrite(raw + stride * (size_t)y + 1, 1, (size_t)w * 3, f);
+    fclose(f); free(raw); return true;
+  }
+  static const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
+  fwrite(sig, 1, 8, f);
+  unsigned char ihdr[13]; q_put32(ihdr, (uint32_t)w); q_put32(ihdr + 4, (uint32_t)h);
+  ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  q_png_chunk(f, "IHDR", ihdr, 13);
+  unsigned char* filt = (unsigned char*)malloc(raw_n);
+  if (!filt) { fclose(f); free(raw); return false; }
+  q_png_filter(raw, filt, w, h, stride);
+  q_bw bw; q_bw_init(&bw, raw_n + raw_n / 2 + 4096);
+  if (!bw.p) { fclose(f); free(raw); free(filt); return false; }
+  q_deflate_rle(&bw, filt, raw_n);
+  size_t k = 2 + bw.n + 4;
+  unsigned char* z = (unsigned char*)malloc(k); if (!z) { fclose(f); free(raw); free(filt); free(bw.p); return false; }
+  z[0] = 0x78; z[1] = 0x01;
+  memcpy(z + 2, bw.p, bw.n);
+  uint32_t a = 1, b = 0; for (size_t i = 0; i < raw_n; i++) { a = (a + filt[i]) % 65521; b = (b + a) % 65521; }
+  q_put32(z + 2 + bw.n, (b << 16) | a);
+  q_png_chunk(f, "IDAT", z, (uint32_t)k);
+  q_png_chunk(f, "IEND", 0, 0);
+  fclose(f); free(raw); free(filt); free(bw.p); free(z); return true;
+}
+
+static void q_put32le(unsigned char* p, uint32_t v){ p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
+static bool q_m_wav_write(Str path, int64_t rate, A_int* s){
+  FILE* f = fopen(q_z(path), "wb"); if (!f) return false;
+  int64_t n = s->n; uint32_t data = (uint32_t)(n * 2);
+  unsigned char h[44]; memcpy(h, "RIFF", 4); q_put32le(h + 4, 36 + data); memcpy(h + 8, "WAVEfmt ", 8);
+  q_put32le(h + 16, 16); h[20] = 1; h[21] = 0; h[22] = 1; h[23] = 0;
+  q_put32le(h + 24, (uint32_t)rate); q_put32le(h + 28, (uint32_t)(rate * 2)); h[32] = 2; h[33] = 0; h[34] = 16; h[35] = 0;
+  memcpy(h + 36, "data", 4); q_put32le(h + 40, data);
+  fwrite(h, 1, 44, f);
+  for (int64_t i = 0; i < n; i++) {
+    int64_t v = s->d[i]; if (v > 32767) v = 32767; if (v < -32768) v = -32768;
+    unsigned char b[2]; b[0] = (unsigned char)(v & 0xFF); b[1] = (unsigned char)((v >> 8) & 0xFF); fwrite(b, 1, 2, f);
+  }
+  fclose(f); return true;
+}
+`;
+
+  } };
+  // ---- src/ai_c.js (219 lines)
+  defs[4] = { file: "src/ai_c.js", deps: [], fn: function (module, exports, require, __dirname, __filename) {
+'use strict';
+// The native AI call. Windows goes through winhttp (TLS, proxies and certificate
+// checks are Windows' own); the plain C build on Linux uses curl, the same
+// requirement the media built-ins already have.
+//
+// The key is read from AVELRIK_AI_KEY at run time. A compiled program must never
+// carry a secret, so there is no compiled-in key and no default endpoint that
+// takes one from the source.
+module.exports = String.raw`
+/* ---- AI calls: ask / ask_int / ask_float / ask_bool ---- */
+static Str q_ai_esc(Str s){
+  char* p = q_sa((size_t)s.n * 6 + 8); int64_t k = 0;
+  for (int64_t i = 0; i < s.n; i++) {
+    unsigned char c = (unsigned char)s.p[i];
+    if (c == '"' || c == '\\') { p[k++] = '\\'; p[k++] = (char)c; }
+    else if (c == '\n') { p[k++] = '\\'; p[k++] = 'n'; }
+    else if (c == '\r') { p[k++] = '\\'; p[k++] = 'r'; }
+    else if (c == '\t') { p[k++] = '\\'; p[k++] = 't'; }
+    else if (c < 0x20) { k += snprintf(p + k, 8, "\\u%04x", c); }
+    else p[k++] = (char)c;
+  }
+  p[k] = 0; return (Str){p, k};
+}
+
+static Str q_ai_unesc(const char* s, int64_t n){
+  char* p = q_sa((size_t)n + 8); int64_t k = 0;
+  for (int64_t i = 0; i < n; i++) {
+    char c = s[i];
+    if (c != '\\' || i + 1 >= n) { p[k++] = c; continue; }
+    char d = s[++i];
+    if (d == 'n') p[k++] = '\n';
+    else if (d == 't') p[k++] = '\t';
+    else if (d == 'r') p[k++] = '\r';
+    else if (d == 'b') p[k++] = '\b';
+    else if (d == 'f') p[k++] = '\f';
+    else if (d == 'u') {
+      if (i + 4 < n) {
+        unsigned v = 0; int ok = 1;
+        for (int j = 1; j <= 4; j++) {
+          char h = s[i + j];
+          v = v * 16 + (unsigned)(h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : (ok = 0, 0));
+        }
+        i += 4;
+        if (ok) {
+          if (v < 0x80) p[k++] = (char)v;
+          else if (v < 0x800) { p[k++] = (char)(0xC0 | (v >> 6)); p[k++] = (char)(0x80 | (v & 0x3F)); }
+          else { p[k++] = (char)(0xE0 | (v >> 12)); p[k++] = (char)(0x80 | ((v >> 6) & 0x3F)); p[k++] = (char)(0x80 | (v & 0x3F)); }
+        }
+      }
+    }
+    else p[k++] = d;
+  }
+  p[k] = 0; return (Str){p, k};
+}
+
+/* the first "text": "..." in a Gemini response, unescaped */
+static Str q_ai_text_of(Str body){
+  const char* s = body.p; int64_t n = body.n;
+  for (int64_t i = 0; i + 7 < n; i++) {
+    if (s[i] != '"' || memcmp(s + i + 1, "text", 4) != 0 || s[i + 5] != '"') continue;
+    int64_t j = i + 6;
+    while (j < n && (s[j] == ' ' || s[j] == '\t')) j++;
+    if (j >= n || s[j] != ':') continue;
+    j++;
+    while (j < n && (s[j] == ' ' || s[j] == '\t')) j++;
+    if (j >= n || s[j] != '"') continue;
+    j++;
+    int64_t st = j;
+    for (; j < n; j++) { if (s[j] == '\\') { j++; continue; } if (s[j] == '"') break; }
+    return q_ai_unesc(s + st, j - st);
+  }
+  return (Str){"", 0};
+}
+
+#ifdef _WIN32
+#include <winhttp.h>
+static wchar_t* q_ai_w(Str s){
+  int n = MultiByteToWideChar(CP_UTF8, 0, s.p, (int)s.n, 0, 0);
+  wchar_t* w = (wchar_t*)q_sa((size_t)(n + 1) * sizeof(wchar_t));
+  if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.p, (int)s.n, w, n);
+  w[n] = 0; return w;
+}
+static Str q_ai_http(Str url, Str key, Str body){
+  Str empty = {"", 0};
+  if (url.n < 10) return empty;
+  int64_t i = 0;
+  while (i < url.n && url.p[i] != ':') i++;
+  if (i + 2 >= url.n || url.p[i + 1] != '/' || url.p[i + 2] != '/') return empty;
+  int64_t hs = i + 3, he = hs;
+  while (he < url.n && url.p[he] != '/' && url.p[he] != '?') he++;
+  Str host = {url.p + hs, he - hs};
+  Str path = {url.p + he, url.n - he};
+  if (path.n == 0) { path.p = (char*)"/"; path.n = 1; }
+  int secure = !(url.n > 5 && url.p[4] == ':' && memcmp(url.p, "http:", 5) == 0);
+  wchar_t* whost = q_ai_w(host);
+  wchar_t* wpath = q_ai_w(path);
+  char hb[1024];
+  int hn = snprintf(hb, sizeof hb, "content-type: application/json\r\n");
+  if (key.n > 0) hn += snprintf(hb + hn, sizeof hb - (size_t)hn, "x-goog-api-key: %.*s\r\n", (int)key.n, key.p);
+  wchar_t* whdr = q_ai_w((Str){hb, hn});
+  HINTERNET ses = WinHttpOpen(L"Avelrik/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+  if (!ses) return empty;
+  WinHttpSetTimeouts(ses, 15000, 15000, 30000, 60000);
+  HINTERNET con = WinHttpConnect(ses, whost, secure ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
+  if (!con) { WinHttpCloseHandle(ses); return empty; }
+  HINTERNET req = WinHttpOpenRequest(con, L"POST", wpath, 0, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0);
+  if (!req) { WinHttpCloseHandle(con); WinHttpCloseHandle(ses); return empty; }
+  Str out = empty;
+  if (WinHttpSendRequest(req, whdr, (DWORD)-1L, (LPVOID)body.p, (DWORD)body.n, (DWORD)body.n, 0) &&
+      WinHttpReceiveResponse(req, 0)) {
+    char* buf = q_sa(1 << 16); int64_t n = 0, cap = 1 << 16;
+    DWORD avail = 0, got = 0;
+    do {
+      avail = 0;
+      if (!WinHttpQueryDataAvailable(req, &avail) || !avail) break;
+      if (n + (int64_t)avail + 1 > cap) { int64_t nc = cap * 2; while (nc < n + (int64_t)avail + 1) nc *= 2; char* nb = q_sa((size_t)nc); memcpy(nb, buf, (size_t)n); buf = nb; cap = nc; }
+      if (!WinHttpReadData(req, buf + n, avail, &got) || !got) break;
+      n += (int64_t)got;
+    } while (avail > 0);
+    buf[n] = 0;
+    out = (Str){buf, n};
+  }
+  WinHttpCloseHandle(req); WinHttpCloseHandle(con); WinHttpCloseHandle(ses);
+  return out;
+}
+#else
+#include <unistd.h>
+static Str q_ai_http(Str url, Str key, Str body){
+  char bf[64], cf[64], of[64];
+  snprintf(bf, sizeof bf, "avelrik_ai_body_%ld.tmp", (long)getpid());
+  snprintf(cf, sizeof cf, "avelrik_ai_cfg_%ld.tmp", (long)getpid());
+  snprintf(of, sizeof of, "avelrik_ai_out_%ld.tmp", (long)getpid());
+  q_file_write((Str){bf, (int64_t)strlen(bf)}, body);
+  char cfg[1024];
+  int cn = snprintf(cfg, sizeof cfg, "header = \"content-type: application/json\"\n");
+  if (key.n > 0) cn += snprintf(cfg + cn, sizeof cfg - (size_t)cn, "header = \"x-goog-api-key: %.*s\"\n", (int)key.n, key.p);
+  q_file_write((Str){cf, (int64_t)strlen(cf)}, (Str){cfg, cn});
+  q_sys("curl -sS --max-time 60 -X POST -K %s --data-binary @%s -o %s %s", q_q((Str){cf, (int64_t)strlen(cf)}).p, q_q((Str){bf, (int64_t)strlen(bf)}).p, q_q((Str){of, (int64_t)strlen(of)}).p, q_q(url).p);
+  Str out = q_file_read((Str){of, (int64_t)strlen(of)});
+  remove(cf); remove(bf); remove(of);
+  return out;
+}
+#endif
+
+static Str q_ai_ask(Str prompt){
+  /* AVELRIK_* with the old QALAM_* names as a temporary fallback */
+  const char* key = getenv("AVELRIK_AI_KEY"); if (!key) key = getenv("QALAM_AI_KEY");
+  const char* model = getenv("AVELRIK_AI_MODEL"); if (!model) model = getenv("QALAM_AI_MODEL");
+  const char* urlenv = getenv("AVELRIK_AI_URL"); if (!urlenv) urlenv = getenv("QALAM_AI_URL");
+  if (!model) model = "gemini-3.1-flash-lite";
+  char url[512];
+  if (urlenv && *urlenv) snprintf(url, sizeof url, "%s", urlenv);
+  else snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model);
+  Str e = q_ai_esc(prompt);
+  char* b = q_sa((size_t)e.n + 128);
+  int64_t k = snprintf(b, (size_t)e.n + 128, "{\"contents\":[{\"parts\":[{\"text\":\"");
+  memcpy(b + k, e.p, (size_t)e.n); k += e.n;
+  k += snprintf(b + k, 64, "\"}]}]}");
+  Str resp = q_ai_http((Str){url, (int64_t)strlen(url)}, (Str){(char*)(key ? key : ""), (int64_t)(key ? strlen(key) : 0)}, (Str){b, k});
+  if (!resp.n) q_fatal("the AI endpoint answered nothing (is AVELRIK_AI_KEY set, and is curl installed?)");
+  return q_ai_text_of(resp);
+}
+
+static Str q_ai_hint(Str prompt, const char* hint){
+  int64_t n = prompt.n + (int64_t)strlen(hint) + 2;
+  char* p = q_sa((size_t)n);
+  memcpy(p, prompt.p, (size_t)prompt.n);
+  p[prompt.n] = '\n';
+  memcpy(p + prompt.n + 1, hint, strlen(hint));
+  return (Str){p, prompt.n + 1 + (int64_t)strlen(hint)};
+}
+
+static int64_t q_ai_int(Str prompt){
+  Str a = {"", 0};
+  for (int t = 0; t < 3; t++) {
+    a = q_ai_ask(q_ai_hint(prompt, "Answer with one integer only."));
+    const char* s = q_z(a);
+    for (const char* p = s; *p; p++) {
+      if (*p == '-' || (*p >= '0' && *p <= '9')) {
+        char* end = 0; long long v = strtoll(p, &end, 10);
+        if (end && end != p) return (int64_t)v;
+      }
+    }
+  }
+  q_fatal("the AI did not return a valid int");
+  return 0;
+}
+
+static double q_ai_float(Str prompt){
+  Str a = {"", 0};
+  for (int t = 0; t < 3; t++) {
+    a = q_ai_ask(q_ai_hint(prompt, "Answer with one number only."));
+    const char* s = q_z(a);
+    for (const char* p = s; *p; p++) {
+      if (*p == '-' || (*p >= '0' && *p <= '9')) {
+        char* end = 0; double v = strtod(p, &end);
+        if (end && end != p) return v;
+      }
+    }
+  }
+  q_fatal("the AI did not return a valid float");
+  return 0;
+}
+
+static bool q_ai_bool(Str prompt){
+  Str a = {"", 0};
+  for (int t = 0; t < 3; t++) {
+    a = q_ai_ask(q_ai_hint(prompt, "Answer with exactly true or false."));
+    char low[512]; int64_t n = a.n < 511 ? a.n : 511;
+    for (int64_t i = 0; i < n; i++) { char c = a.p[i]; low[i] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; }
+    low[n] = 0;
+    if (strstr(low, "true") || strstr(low, "yes")) return true;
+    if (strstr(low, "false") || strstr(low, "no")) return false;
+  }
+  q_fatal("the AI did not return a valid bool");
+  return false;
+}
+`;
+
+  } };
+  // ---- src/dl_c.js (34 lines)
+  defs[5] = { file: "src/dl_c.js", deps: [], fn: function (module, exports, require, __dirname, __filename) {
+// C source for the download built-ins: the program hands the person a finished
+// file. On native that is a file next to the program; the same call in the
+// browser saves it through the page, so a model or an animation made in the
+// playground downloads the same way an installed build writes it.
+//
+// Two pieces, because the byte form needs the [int] array type the compiler
+// only emits when a program uses one: TEXT goes with the prelude, BYTES goes
+// next to the image writer, after the array typedefs.
+const TEXT = String.raw`
+static bool q_dl_put(Str name, const unsigned char* p, size_t n){
+  const char* path = q_z(name);
+  FILE* f = fopen(path, "wb");
+  if (!f) { fprintf(stderr, "download: cannot write %s\n", path); return false; }
+  if (n) fwrite(p, 1, n, f);
+  if (fclose(f) != 0) return false;
+  return true;
+}
+static bool q_dl_text(Str name, Str body){ return q_dl_put(name, (const unsigned char*)body.p, (size_t)body.n); }
+`;
+
+const BYTES = String.raw`
+static bool q_dl_bytes(Str name, A_int* b){
+  if (!b) return false;
+  unsigned char* tmp = (unsigned char*)malloc((size_t)(b->n > 0 ? b->n : 1));
+  if (!tmp) return false;
+  for (int64_t i = 0; i < b->n; i++) { int64_t v = b->d[i]; if (v < 0) v = 0; if (v > 255) v = 255; tmp[i] = (unsigned char)v; }
+  bool ok = q_dl_put(name, tmp, (size_t)b->n);
+  free(tmp);
+  return ok;
+}
+`;
+
+module.exports = { TEXT, BYTES };
+
+  } };
+  // ---- src/emit_js.js (222 lines)
+  defs[6] = { file: "src/emit_js.js", deps: [{"spec":"fs","id":null},{"spec":"path","id":null},{"spec":"./compiler","id":1}], fn: function (module, exports, require, __dirname, __filename) {
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -1246,6 +2489,7 @@ function emitJS(prog, info, opts = {}) {
     if (e.thru) return `${mangle(n)}(${A.map(ex).join(', ')})`;
     if (e.user) return `${aw(n)}${mangle(n)}(${A.map(ex).join(', ')})`;
     if (e.media) return `$m.${n}(${A.map(ex).join(', ')})`;
+    if (e.dl) return `$w.${n}(${A.map(ex).join(', ')})`;
     if (e.ai) return `await $w.${n}(${A.map(ex).join(', ')})`;
     if (e.web) {
       if (n === 'frame') return `$frame(${mangle(A[0].name)})`;
@@ -1265,6 +2509,11 @@ function emitJS(prog, info, opts = {}) {
       case 'str': return toStr(A[0]);
       case 'int': return A[0].t === 'str' ? `($pi(${ex(A[0])}))` : `Math.trunc(${ex(A[0])})`;
       case 'float': return A[0].t === 'str' ? `($pf(${ex(A[0])}))` : `(${ex(A[0])})`;
+      case 'band': return `((${ex(A[0])} & ${ex(A[1])}) >>> 0)`;
+      case 'bor': return `((${ex(A[0])} | ${ex(A[1])}) >>> 0)`;
+      case 'bxor': return `((${ex(A[0])} ^ ${ex(A[1])}) >>> 0)`;
+      case 'shl': return `((${ex(A[0])} << (${ex(A[1])} & 31)) >>> 0)`;
+      case 'shr': return `((${ex(A[0])} >>> (${ex(A[1])} & 31)) >>> 0)`;
       case 'sqrt': case 'sin': case 'cos': case 'floor': case 'exp': return `Math.${n}(${ex(A[0])})`;
       case 'log': return `Math.log(${ex(A[0])})`;
       case 'pow': return `Math.pow(${ex(A[0])}, ${ex(A[1])})`;
@@ -1320,7 +2569,13 @@ function emitJS(prog, info, opts = {}) {
         L(`${I}}`);
         break;
       }
-      case 'ret': L(`${I}return${s.e ? ' ' + adapt(s.e, curRet) : ''};`); break;
+      case 'ret': {
+        if (!s.e) { L(`${I}$leave(); return;`); break; }
+        const isTail = s.e.k === 'call' || s.e.k === 'mcall';
+        if (isTail) { L(`${I}$leave(); return ${adapt(s.e, curRet)};`); break; }
+        L(`${I}{ const $r = ${adapt(s.e, curRet)}; $leave(); return $r; }`);
+        break;
+      }
       case 'break': L(`${I}break;`); break;
       case 'continue': L(`${I}continue;`); break;
       case 'expr': L(`${I}${ex(s.e)};`); break;
@@ -1337,14 +2592,18 @@ function emitJS(prog, info, opts = {}) {
   for (const d of implFns) {
     curRet = d.ret;
     L(`function ${mangle(d.selfType + '_' + d.name)}(${d.params.map(p => mangle(p.n)).join(', ')}) {`);
+    L('  $enter();');
     body(d.body, 1);
+    L('  $leave();');
     if (d.needsTail) L('  throw new Error("runtime error: function ended without return");');
     L('}');
   }
   for (const d of fns.values()) {
     curRet = d.ret;
     L(`${isAsync.has(d.name) ? 'async ' : ''}function ${mangle(d.name)}(${d.params.map(p => mangle(p.n)).join(', ')}) {`);
+    L('  $enter();');
     body(d.body, 1);
+    L('  $leave();');
     if (d.needsTail) L('  throw new Error("runtime error: function ended without return");');
     L('}');
   }
@@ -1378,13 +2637,14 @@ ${js}
 
 module.exports = { emitJS, webPage };
 
-} };
-DEFS["src/emit_wasm.js"] = { deps: {"./compiler":"src/compiler.js"}, fn: function (module, exports, require, __dirname, __filename) {
+  } };
+  // ---- src/emit_wasm.js (870 lines)
+  defs[7] = { file: "src/emit_wasm.js", deps: [{"spec":"./compiler","id":1}], fn: function (module, exports, require, __dirname, __filename) {
 'use strict';
 // Avelrik -> WebAssembly (WAT, assembled with wabt at build time).
 // Numbers are i64/f64, bools i32, strings a pointer to [len:i32][bytes] in linear memory.
 // Anything this backend cannot do yet is rejected with a clear error instead of emitting broken code.
-const { isArr, elOf, isMap, mapKV, isFn, fnSig } = require('./compiler');
+const { isArr, elOf, isMap, mapKV, isFn, fnSig, QError } = require('./compiler');
 
 const W = t => t === 'int' ? 'i64' : t === 'float' ? 'f64' : t === 'bool' ? 'i32' : 'i32'; // str, arrays, structs, enums are pointers
 const mangle = n => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? 'v_' + n : 'v_u' + [...n].map(c => c.codePointAt(0).toString(16)).join('_');
@@ -1406,7 +2666,7 @@ function emitWasm(prog, info) {
     return off;
   };
 
-  function bad(what, line) { throw new Error(`${what} is not supported by the module backend yet (line ${line})`); }
+  function bad(what, line) { throw new QError(`${what} is not supported by the wasm backend yet`, line); }
   let out = [];
   const L = s => out.push(s);
   let temps = [];
@@ -1423,7 +2683,7 @@ function emitWasm(prog, info) {
   function boxAddr(n, line) {
     if (globalBoxed.has(n) && gnames.has(n)) return `(global.get $${gnames.get(n)})`;
     for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(n) && curBoxed.has(n)) return `(local.get $${scopes[i].get(n)})`;
-    throw new Error(`module backend: '${n}' is captured mutably but is not boxed (line ${line})`);
+    throw new Error(`wasm backend: '${n}' is captured mutably but is not boxed (line ${line})`);
   }
   function boxedRef(n) {
     if (curCaptures && curCaptures.has(n)) {
@@ -1453,7 +2713,7 @@ function emitWasm(prog, info) {
     'map_new', 'map_set', 'map_get', 'map_has', 'map_del', 'map_keys',
     'canvas', 'clear', 'fill', 'rgb', 'rect', 'circle', 'line', 'text', 'key', 'mouse_x', 'mouse_y', 'frame',
     'mouse_clicked', 'text_width', 'rect_outline', 'text_size', 'key_pressed',
-    'text_input', 'text_set', 'text_clear', 'text_height', 'font']);
+    'text_input', 'text_set', 'text_clear', 'text_height', 'font', 'download_text', 'download_bytes', 'band', 'bor', 'bxor', 'shl', 'shr']);
   // ---- function values
   // A function value is a 16-byte cell in linear memory: [table index][environment].
   // Every function that can be held in a variable gets a wrapper whose first
@@ -1461,7 +2721,7 @@ function emitWasm(prog, info) {
   let usesCanvas = false;
   const CANVAS_CALLS = new Set(['canvas', 'clear', 'fill', 'rgb', 'rect', 'circle', 'line', 'text', 'key', 'mouse_x', 'mouse_y', 'frame',
     'mouse_clicked', 'text_width', 'rect_outline', 'text_size', 'key_pressed',
-    'text_input', 'text_set', 'text_clear', 'text_height', 'font']);
+    'text_input', 'text_set', 'text_clear', 'text_height', 'font', 'download_text', 'download_bytes']);
   const usedFnVals = new Set();
   const sigOrder = [];
   const sigIndex = new Map();
@@ -1565,6 +2825,8 @@ function emitWasm(prog, info) {
   L('  (import "env" "map_keys_s" (func $map_keys_s (param i32) (result i32)))');
   L('  (import "env" "map_keys_i" (func $map_keys_i (param i32) (result i32)))');
   L('  (import "env" "dom_text" (func $dom_text (param i32) (param i32)))');
+  L('  (import "env" "download_text" (func $download_text (param i32) (param i32) (result i32)))');
+  L('  (import "env" "download_bytes" (func $download_bytes (param i32) (param i32) (result i32)))');
   L('  (import "env" "dom_value" (func $dom_value (param i32) (result i32)))');
   L('  (import "env" "clock" (func $clock (result f64)))');
   L('  (import "env" "random" (func $random (result f64)))');
@@ -1790,6 +3052,11 @@ function emitWasm(prog, info) {
     const A = e.args.map(ex);
     switch (e.name) {
       case 'print': return '(call $put_nl)';
+      case 'band': return `(i64.and ${A[0]} ${A[1]})`;
+      case 'bor': return `(i64.or ${A[0]} ${A[1]})`;
+      case 'bxor': return `(i64.xor ${A[0]} ${A[1]})`;
+      case 'shl': return `(i64.shl ${A[0]} ${A[1]})`;
+      case 'shr': return `(i64.shr_u ${A[0]} ${A[1]})`;
       case 'sqrt': return `(f64.sqrt ${co(e.args[0], 'f64')})`;
       case 'sin': case 'cos': case 'floor': case 'exp': case 'log': return `(call $${e.name} ${co(e.args[0], 'f64')})`;
       case 'pow': return `(call $pow ${co(e.args[0], 'f64')} ${co(e.args[1], 'f64')})`;
@@ -1825,6 +3092,8 @@ function emitWasm(prog, info) {
       case 'push': bad('push used as a value (it must be a statement)', e.line); break;
       case 'substr': return `(call $substr ${A[0]} ${A[1]} ${A[2]})`;
       case 'dom_text': return `(call $dom_text ${A[0]} ${A[1]})`;
+      case 'download_text': return `(call $download_text ${A[0]} ${A[1]})`;
+      case 'download_bytes': return `(call $download_bytes ${A[0]} ${A[1]})`;
       case 'dom_value': return `(call $dom_value ${A[0]})`;
       case 'int': {
         const t = e.args[0].t;
@@ -1900,7 +3169,7 @@ function emitWasm(prog, info) {
     if (bx) return `(${bx.l} ${bx.addr})`;
     for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(n)) return `(local.get $${scopes[i].get(n)})`;
     if (gnames.has(n)) return `(global.get $${gnames.get(n)})`;
-    throw new Error(`module backend: unknown name '${n}' (line ${line})`);
+    throw new Error(`wasm backend: unknown name '${n}' (line ${line})`);
   }
   function collectLocals(list, acc) {
     for (const s of list) {
@@ -2082,7 +3351,8 @@ function emitWasm(prog, info) {
         if (s.e.k === 'call' && s.e.name === 'print' && !s.e.user) {
           s.e.args.forEach((a, i) => { if (i) L(`${I}(call $put_sp)`); L(`${I}${printOf(a)}`); });
           L(`${I}(call $put_nl)`);
-        } else L(`${I}${ex(s.e)}`);
+        } else if (s.e.t && s.e.t !== 'void') L(`${I}(drop ${ex(s.e)})`);
+        else L(`${I}${ex(s.e)}`);
         break;
       default: bad(`statement '${s.k}'`, s.line);
     }
@@ -2240,1007 +3510,9 @@ function emitWasm(prog, info) {
 
 module.exports = { emitWasm };
 
-} };
-DEFS["src/emit_c.js"] = { deps: {"./compiler":"src/compiler.js","./img_c":"src/img_c.js","./ai_c":"src/ai_c.js"}, fn: function (module, exports, require, __dirname, __filename) {
-'use strict';
-const { isArr, elOf, isMap, mapKV, isFn, fnSig, isNum, QError } = require('./compiler');
-const IMG_C = require('./img_c');
-const AI_C = require('./ai_c');
-
-const mangle = n => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? 'v_' + n : 'v_u' + [...n].map(c => c.codePointAt(0).toString(16)).join('_');
-const fnName = t => { const [ps, ret] = fnSig(t); return 'F_' + (ps.length ? ps.map(tn).join('_') : 'v') + '_' + tn(ret); };
-const tn = t => t === 'int' ? 'int' : t === 'float' ? 'float' : t === 'bool' ? 'bool' : t === 'str' ? 'str' : t === 'void' ? 'void' : isArr(t) ? 'A_' + tn(elOf(t)) : isMap(t) ? 'M_' + tn(mapKV(t)[0]) + '_' + tn(mapKV(t)[1]) : isFn(t) ? fnName(t) : 'S_' + mangle(t);
-const ct0 = t => t === 'int' ? 'int64_t' : t === 'float' ? 'double' : t === 'bool' ? 'bool' : t === 'str' ? 'Str' : t === 'void' ? 'void' : isArr(t) ? tn(t) + '*' : isMap(t) ? tn(t) + '*' : isFn(t) ? tn(t) : tn(t) + '*';
-const cstr = s => {
-  const b = Buffer.from(s, 'utf8');
-  let o = ''; for (const x of b) o += '\\' + x.toString(8).padStart(3, '0');
-  return `((Str){"${o}",${b.length}})`;
-};
-
-const PRELUDE = `#include <stdint.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <math.h>
-#include <time.h>
-typedef struct { const char* p; int64_t n; } Str;
-static void q_fatal(const char* m){ fflush(stdout); fprintf(stderr, "runtime error: %s\\n", m); exit(1); }
-/* Memory: conservative mark-sweep garbage collector (stop-the-world, single thread).
-   Roots: the C stack, registers (setjmp) and the program's global variables. Build with --no-gc for the old leak-until-exit mode. */
-#ifdef QNOGC
-static void* q_gcalloc(size_t n, int atomic){ (void)atomic; void* p = calloc(1, n ? n : 1); if (!p) q_fatal("out of memory"); return p; }
-static void q_root(void* p, size_t n){ (void)p; (void)n; }
-static char* q_stack_base;
-#define q_gc_collect() ((void)0)
-#else
-#include <setjmp.h>
-typedef struct { char* p; size_t n; unsigned char mark, atomic; } QObj;
-static QObj* q_objs; static size_t q_nobj, q_capobj;
-static size_t q_since, q_thresh = 32u << 20, q_live, q_ncollect;
-static char* q_stack_base;
-static struct { void* p; size_t n; } q_roots[512]; static int q_nroots;
-static void q_root(void* p, size_t n){ if (q_nroots < 512) { q_roots[q_nroots].p = p; q_roots[q_nroots].n = n; q_nroots++; } }
-static QObj** q_mstack; static size_t q_msp, q_mcap;
-static int q_cmp(const void* a, const void* b){ char* x = ((const QObj*)a)->p; char* y = ((const QObj*)b)->p; return x < y ? -1 : x > y; }
-static QObj* q_find(uintptr_t w){
-  size_t lo = 0, hi = q_nobj;
-  while (lo < hi) { size_t mid = (lo + hi) / 2; if ((uintptr_t)q_objs[mid].p <= w) lo = mid + 1; else hi = mid; }
-  if (!lo) return 0;
-  QObj* o = &q_objs[lo - 1];
-  return (w - (uintptr_t)o->p < o->n) ? o : 0;
-}
-static void q_markword(uintptr_t w){
-  QObj* o = q_find(w); if (!o || o->mark) return; o->mark = 1;
-  if (o->atomic) return;
-  if (q_msp == q_mcap) { q_mcap = q_mcap ? q_mcap * 2 : 4096; q_mstack = (QObj**)realloc(q_mstack, q_mcap * sizeof(QObj*)); if (!q_mstack) q_fatal("out of memory"); }
-  q_mstack[q_msp++] = o;
-}
-static void q_markrange(void* lo, void* hi){
-  uintptr_t a = ((uintptr_t)lo + 7) & ~(uintptr_t)7;
-  for (; a + 8 <= (uintptr_t)hi; a += 8) q_markword(*(uintptr_t*)a);
-}
-static void q_drain(void){ while (q_msp) { QObj* o = q_mstack[--q_msp]; q_markrange(o->p, o->p + o->n); } }
-__attribute__((noinline)) static void q_scan_stack(void){ volatile char m = 0; (void)m; q_markrange((void*)&m, q_stack_base + 64); q_drain(); }
-__attribute__((noinline)) static void q_gc_collect(void){
-  jmp_buf jb; setjmp(jb);
-  qsort(q_objs, q_nobj, sizeof(QObj), q_cmp);
-  q_scan_stack();
-  for (int i = 0; i < q_nroots; i++) { q_markrange(q_roots[i].p, (char*)q_roots[i].p + q_roots[i].n); q_drain(); }
-  size_t j = 0, live = 0;
-  for (size_t i = 0; i < q_nobj; i++) {
-    if (q_objs[i].mark) { q_objs[i].mark = 0; live += q_objs[i].n; q_objs[j++] = q_objs[i]; } else free(q_objs[i].p);
-  }
-  q_nobj = j; q_live = live; q_since = 0; q_ncollect++;
-  q_thresh = live > (32u << 20) ? live : (32u << 20);
-  (void)jb;
-}
-static void* q_gcalloc(size_t n, int atomic){
-  if (n == 0) n = 1;
-  if (q_since >= q_thresh && q_stack_base) q_gc_collect();
-  /* atomic only says "no pointers in here", it never means "leave it uninitialised":
-     map slot tables and value arrays rely on zeroed memory for their empty state. */
-  void* p = calloc(1, n);
-  if (!p) { q_gc_collect(); p = calloc(1, n); if (!p) q_fatal("out of memory"); }
-  if (q_nobj == q_capobj) { q_capobj = q_capobj ? q_capobj * 2 : 65536; q_objs = (QObj*)realloc(q_objs, q_capobj * sizeof(QObj)); if (!q_objs) q_fatal("out of memory"); }
-  q_objs[q_nobj].p = (char*)p; q_objs[q_nobj].n = n; q_objs[q_nobj].mark = 0; q_objs[q_nobj].atomic = (unsigned char)atomic; q_nobj++;
-  q_since += n;
-  return p;
-}
-#endif
-#define q_alloc(n) q_gcalloc((n), 0)
-#define q_sa(n) ((char*)q_gcalloc((n), 1))
-#ifdef _WIN32
-#include <windows.h>
-#include <psapi.h>
-/* Windows: working set of this process, in KB. */
-static int64_t q_rss_kb(void){ PROCESS_MEMORY_COUNTERS pmc; if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) return (int64_t)(pmc.WorkingSetSize / 1024); return 0; }
-#else
-static int64_t q_rss_kb(void){ FILE* f = fopen("/proc/self/statm", "r"); long a = 0, r = 0; if (f) { if (fscanf(f, "%ld %ld", &a, &r) != 2) r = 0; fclose(f); } return (int64_t)r * 4; }
-#endif
-static void q_oob(int64_t i, int64_t n){ char b[96]; snprintf(b, sizeof b, "index %lld out of range (length %lld)", (long long)i, (long long)n); q_fatal(b); }
-#ifdef QUNSAFE
-static inline int64_t q_div(int64_t a, int64_t b){ return a / b; }
-static inline int64_t q_mod(int64_t a, int64_t b){ return a % b; }
-#else
-static inline int64_t q_div(int64_t a, int64_t b){ if (b == 0) q_fatal("division by zero"); return a / b; }
-static inline int64_t q_mod(int64_t a, int64_t b){ if (b == 0) q_fatal("division by zero"); return a % b; }
-#endif
-static inline Str q_cat(Str a, Str b){ char* p = q_sa(a.n + b.n + 1); memcpy(p, a.p, a.n); memcpy(p + a.n, b.p, b.n); p[a.n+b.n]=0; return (Str){p, a.n + b.n}; }
-static inline bool q_streq(Str a, Str b){ return a.n == b.n && memcmp(a.p, b.p, a.n) == 0; }
-static inline int q_strcmp(Str a, Str b){ int64_t m = a.n < b.n ? a.n : b.n; int c = memcmp(a.p, b.p, m); if (c) return c; return a.n < b.n ? -1 : a.n > b.n; }
-static Str q_str_i(int64_t v){ char b[32]; int n = snprintf(b, 32, "%lld", (long long)v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
-static Str q_str_f(double v){ char b[400]; int n = snprintf(b, 400, "%.6f", v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
-static Str q_fmt(double v, int64_t d){ char b[400]; if (d < 0) d = 0; if (d > 40) d = 40; int n = snprintf(b, 400, "%.*f", (int)d, v); char* p = q_sa(n + 1); memcpy(p, b, n + 1); return (Str){p, n}; }
-static inline Str q_str_b(bool v){ return v ? (Str){"true",4} : (Str){"false",5}; }
-static int64_t q_cp_len(Str s){ int64_t n = 0; for (int64_t i = 0; i < s.n; i++) if (((unsigned char)s.p[i] & 0xC0) != 0x80) n++; return n; }
-// a code-point index to a byte offset: every byte that is not a UTF-8
-// continuation byte starts one code point
-static int64_t q_cp_off(Str s, int64_t cp){ int64_t seen = 0, i = 0; while (i < s.n && seen < cp) { i++; if (((unsigned char)s.p[i] & 0xC0) != 0x80) seen++; } return i; }
-static Str q_substr(Str s, int64_t a, int64_t b){ if (a < 0) a = 0; if (b < a) b = a; int64_t pa = q_cp_off(s, a), pb = q_cp_off(s, b); return (Str){s.p + pa, pb - pa}; }
-static int64_t q_parse_i(Str s){ char b[64]; int64_t n = s.n < 63 ? s.n : 63; memcpy(b, s.p, n); b[n]=0; return strtoll(b, 0, 10); }
-static double q_parse_f(Str s){ char b[64]; int64_t n = s.n < 63 ? s.n : 63; memcpy(b, s.p, n); b[n]=0; return strtod(b, 0); }
-static inline void q_ps(Str s){ fwrite(s.p, 1, s.n, stdout); }
-static inline void q_sp(void){ putchar(' '); }
-static inline void q_nl(void){ putchar('\\n'); }
-#ifdef _WIN32
-/* Windows: seconds since the machine booted, from the high-resolution counter. */
-static double q_clock(void){ LARGE_INTEGER f, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&c); return (double)c.QuadPart / (double)f.QuadPart; }
-#else
-static double q_clock(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
-#endif
-static inline int64_t q_mini(int64_t a, int64_t b){ return a < b ? a : b; }
-static inline int64_t q_maxi(int64_t a, int64_t b){ return a > b ? a : b; }
-static inline double q_minf(double a, double b){ return a < b ? a : b; }
-static inline double q_maxf(double a, double b){ return a > b ? a : b; }
-static inline int64_t q_absi(int64_t a){ return a < 0 ? -a : a; }
-`;
-
-// The native canvas: implemented in runtime/windows/gui.c, which a gui build links.
-const GUI_DECLS = `
-/* native canvas (runtime/windows/gui.c) */
-void q_canvas(int64_t w, int64_t h);
-void q_clear(void);
-void q_fill(Str s);
-Str q_rgb(int64_t r, int64_t g, int64_t b);
-Str q_text_input(void);
-void q_text_clear(void);
-void q_text_set(Str s);
-void q_rect(double x, double y, double w, double h);
-void q_rect_outline(double x, double y, double w, double h, double t);
-void q_circle(double x, double y, double r);
-void q_line(double x1, double y1, double x2, double y2);
-void q_text(Str s, double x, double y);
-int q_key(Str s);
-int q_key_pressed(Str s);
-int64_t q_text_width(Str s);
-int64_t q_text_height(Str s);
-void q_text_size(double px);
-double q_mouse_x(void);
-double q_mouse_y(void);
-void q_frame(void (*update)(double));
-int64_t q_mouse_down(int64_t button);
-int64_t q_mouse_clicked(int64_t button);
-int64_t q_hit_rect(double px, double py, double x, double y, double w, double h);
-int64_t q_mouse_in(double x, double y, double w, double h);
-int64_t q_clicked_in(double x, double y, double w, double h);
-void q_window_title(Str s);
-void q_fullscreen(int64_t on);
-void q_vsync(int64_t on);
-void q_image(Str path, double x, double y, double w, double h);
-int64_t q_image_load(Str path);
-int64_t q_image_width(int64_t idx);
-int64_t q_image_height(int64_t idx);
-void q_image_draw(int64_t idx, double x, double y);
-void q_image_draw_scaled(int64_t idx, double x, double y, double w, double h, int64_t flip_x, int64_t flip_y);
-void q_image_draw_part(int64_t idx, double sx, double sy, double sw, double sh, double x, double y, double w, double h, int64_t flip_x, int64_t flip_y);
-void q_image_draw_rot(int64_t idx, double cx, double cy, double w, double h, double deg, int64_t flip_x, int64_t flip_y);
-int64_t q_sound_load(Str path);
-void q_sound_play(int64_t idx, double volume);
-void q_sound_loop(int64_t idx, double volume);
-void q_sound_stop(int64_t idx);
-void q_sound_stop_all(void);
-int64_t q_sound_playing(int64_t idx);
-void q_sound_volume(int64_t idx, double volume);
-void q_image_tint(int64_t r, int64_t g, int64_t b, double a);
-`;
-
-// Files, for a game's settings and its high score. Emitted for every C build;
-// the strings come from the same allocator as every other string.
-// Assets embedded in the .exe: `avelrik build --embed a.png,b.wav` turns each file
-// into a byte table in the program's own C, and q_emb_find() is the name lookup
-// the image and sound loaders try before they touch the disk. Emitted for every
-// C build, empty when nothing is embedded, so the runtime always links.
-function embedC(list) {
-  const cstr = t => '"' + String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-  let o = '\n/* ---- assets embedded by avelrik build --embed ---- */\n';
-  o += 'typedef struct QEmb { const char *name; const char *base; const unsigned char *data; unsigned long len; } QEmb;\n';
-  if (!list || !list.length) {
-    o += 'const QEmb *q_emb_find(const char *name) { (void)name; return 0; }\n';
-    return o;
-  }
-  list.forEach((a, i) => {
-    o += `static const unsigned char q_emb_${i}[] = {\n`;
-    for (let j = 0; j < a.data.length; j += 24) o += '  ' + Array.from(a.data.slice(j, j + 24)).join(',') + ',\n';
-    o += '};\n';
-  });
-  o += 'static const QEmb q_emb_tab[] = {\n';
-  list.forEach((a, i) => { o += `  { ${cstr(a.name)}, ${cstr(a.base)}, q_emb_${i}, ${a.data.length} },\n`; });
-  o += '};\n';
-  o += 'const QEmb *q_emb_find(const char *name) {\n';
-  o += '  const char *base = strrchr(name, \'/\');\n  base = base ? base + 1 : name;\n';
-  o += '  for (unsigned long i = 0; i < sizeof q_emb_tab / sizeof q_emb_tab[0]; i++)\n';
-  o += '    if (!strcmp(q_emb_tab[i].name, name) || !strcmp(q_emb_tab[i].base, base)) return &q_emb_tab[i];\n';
-  o += '  return 0;\n}\n';
-  return o;
-}
-
-const FS_C = `
-static Str q_file_read(Str path){ FILE* f = fopen(q_z(path), "rb"); if (!f) return (Str){"", 0}; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n < 0) n = 0; char* b = q_sa((size_t)n + 1); size_t got = n > 0 ? fread(b, 1, (size_t)n, f) : 0; fclose(f); b[got] = 0; return (Str){b, (int64_t)got}; }
-static bool q_file_write(Str path, Str text){ FILE* f = fopen(q_z(path), "wb"); if (!f) return false; size_t w = text.n > 0 ? fwrite(text.p, 1, (size_t)text.n, f) : 0; fclose(f); return w == (size_t)text.n; }
-static bool q_file_append(Str path, Str text){ FILE* f = fopen(q_z(path), "ab"); if (!f) return false; size_t w = text.n > 0 ? fwrite(text.p, 1, (size_t)text.n, f) : 0; fclose(f); return w == (size_t)text.n; }
-static bool q_file_exists(Str path){ FILE* f = fopen(q_z(path), "rb"); if (f) { fclose(f); return true; } return false; }
-static bool q_file_delete(Str path){ return remove(q_z(path)) == 0; }
-`;
-
-const MEDIA_C = `#include <stdarg.h>
-static Str q_q(Str s){ char* p = q_sa(s.n * 4 + 3); int64_t k = 0; p[k++] = '\\''; for (int64_t i = 0; i < s.n; i++) { if (s.p[i] == '\\'') { memcpy(p + k, "'\\\\''", 4); k += 4; } else p[k++] = s.p[i]; } p[k++] = '\\''; p[k] = 0; return (Str){p, k}; }
-static const char* q_z(Str s){ char* p = q_sa(s.n + 1); memcpy(p, s.p, s.n); p[s.n] = 0; return p; }
-static int q_sys(const char* fmt, ...){ char b[8192]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); fflush(stdout); int r = system(b); return r; }
-#define FF "ffmpeg -y -loglevel error "
-static int64_t q_m_ffmpeg(Str a){ return q_sys(FF "%s", q_z(a)); }
-static bool q_m_image_resize(Str i, Str o, int64_t w, int64_t h){ return !q_sys(FF "-i %s -vf scale=%lld:%lld %s", q_q(i).p, (long long)w, (long long)h, q_q(o).p); }
-static bool q_m_image_gray(Str i, Str o){ return !q_sys(FF "-i %s -vf hue=s=0 %s", q_q(i).p, q_q(o).p); }
-static bool q_m_image_blur(Str i, Str o, int64_t r){ return !q_sys(FF "-i %s -vf boxblur=%lld %s", q_q(i).p, (long long)r, q_q(o).p); }
-static bool q_m_video_trim(Str i, Str o, double a, double b){ return !q_sys(FF "-i %s -ss %.3f -to %.3f %s", q_q(i).p, a, b, q_q(o).p); }
-static bool q_m_video_speed(Str i, Str o, double f){ return !q_sys(FF "-i %s -filter:v setpts=PTS/%.3f -an %s", q_q(i).p, f, q_q(o).p); }
-static bool q_m_video_gif(Str i, Str o){ return !q_sys(FF "-i %s -vf fps=12,scale=480:-1:flags=lanczos %s", q_q(i).p, q_q(o).p); }
-static bool q_m_video_audio(Str i, Str o){ return !q_sys(FF "-i %s -vn %s", q_q(i).p, q_q(o).p); }
-static bool q_m_video_frame(Str i, Str o, double t){ return !q_sys(FF "-ss %.3f -i %s -frames:v 1 %s", t, q_q(i).p, q_q(o).p); }
-static bool q_m_video_title(Str i, Str o, Str t, double s){ char* c = q_sa(t.n + 1); int64_t k = 0; for (int64_t j = 0; j < t.n; j++) { unsigned char ch = t.p[j]; if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == ' ' || ch == '.' || ch == '-') c[k++] = ch; } c[k] = 0;
-  return !q_sys(FF "-i %s -vf \\"drawtext=text='%s':fontsize=h/12:fontcolor=white:box=1:boxcolor=black@0.5:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0,%.3f)'\\" %s", q_q(i).p, c, s, q_q(o).p); }
-static bool q_m_video_join(Str a, Str b, Str o){ return !q_sys(FF "-i %s -i %s -filter_complex \\"[0:v][1:v]concat=n=2:v=1:a=0[v]\\" -map \\"[v]\\" -pix_fmt yuv420p %s", q_q(a).p, q_q(b).p, q_q(o).p); }
-static bool q_m_video_testsrc(Str o, double d, int64_t w, int64_t h){ return !q_sys(FF "-f lavfi -i testsrc=duration=%.3f:size=%lldx%lld:rate=30 -pix_fmt yuv420p %s", d, (long long)w, (long long)h, q_q(o).p); }
-static bool q_m_video_from_frames(Str pat, Str o, int64_t fps){ return !q_sys(FF "-framerate %lld -i %s -pix_fmt yuv420p %s", (long long)fps, q_q(pat).p, q_q(o).p); }
-static bool q_m_ai_image(Str prompt, Str o){ char* e = q_sa(prompt.n * 3 + 1); int64_t k = 0; for (int64_t j = 0; j < prompt.n; j++) { unsigned char ch = prompt.p[j]; if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) e[k++] = ch; else k += sprintf(e + k, "%%%02X", ch); } e[k] = 0;
-  return !q_sys("curl -sfL --max-time 120 -o %s \\"https://image.pollinations.ai/prompt/%s\\"", q_q(o).p, e); }
-`;
-
-function emitC(prog, info, opts = {}) {
-  const { structs, enums, fns, types } = info;
-  const closures = info.closures || [];
-  let curCtx = null, curCl = null;
-  const implFns = [];
-  if (info.impls) for (const m of info.impls.values()) for (const d of m.values()) implFns.push(d);
-  const traits = info.traits || new Map(), impls = info.impls || new Map();
-  const isTrait = t => traits.has(t);
-  const vtName = (tr, st) => `q_${tr}_${st}_vt`;
-  // a struct value going into a trait slot becomes { data pointer, method table }
-  const box = (e, want) => `((${want}_box){ (void*)(${ex(e)}), ${vtName(want, e.t)} })`;
-  const adapt = (e, want) => (want && isTrait(want) && e.t !== want) ? box(e, want) : ex(e);
-  const ct = t => (traits.has(t) ? t + '_box' : ct0(t));
-  let curRet = null;
-  const EN = enums || new Map();
-  let tmp = 0;
-  const out = [];
-  const L = s => out.push(s);
-  out.push((opts.unsafe ? '#define QUNSAFE 1\n' : '') + (opts.nogc ? '#define QNOGC 1\n' : '') + PRELUDE + MEDIA_C + FS_C + AI_C + embedC(opts.embed) + (opts.gui ? GUI_DECLS : ''));
-
-  // forward declarations
-  for (const d of structs.values()) L(`typedef struct ${tn(d.name)} ${tn(d.name)};`);
-  for (const d of EN.values()) L(`typedef struct ${tn(d.name)} ${tn(d.name)};`);
-  const arrTypes = [...types];
-  // include element types nested inside
-  const all = new Set(); const add = t => { if (isArr(t)) { add(elOf(t)); all.add(t); } };
-  arrTypes.forEach(add);
-  const mapList = [...types].filter(isMap);
-  // map_keys() hands back an array of the key type, so that array type always
-  // needs emitting even when the program never builds one itself
-  for (const t of mapList) add('[' + mapKV(t)[0] + ']');
-  const arrList = [...all];
-  for (const t of arrList) L(`typedef struct ${tn(t)} ${tn(t)};`);
-  // function values: one typedef per signature, shallow signatures first so a
-  // signature that takes a function value still has its own typedef by then
-  const fnList = [...types].filter(isFn).sort((a, b) => a.length - b.length);
-  for (const t of fnList) L(`typedef struct { void* code; void* env; } ${fnName(t)};`);
-  for (const d of structs.values()) {
-    L(`struct ${tn(d.name)} {`);
-    for (const f of d.fields) L(`  ${ct(f.t)} ${mangle(f.n)};`);
-    if (!d.fields.length) L('  char _empty;');
-    L('};');
-  }
-  for (const d of EN.values()) {
-    const a = tn(d.name);
-    L(`struct ${a} { int32_t tag; union {`);
-    d.variants.forEach((v, i) => {
-      if (!v.fields.length) L(`  struct { char _e; } v${i};`);
-      else L(`  struct { ${v.fields.map(f => `${ct(f.t)} f_${mangle(f.n)};`).join(' ')} } v${i};`);
-    });
-    L('} u; };');
-  }
-  for (const t of arrList) {
-    const a = tn(t), T = ct(elOf(t));
-    L(`struct ${a} { ${T}* d; int64_t n, cap; };`);
-    L(`static ${a}* ${a}_new(void){ ${a}* a = (${a}*)q_alloc(sizeof(${a})); a->d = 0; a->n = 0; a->cap = 0; return a; }`);
-    L(`static void ${a}_push(${a}* a, ${T} v){ if (a->n == a->cap) { int64_t nc = a->cap ? a->cap * 2 : 8; ${T}* nd = (${T}*)q_gcalloc(nc * sizeof(${T}), ${['int','float','bool'].includes(elOf(t)) ? 1 : 0}); if (a->n) memcpy(nd, a->d, a->n * sizeof(${T})); a->d = nd; a->cap = nc; } a->d[a->n++] = v; }`);
-    L(`static ${T} ${a}_pop(${a}* a){ if (!a->n) q_fatal("pop from empty array"); ${T} r = a->d[--a->n]; memset(&a->d[a->n], 0, sizeof(${T})); return r; }`);
-    L(`#ifdef QUNSAFE\nstatic inline ${T}* ${a}_at(${a}* a, int64_t i){ return &a->d[i]; }\n#else\nstatic inline ${T}* ${a}_at(${a}* a, int64_t i){ if ((uint64_t)i >= (uint64_t)a->n) q_oob(i, a->n); return &a->d[i]; }\n#endif`);
-  }
-  for (const t of mapList) {
-    const a = tn(t), [k, v] = mapKV(t);
-    const K = ct0(k), V = ct0(v);
-    const kAtomic = k === 'str' ? 0 : 1;
-    const vAtomic = ['int', 'float', 'bool'].includes(v) ? 1 : 0;
-    const hash = k === 'str'
-      ? `static uint64_t ${a}_hash(${K} s){ uint64_t h = 1469598103934665603ULL; for (int64_t i = 0; i < s.n; i++) { h ^= (unsigned char)s.p[i]; h *= 1099511628211ULL; } return h; }`
-      : `static uint64_t ${a}_hash(${K} x){ uint64_t h = (uint64_t)x; h ^= h >> 33; h *= 0xff51afd7ed558ccdULL; h ^= h >> 33; return h; }`;
-    const eq = k === 'str'
-      ? `static int ${a}_eq(${K} x, ${K} y){ return x.n == y.n && (x.n == 0 || memcmp(x.p, y.p, (size_t)x.n) == 0); }`
-      : `static int ${a}_eq(${K} x, ${K} y){ return x == y; }`;
-    L(`typedef struct ${a} ${a};`);
-    L(`struct ${a} { int64_t n, cap; ${K}* k; unsigned char* used; ${V}* v; };`);
-    L(hash);
-    L(eq);
-    L(`static ${a}* ${a}_new(void){ ${a}* m = (${a}*)q_alloc(sizeof(${a})); memset(m, 0, sizeof *m); return m; }`);
-    L(`static void ${a}_put(${a}* m, ${K} key, ${V} val);`);
-    L(`static void ${a}_grow(${a}* m){ int64_t oc = m->cap; ${K}* ok = m->k; unsigned char* ou = m->used; ${V}* ov = m->v; m->cap = oc ? oc * 2 : 16; m->n = 0; m->k = (${K}*)q_gcalloc(m->cap * sizeof(${K}), ${kAtomic}); m->used = (unsigned char*)q_gcalloc(m->cap, 1); m->v = (${V}*)q_gcalloc(m->cap * sizeof(${V}), ${vAtomic}); for (int64_t i = 0; i < oc; i++) if (ou[i] == 1) ${a}_put(m, ok[i], ov[i]); }`);
-    L(`static void ${a}_put(${a}* m, ${K} key, ${V} val){ uint64_t mask = (uint64_t)(m->cap - 1), i = ${a}_hash(key) & mask; while (m->used[i] == 1) { if (${a}_eq(m->k[i], key)) { m->v[i] = val; return; } i = (i + 1) & mask; } m->used[i] = 1; m->k[i] = key; m->v[i] = val; m->n++; }`);
-    L(`static void ${a}_set(${a}* m, ${K} key, ${V} val){ if ((m->n + 1) * 10 >= m->cap * 7) ${a}_grow(m); ${a}_put(m, key, val); }`);
-    L(`static int64_t ${a}_find(${a}* m, ${K} key){ if (!m->cap) return -1; uint64_t mask = (uint64_t)(m->cap - 1), i = ${a}_hash(key) & mask; while (m->used[i]) { if (m->used[i] == 1 && ${a}_eq(m->k[i], key)) return (int64_t)i; i = (i + 1) & mask; } return -1; }`);
-    L(`static ${V} ${a}_get(${a}* m, ${K} key){ ${V} z; memset(&z, 0, sizeof z); int64_t i = ${a}_find(m, key); return i < 0 ? z : m->v[i]; }`);
-    L(`static bool ${a}_has(${a}* m, ${K} key){ return ${a}_find(m, key) >= 0; }`);
-    L(`static void ${a}_del(${a}* m, ${K} key){ int64_t i = ${a}_find(m, key); if (i < 0) return; m->used[i] = 2; m->n--; memset(&m->k[i], 0, sizeof(${K})); memset(&m->v[i], 0, sizeof(${V})); }`);
-    L(`static ${tn('[' + k + ']')}* ${a}_keys(${a}* m){ ${tn('[' + k + ']')}* a = ${tn('[' + k + ']')}_new(); for (int64_t i = 0; i < m->cap; i++) if (m->used[i] == 1) ${tn('[' + k + ']')}_push(a, m->k[i]); return a; }`);
-  }
-  if (arrList.includes('[int]')) L(IMG_C);
-  // prototypes
-  for (const [tn] of traits) L(`typedef struct { void* d; const void** vt; } ${tn}_box;`);
-  for (const d of implFns) L(`static ${ct(d.ret)} ${mangle(d.selfType + '_' + d.name)}(${d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ')});`);
-  for (const d of fns.values()) L(`static ${ct(d.ret)} ${mangle(d.name)}(${d.params.length ? d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ') : 'void'});`);
-  // every function value is called as code(env, args), so a plain function needs
-  // a thunk that ignores the environment slot
-  for (const d of fns.values()) {
-    const ps = d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ');
-    const call = `${mangle(d.name)}(${d.params.map(p => mangle(p.n)).join(', ')})`;
-    L(`static ${ct(d.ret)} ${mangle(d.name)}__thunk(void* q_env${ps ? ', ' + ps : ''}) { (void)q_env; ${d.ret === 'void' ? call : 'return ' + call}; }`);
-  }
-  // closures: an environment struct holding one slot per capture, a make
-  // function that fills it, and the body itself taking the environment first
-  for (const c of closures) {
-    c.ft = 'fn(' + c.params.map(p => p.t).join(',') + ')->' + c.ret;
-    c.captureMap = new Map(c.captures.map(x => [x.n, x]));
-    L(`typedef struct { ${c.captures.length ? c.captures.map(x => `${ct0(x.t)} ${x.mut ? '*' : ''}${mangle(x.n)};`).join(' ') : 'char _empty;'} } env_${c.name};`);
-  }
-  for (const c of closures) {
-    L(`static ${ct0(c.ret)} ${mangle(c.name)}(void* q_env${c.params.map(p => ', ' + ct(p.t) + ' ' + mangle(p.n)).join('')});`);
-    L(`static ${fnName(c.ft)} ${mangle(c.name)}_make(${c.captures.map(x => `${ct0(x.t)}${x.mut ? '*' : ''} ${mangle('cap_' + x.n)}`).join(', ') || 'void'}) {`);
-    L(`  env_${c.name}* q_e = (env_${c.name}*)q_alloc(sizeof(env_${c.name}));`);
-    for (const x of c.captures) L(`  q_e->${mangle(x.n)} = ${mangle('cap_' + x.n)};`);
-    L(`  return (${fnName(c.ft)}){ (void*)${mangle(c.name)}, (void*)q_e };`);
-    L('}');
-  }
-  for (const [tn, tr] of traits) {
-    for (const [sn, ms] of impls) {
-      if (!tr.methods.every(m => ms.has(m.n))) continue;
-      L(`static const void* ${vtName(tn, sn)}[] = { ${tr.methods.map(m => `(void*)${mangle(sn + '_' + m.n)}`).join(', ')} };`);
-    }
-  }
-  for (const [n, v] of info.globals) L(`static ${ct(v.t)} ${mangle(n)};`);
-
-  // expressions
-  const num = e => e.t === 'float' ? (Number.isInteger(e.v) ? e.v + '.0' : String(e.v)) : (e.v > 9007199254740991 ? `${e.v}ULL` : `${e.v}LL`);
-  function ex(e) {
-    switch (e.k) {
-      case 'num': return num(e);
-      case 'bool': return e.v ? 'true' : 'false';
-      case 'strlit': return cstr(e.v);
-      case 'id': {
-        if (curCl && curCl.captureMap && curCl.captureMap.has(e.name)) {
-          const c = curCl.captureMap.get(e.name);
-          return c.mut ? `(*q_e->${mangle(e.name)})` : `q_e->${mangle(e.name)}`;
-        }
-        if (curCtx && curCtx.boxed && curCtx.boxed.has(e.name)) return `(*${mangle(e.name)})`;
-        if (e.fnref) return `(${tn(e.t)}){ (void*)${mangle(e.name)}__thunk, 0 }`;
-        return mangle(e.name);
-      }
-      case 'un': return e.op === '-' ? `(-${ex(e.e)})` : `(!${ex(e.e)})`;
-      case 'bin': {
-        const l = ex(e.l), r = ex(e.r), lt = e.l.t, op = e.op;
-        if (lt === 'str' && e.r.t === 'str') {
-          if (op === '+') return `q_cat(${l}, ${r})`;
-          if (op === '==') return `q_streq(${l}, ${r})`;
-          if (op === '!=') return `(!q_streq(${l}, ${r}))`;
-          return `(q_strcmp(${l}, ${r}) ${op} 0)`;
-        }
-        if (e.t === 'int' && op === '/') return `q_div(${l}, ${r})`;
-        if (op === '%') return `q_mod(${l}, ${r})`;
-        return `(${l} ${op} ${r})`;
-      }
-      case 'arr': {
-        const a = tn(e.t), id = '_a' + (tmp++);
-        return `({ ${a}* ${id} = ${a}_new(); ${e.items.map(i => `${a}_push(${id}, ${ex(i)});`).join(' ')} ${id}; })`;
-      }
-      case 'slit': {
-        const s = tn(e.name), id = '_s' + (tmp++);
-        return `({ ${s}* ${id} = (${s}*)q_alloc(sizeof(${s})); ${e.fields.map(f => `${id}->${mangle(f.n)} = ${ex(f.e)};`).join(' ')} ${id}; })`;
-      }
-      case 'fld': return `(${ex(e.e)})->${mangle(e.name)}`;
-      case 'idx': return `(*${tn(e.e.t)}_at(${ex(e.e)}, ${ex(e.i)}))`;
-      case 'ctor': case 'evariant': {
-        const a = tn(e.en), id = '_e' + (tmp++);
-        const set = (e.args || []).map((x, i) => `${id}->u.v${e.vi}.f_${mangle(e.enum.variants[e.vi].fields[i].n)} = ${ex(x)};`).join(' ');
-        return `({ ${a}* ${id} = (${a}*)q_alloc(sizeof(${a})); ${id}->tag = ${e.vi}; ${set} ${id}; })`;
-      }
-      case 'mcall': {
-        if (e.dispatch === 'static') return `${mangle(e.implFn.selfType + '_' + e.name)}(${[e.e, ...e.args].map(ex).join(', ')})`;
-        const tr = traits.get(e.traitName);
-        const idx = tr.methods.findIndex(m => m.n === e.name);
-        const sig = tr.methods[idx];
-        const sigT = `${ct(sig.ret)} (*)(void*${sig.params.map(p => ', ' + ct(p.t)).join('')})`;
-        const id = '_b' + (tmp++);
-        return `({ ${e.traitName}_box ${id} = ${ex(e.e)}; ((${sigT})${id}.vt[${idx}])(${id}.d${e.args.map(a => ', ' + ex(a)).join('')}); })`;
-      }
-      case 'await': throw new QError('async functions need the page backend: build with --target page');
-      case 'shiftl': return `(int64_t)((uint64_t)(${ex(e.e)}) << ${e.n})`;
-      case 'closure': {
-        const c = closures.find(x => x.body === e.body);
-        // a captured var is already a cell pointer in the enclosing function, a
-        // captured let is a plain value: both are just the name here. A captured
-        // var that is a top-level global is a plain value too, so its address is
-        // what the closure needs.
-        const args = c.captures.map(x => (x.mut && info.globals && info.globals.has(x.n)) ? '&' + mangle(x.n) : mangle(x.n));
-        return `${mangle(c.name)}_make(${args.join(', ')})`;
-      }
-      case 'call': return call(e);
-    }
-    throw new Error('emit ' + e.k);
-  }
-  function call(e) {
-    const A = e.args, n = e.name;
-    if (e.thru) {
-      const sig = e.sig;
-      return `((${ct0(sig.ret)} (*)(void*${sig.params.map(p => ', ' + ct0(p)).join('')}))${mangle(n)}.code)(${mangle(n)}.env${A.length ? ', ' + A.map(ex).join(', ') : ''})`;
-    }
-    if (e.media) return `q_m_${n}(${A.map(ex).join(', ')})`;
-    if (e.user) return `${mangle(n)}(${A.map(ex).join(', ')})`;
-    if (e.web) {
-      if (n === 'frame') return `q_frame(${mangle(A[0].name)})`;
-      return `q_${n}(${A.map(ex).join(', ')})`;
-    }
-    switch (n) {
-      case 'print': {
-        const parts = [];
-        A.forEach((a, i) => { if (i) parts.push('q_sp()'); parts.push(`q_ps(${toStr(a)})`); });
-        parts.push('q_nl()'); return `(${parts.join(', ')})`;
-      }
-      case 'len': return A[0].t === 'str' ? `q_cp_len(${ex(A[0])})` : `(${ex(A[0])})->n`;
-      case 'ask': return `q_ai_ask(${ex(A[0])})`;
-      case 'ask_int': return `q_ai_int(${ex(A[0])})`;
-      case 'ask_float': return `q_ai_float(${ex(A[0])})`;
-      case 'ask_bool': return `q_ai_bool(${ex(A[0])})`;
-      case 'map_new': return `${tn(e.t)}_new()`;
-      case 'map_set': return `${tn(A[0].t)}_set(${ex(A[0])}, ${ex(A[1])}, ${ex(A[2])})`;
-      case 'map_get': return `${tn(A[0].t)}_get(${ex(A[0])}, ${ex(A[1])})`;
-      case 'map_has': return `${tn(A[0].t)}_has(${ex(A[0])}, ${ex(A[1])})`;
-      case 'map_del': return `${tn(A[0].t)}_del(${ex(A[0])}, ${ex(A[1])})`;
-      case 'map_keys': return `${tn(A[0].t)}_keys(${ex(A[0])})`;
-      case 'push': return `${tn(A[0].t)}_push(${ex(A[0])}, ${ex(A[1])})`;
-      case 'pop': return `${tn(A[0].t)}_pop(${ex(A[0])})`;
-      case 'str': return toStr(A[0]);
-      case 'int': return A[0].t === 'str' ? `q_parse_i(${ex(A[0])})` : `((int64_t)(${ex(A[0])}))`;
-      case 'float': return A[0].t === 'str' ? `q_parse_f(${ex(A[0])})` : `((double)(${ex(A[0])}))`;
-      case 'sqrt': case 'sin': case 'cos': case 'floor': case 'exp': return `${n}(${ex(A[0])})`;
-      case 'log': return `log(${ex(A[0])})`;
-      case 'pow': return `pow(${ex(A[0])}, ${ex(A[1])})`;
-      case 'abs': return e.t === 'int' ? `q_absi(${ex(A[0])})` : `fabs(${ex(A[0])})`;
-      case 'min': case 'max': return `q_${n}${e.t === 'int' ? 'i' : 'f'}(${ex(A[0])}, ${ex(A[1])})`;
-      case 'substr': return `q_substr(${ex(A[0])}, ${ex(A[1])}, ${ex(A[2])})`;
-      case 'fmt': return `q_fmt(${ex(A[0])}, ${ex(A[1])})`;
-      case 'clock': return 'q_clock()';
-      case 'rss_kb': return 'q_rss_kb()';
-      case 'random': return '(rand() / (double)RAND_MAX)';
-      case 'exit': return `(fflush(stdout), exit((int)${ex(A[0])}))`;
-      case 'assert': return `((${ex(A[0])}) ? (void)0 : q_fatal(${A[1] ? `(${ex(A[1])}).p` : '"assertion failed"'}))`;
-    }
-    throw new Error('emit call ' + n);
-  }
-  function toStr(a) {
-    const s = ex(a);
-    return a.t === 'str' ? s : a.t === 'int' ? `q_str_i(${s})` : a.t === 'float' ? `q_str_f(${s})` : `q_str_b(${s})`;
-  }
-
-  // statements
-  const ind = n => '  '.repeat(n);
-  function st(s, d, brk) {
-    const I = ind(d);
-    switch (s.k) {
-      case 'let': {
-        if (curCtx && curCtx.boxed && curCtx.boxed.has(s.name)) {
-          L(`${I}${ct(s.t)}* ${mangle(s.name)} = (${ct(s.t)}*)q_alloc(sizeof(${ct(s.t)})); ${I}*${mangle(s.name)} = ${adapt(s.e, s.t)};`);
-        } else L(`${I}${ct(s.t)} ${mangle(s.name)} = ${adapt(s.e, s.t)};`);
-        break;
-      }
-      case 'assign': {
-        const t = ex(s.target);
-        if (s.tt === 'str' && s.op === '+=') L(`${I}${t} = q_cat(${t}, ${ex(s.e)});`);
-        else if (s.tt === 'int' && s.op === '/=') L(`${I}${t} = q_div(${t}, ${ex(s.e)});`);
-        else if (s.op === '%=') L(`${I}${t} = q_mod(${t}, ${ex(s.e)});`);
-        else L(`${I}${t} ${s.op} ${ex(s.e)};`);
-        break;
-      }
-      case 'if':
-        L(`${I}if (${ex(s.c)}) {`); s.a.forEach(x => st(x, d + 1)); 
-        if (s.b) { L(`${I}} else {`); s.b.forEach(x => st(x, d + 1)); }
-        L(`${I}}`); break;
-      case 'while': L(`${I}while (${ex(s.c)}) {`); s.body.forEach(x => st(x, d + 1)); L(`${I}}`); break;
-      case 'forr': {
-        const e = '_e' + (tmp++), v = mangle(s.v);
-        L(`${I}for (int64_t ${v} = ${ex(s.from)}, ${e} = ${ex(s.to)}; ${v} < ${e}; ${v}++) {`);
-        s.body.forEach(x => st(x, d + 1)); L(`${I}}`); break;
-      }
-      case 'fore': {
-        const a = '_a' + (tmp++), i = '_i' + (tmp++);
-        L(`${I}{ ${tn(s.e.t)}* ${a} = ${ex(s.e)};`);
-        L(`${I}for (int64_t ${i} = 0; ${i} < ${a}->n; ${i}++) { ${ct(s.t)} ${mangle(s.v)} = ${a}->d[${i}];`);
-        s.body.forEach(x => st(x, d + 1)); L(`${I}} }`); break;
-      }
-      case 'match': {
-        const a = tn(s.en), m = '_m' + (tmp++);
-        L(`${I}{ ${a}* ${m} = ${ex(s.e)};`);
-        L(`${I}  switch (${m}->tag) {`);
-        s.arms.forEach(arm => {
-          L(arm.wild ? `${I}  default: {` : `${I}  case ${arm.vi}: {`);
-          if (!arm.wild) arm.binds.forEach((b, i) => L(`${I}    ${ct(s.enum.variants[arm.vi].fields[i].t)} ${mangle(b)} = ${m}->u.v${arm.vi}.f_${mangle(s.enum.variants[arm.vi].fields[i].n)};`));
-          arm.body.forEach(x => st(x, d + 2));
-          L(`${I}  } break;`);
-        });
-        L(`${I}  }`);
-        L(`${I}}`);
-        break;
-      }
-      case 'ret': L(`${I}return${s.e ? ' ' + adapt(s.e, curRet) : ''};`); break;
-      case 'break': L(`${I}break;`); break;
-      case 'continue': L(`${I}continue;`); break;
-      case 'expr': L(`${I}${s.e.name === 'print' || true ? '(void)' : ''}${ex(s.e)};`); break;
-    }
-  }
-  for (const d of implFns) {
-    curRet = d.ret;
-    L(`static ${ct(d.ret)} ${mangle(d.selfType + '_' + d.name)}(${d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ')}) {`);
-    d.body.forEach(x => st(x, 1));
-    if (d.needsTail) L('  q_fatal("function ended without return"); ' + (d.ret === 'void' ? '' : `return ${d.ret === 'float' ? '0.0' : d.ret === 'str' ? '(Str){0,0}' : d.ret === 'bool' ? 'false' : d.ret === 'int' ? '0' : '0'};`));
-    L('}');
-  }
-  for (const c of closures) {
-    curRet = c.ret; curCl = c; curCtx = c;
-    L(`static ${ct0(c.ret)} ${mangle(c.name)}(void* q_env${c.params.map(p => ', ' + ct(p.t) + ' ' + mangle(p.n)).join('')}) {`);
-    L(`  env_${c.name}* q_e = (env_${c.name}*)q_env; (void)q_e;`);
-    c.body.forEach(x => st(x, 1));
-    if (c.ret !== 'void') L(`  return ${c.ret === 'float' ? '0.0' : c.ret === 'str' ? '(Str){0,0}' : c.ret === 'bool' ? 'false' : c.ret === 'int' ? '0' : '0'};`);
-    L('}');
-    curCl = null; curCtx = null;
-  }
-  for (const d of fns.values()) {
-    curRet = d.ret; curCtx = d;
-    L(`static ${ct(d.ret)} ${mangle(d.name)}(${d.params.length ? d.params.map(p => ct(p.t) + ' ' + mangle(p.n)).join(', ') : 'void'}) {`);
-    d.body.forEach(x => st(x, 1));
-    if (d.needsTail) L('  q_fatal("function ended without return"); ' + (d.ret === 'void' ? '' : `return ${d.ret === 'float' ? '0.0' : d.ret === 'str' ? '(Str){0,0}' : d.ret === 'bool' ? 'false' : d.ret === 'int' ? '0' : '0'};`));
-    L('}');
-    curCtx = null;
-  }
-  const tests = prog.decls.filter(d => d.k === 'test');
-  tests.forEach((t, i) => { L(`static void q_test_${i}(void) {`); t.body.forEach(x => st(x, 1)); L('}'); });
-  L(`int ${opts.mainName || 'main'}(int argc, char** argv) {`);
-  L('  q_stack_base = (char*)__builtin_frame_address(0);');
-  for (const [n, v] of info.globals) L(`  q_root(&${mangle(n)}, sizeof ${mangle(n)});`);
-  L('  (void)argc; (void)argv; static char obuf[1<<16]; setvbuf(stdout, obuf, _IOFBF, sizeof obuf);');
-  if (opts.test) {
-    prog.stmts.forEach(s => { if (s.k === 'let') L(`  ${mangle(s.name)} = ${adapt(s.e, s.t)};`); });
-    tests.forEach((t, i) => { L(`  q_test_${i}(); printf("ok  %s\\n", ${JSON.stringify(t.name)});`); });
-    L(`  printf("${tests.length} test(s) passed\\n"); fflush(stdout); return 0; }`);
-  } else {
-    // A let the optimizer hoisted out of a loop is not one of the globals the
-    // checker declared, so main has to declare it here instead of assigning.
-    prog.stmts.forEach(s => {
-      if (s.k === 'let') L(info.globals.has(s.name) ? `  ${mangle(s.name)} = ${adapt(s.e, s.t)};` : `  ${ct(s.t)} ${mangle(s.name)} = ${adapt(s.e, s.t)};`);
-      else st(s, 1);
-    });
-    L('  fflush(stdout); return 0; }');
-  }
-  return out.join('\n') + '\n';
-}
-
-module.exports = { emitC };
-
-} };
-DEFS["src/img_c.js"] = { deps: {}, fn: function (module, exports, require, __dirname, __filename) {
-// C source for image_write: writes a PNG (stored-deflate zlib, CRC32) or a binary PPM
-// from an [int] array of RGB triples computed by Avelrik code. No image library, no deps.
-module.exports = String.raw`
-static uint32_t q_crc32(const unsigned char* b, size_t n, uint32_t c){
-  static uint32_t t[256]; static int init = 0;
-  if (!init) { for (uint32_t i = 0; i < 256; i++) { uint32_t v = i; for (int k = 0; k < 8; k++) v = (v & 1) ? 0xEDB88320u ^ (v >> 1) : v >> 1; t[i] = v; } init = 1; }
-  c = ~c; for (size_t i = 0; i < n; i++) c = t[(c ^ b[i]) & 0xFF] ^ (c >> 8); return ~c;
-}
-static void q_put32(unsigned char* p, uint32_t v){ p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
-static void q_png_chunk(FILE* f, const char* type, const unsigned char* d, uint32_t n){
-  unsigned char h[8]; q_put32(h, n); memcpy(h + 4, type, 4); fwrite(h, 1, 8, f);
-  if (n) fwrite(d, 1, n, f);
-  unsigned char* b = (unsigned char*)malloc((size_t)n + 4); memcpy(b, type, 4); if (n) memcpy(b + 4, d, n);
-  unsigned char c[4]; q_put32(c, q_crc32(b, (size_t)n + 4, 0)); fwrite(c, 1, 4, f); free(b);
-}
-
-// ---- a real deflate for the PNG writer
-// Row filters (Sub, Up, Paeth) turn a smooth gradient into long runs of zeros,
-// then a fixed-Huffman deflate with run-length matches at distance 1 squeezes
-// those runs to a few bytes. No LZ77 hash chains: runs are what pixel data has.
-typedef struct { unsigned char* p; size_t n, cap; unsigned int bits; int nbits; } q_bw;
-static void q_bw_init(q_bw* b, size_t cap){ b->p = (unsigned char*)malloc(cap); b->n = 0; b->cap = cap; b->bits = 0; b->nbits = 0; }
-static void q_bw_byte(q_bw* b, unsigned char v){ if (b->n < b->cap) b->p[b->n++] = v; }
-// extra bits and block headers go in least-significant bit first
-static void q_bw_bits(q_bw* b, unsigned int v, int n){ for (int i = 0; i < n; i++) { b->bits |= ((v >> i) & 1u) << b->nbits; if (++b->nbits == 8) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } } }
-// a Huffman code goes in most-significant bit first
-static void q_bw_code(q_bw* b, unsigned int c, int n){ for (int i = n - 1; i >= 0; i--) { b->bits |= ((c >> i) & 1u) << b->nbits; if (++b->nbits == 8) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } } }
-static void q_bw_done(q_bw* b){ if (b->nbits) { q_bw_byte(b, (unsigned char)b->bits); b->bits = 0; b->nbits = 0; } }
-static void q_bw_lit(q_bw* b, int sym){
-  if (sym <= 143) q_bw_code(b, 0x30u + (unsigned int)sym, 8);
-  else if (sym <= 255) q_bw_code(b, 0x190u + (unsigned int)(sym - 144), 9);
-  else if (sym <= 279) q_bw_code(b, (unsigned int)(sym - 256), 7);
-  else q_bw_code(b, 0xC0u + (unsigned int)(sym - 280), 8);
-}
-static const int q_len_base[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
-static const int q_len_extra[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
-static const int q_dst_base[30] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
-static const int q_dst_extra[30] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
-static void q_bw_match(q_bw* b, int len, int dist){
-  int i = 28;
-  while (i > 0 && q_len_base[i] > len) i--;
-  q_bw_lit(b, 257 + i);
-  if (q_len_extra[i]) q_bw_bits(b, (unsigned int)(len - q_len_base[i]), q_len_extra[i]);
-  int d = 29;
-  while (d > 0 && q_dst_base[d] > dist) d--;
-  q_bw_code(b, (unsigned int)d, 5);
-  if (q_dst_extra[d]) q_bw_bits(b, (unsigned int)(dist - q_dst_base[d]), q_dst_extra[d]);
-}
-// LZ77 over a 32 KiB window with a 16-deep hash chain, then fixed Huffman:
-// the ordinary shape of a deflate encoder, small enough to live in one file
-#define Q_HSIZE 16384
-static void q_deflate_rle(q_bw* b, const unsigned char* d, size_t n){
-  q_bw_bits(b, 1, 1);   // BFINAL
-  q_bw_bits(b, 1, 2);   // fixed Huffman
-  int* head = (int*)malloc(sizeof(int) * Q_HSIZE);
-  int* prev = (int*)malloc(sizeof(int) * (n ? n : 1));
-  if (!head || !prev) { free(head); free(prev); q_bw_lit(b, 256); q_bw_done(b); return; }
-  for (int h = 0; h < Q_HSIZE; h++) head[h] = -1;
-  size_t i = 0;
-  while (i < n) {
-    int best_len = 0, best_dist = 0;
-    if (i + 2 < n) {
-      unsigned h = ((unsigned)d[i] << 10 ^ (unsigned)d[i + 1] << 5 ^ (unsigned)d[i + 2]) & (Q_HSIZE - 1);
-      int cand = head[h], chain = 16;
-      while (cand >= 0 && chain-- > 0 && (size_t)(i - (size_t)cand) <= 32768) {
-        int len = 0;
-        while (len < 258 && i + (size_t)len < n && d[(size_t)cand + (size_t)len] == d[i + (size_t)len]) len++;
-        if (len > best_len) { best_len = len; best_dist = (int)(i - (size_t)cand); if (len >= 258) break; }
-        cand = prev[cand];
-      }
-      prev[i] = head[h];
-      head[h] = (int)i;
-    }
-    if (best_len >= 3) {
-      q_bw_match(b, best_len, best_dist);
-      for (int k = 1; k < best_len; k++) {
-        size_t at = i + (size_t)k;
-        if (at + 2 < n) {
-          unsigned h2 = ((unsigned)d[at] << 10 ^ (unsigned)d[at + 1] << 5 ^ (unsigned)d[at + 2]) & (Q_HSIZE - 1);
-          prev[at] = head[h2];
-          head[h2] = (int)at;
-        }
-      }
-      i += (size_t)best_len;
-    } else {
-      q_bw_lit(b, d[i]);
-      i++;
-    }
-  }
-  q_bw_lit(b, 256);     // end of block
-  q_bw_done(b);
-  free(head); free(prev);
-}
-static int q_paeth(int a, int b, int c){ int p = a + b - c, pa = p > a ? p - a : a - p, pb = p > b ? p - b : b - p, pc = p > c ? p - c : c - p; if (pa <= pb && pa <= pc) return a; if (pb <= pc) return b; return c; }
-// filter every row with whichever of None/Sub/Up/Paeth leaves the smallest
-// signed sum, the usual PNG heuristic
-static void q_png_filter(const unsigned char* raw, unsigned char* out, int64_t w, int64_t h, size_t stride){
-  const size_t bpp = 3;
-  for (int64_t y = 0; y < h; y++) {
-    const unsigned char* row = raw + stride * (size_t)y + 1;
-    const unsigned char* prev = y ? raw + stride * (size_t)(y - 1) + 1 : 0;
-    unsigned char* dst = out + stride * (size_t)y;
-    long best = -1; int bestf = 0;
-    unsigned char* tmp = (unsigned char*)malloc((size_t)w * bpp);
-    // PNG filter types: 0 none, 1 sub, 2 up, 4 paeth (3 is average, unused here)
-    static const int q_filters[4] = {0, 1, 2, 4};
-    for (int fi = 0; fi < 4; fi++) {
-      const int f = q_filters[fi];
-      long sum = 0;
-      for (int64_t x = 0; x < w * bpp; x++) {
-        int a = x >= (int64_t)bpp ? row[x - bpp] : 0;
-        int b = prev ? prev[x] : 0;
-        int c = (prev && x >= (int64_t)bpp) ? prev[x - bpp] : 0;
-        int v;
-        if (f == 0) v = row[x];
-        else if (f == 1) v = row[x] - a;
-        else if (f == 2) v = row[x] - b;
-        else v = row[x] - q_paeth(a, b, c);
-        unsigned char uv = (unsigned char)(v & 0xFF);
-        tmp[x] = uv;
-        sum += uv < 128 ? uv : 256 - uv;
-      }
-      if (best < 0 || sum < best) { best = sum; bestf = f; dst[0] = (unsigned char)f; memcpy(dst + 1, tmp, (size_t)w * bpp); }
-    }
-    free(tmp);
-  }
-}
-
-static bool q_m_image_write(Str path, int64_t w, int64_t h, A_int* px){
-  if (w <= 0 || h <= 0 || !px || px->n < w * h * 3) { fprintf(stderr, "image_write: needs %lld values for a %lldx%lld RGB image\n", (long long)(w * h * 3), (long long)w, (long long)h); return false; }
-  size_t stride = (size_t)w * 3 + 1, raw_n = stride * (size_t)h;
-  unsigned char* raw = (unsigned char*)malloc(raw_n); if (!raw) return false;
-  for (int64_t y = 0; y < h; y++) {
-    unsigned char* row = raw + stride * (size_t)y; row[0] = 0;
-    for (int64_t x = 0; x < w; x++) for (int k = 0; k < 3; k++) {
-      int64_t v = px->d[(y * w + x) * 3 + k]; if (v < 0) v = 0; if (v > 255) v = 255; row[1 + x * 3 + k] = (unsigned char)v;
-    }
-  }
-  int ppm = path.n > 4 && strcmp(path.p + path.n - 4, ".ppm") == 0;
-  FILE* f = fopen(q_z(path), "wb"); if (!f) { free(raw); return false; }
-  if (ppm) {
-    fprintf(f, "P6\n%lld %lld\n255\n", (long long)w, (long long)h);
-    for (int64_t y = 0; y < h; y++) fwrite(raw + stride * (size_t)y + 1, 1, (size_t)w * 3, f);
-    fclose(f); free(raw); return true;
-  }
-  static const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
-  fwrite(sig, 1, 8, f);
-  unsigned char ihdr[13]; q_put32(ihdr, (uint32_t)w); q_put32(ihdr + 4, (uint32_t)h);
-  ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  q_png_chunk(f, "IHDR", ihdr, 13);
-  unsigned char* filt = (unsigned char*)malloc(raw_n);
-  if (!filt) { fclose(f); free(raw); return false; }
-  q_png_filter(raw, filt, w, h, stride);
-  q_bw bw; q_bw_init(&bw, raw_n + raw_n / 2 + 4096);
-  if (!bw.p) { fclose(f); free(raw); free(filt); return false; }
-  q_deflate_rle(&bw, filt, raw_n);
-  size_t k = 2 + bw.n + 4;
-  unsigned char* z = (unsigned char*)malloc(k); if (!z) { fclose(f); free(raw); free(filt); free(bw.p); return false; }
-  z[0] = 0x78; z[1] = 0x01;
-  memcpy(z + 2, bw.p, bw.n);
-  uint32_t a = 1, b = 0; for (size_t i = 0; i < raw_n; i++) { a = (a + filt[i]) % 65521; b = (b + a) % 65521; }
-  q_put32(z + 2 + bw.n, (b << 16) | a);
-  q_png_chunk(f, "IDAT", z, (uint32_t)k);
-  q_png_chunk(f, "IEND", 0, 0);
-  fclose(f); free(raw); free(filt); free(bw.p); free(z); return true;
-}
-
-static void q_put32le(unsigned char* p, uint32_t v){ p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
-static bool q_m_wav_write(Str path, int64_t rate, A_int* s){
-  FILE* f = fopen(q_z(path), "wb"); if (!f) return false;
-  int64_t n = s->n; uint32_t data = (uint32_t)(n * 2);
-  unsigned char h[44]; memcpy(h, "RIFF", 4); q_put32le(h + 4, 36 + data); memcpy(h + 8, "WAVEfmt ", 8);
-  q_put32le(h + 16, 16); h[20] = 1; h[21] = 0; h[22] = 1; h[23] = 0;
-  q_put32le(h + 24, (uint32_t)rate); q_put32le(h + 28, (uint32_t)(rate * 2)); h[32] = 2; h[33] = 0; h[34] = 16; h[35] = 0;
-  memcpy(h + 36, "data", 4); q_put32le(h + 40, data);
-  fwrite(h, 1, 44, f);
-  for (int64_t i = 0; i < n; i++) {
-    int64_t v = s->d[i]; if (v > 32767) v = 32767; if (v < -32768) v = -32768;
-    unsigned char b[2]; b[0] = (unsigned char)(v & 0xFF); b[1] = (unsigned char)((v >> 8) & 0xFF); fwrite(b, 1, 2, f);
-  }
-  fclose(f); return true;
-}
-`;
-
-} };
-DEFS["src/ai_c.js"] = { deps: {}, fn: function (module, exports, require, __dirname, __filename) {
-'use strict';
-// The native AI call. Windows goes through winhttp (TLS, proxies and certificate
-// checks are Windows' own); the plain C build on Linux uses curl, the same
-// requirement the media built-ins already have.
-//
-// The key is read from AVELRIK_AI_KEY at run time. A compiled program must never
-// carry a secret, so there is no compiled-in key and no default endpoint that
-// takes one from the source.
-module.exports = String.raw`
-/* ---- AI calls: ask / ask_int / ask_float / ask_bool ---- */
-static Str q_ai_esc(Str s){
-  char* p = q_sa((size_t)s.n * 6 + 8); int64_t k = 0;
-  for (int64_t i = 0; i < s.n; i++) {
-    unsigned char c = (unsigned char)s.p[i];
-    if (c == '"' || c == '\\') { p[k++] = '\\'; p[k++] = (char)c; }
-    else if (c == '\n') { p[k++] = '\\'; p[k++] = 'n'; }
-    else if (c == '\r') { p[k++] = '\\'; p[k++] = 'r'; }
-    else if (c == '\t') { p[k++] = '\\'; p[k++] = 't'; }
-    else if (c < 0x20) { k += snprintf(p + k, 8, "\\u%04x", c); }
-    else p[k++] = (char)c;
-  }
-  p[k] = 0; return (Str){p, k};
-}
-
-static Str q_ai_unesc(const char* s, int64_t n){
-  char* p = q_sa((size_t)n + 8); int64_t k = 0;
-  for (int64_t i = 0; i < n; i++) {
-    char c = s[i];
-    if (c != '\\' || i + 1 >= n) { p[k++] = c; continue; }
-    char d = s[++i];
-    if (d == 'n') p[k++] = '\n';
-    else if (d == 't') p[k++] = '\t';
-    else if (d == 'r') p[k++] = '\r';
-    else if (d == 'b') p[k++] = '\b';
-    else if (d == 'f') p[k++] = '\f';
-    else if (d == 'u') {
-      if (i + 4 < n) {
-        unsigned v = 0; int ok = 1;
-        for (int j = 1; j <= 4; j++) {
-          char h = s[i + j];
-          v = v * 16 + (unsigned)(h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : (ok = 0, 0));
-        }
-        i += 4;
-        if (ok) {
-          if (v < 0x80) p[k++] = (char)v;
-          else if (v < 0x800) { p[k++] = (char)(0xC0 | (v >> 6)); p[k++] = (char)(0x80 | (v & 0x3F)); }
-          else { p[k++] = (char)(0xE0 | (v >> 12)); p[k++] = (char)(0x80 | ((v >> 6) & 0x3F)); p[k++] = (char)(0x80 | (v & 0x3F)); }
-        }
-      }
-    }
-    else p[k++] = d;
-  }
-  p[k] = 0; return (Str){p, k};
-}
-
-/* the first "text": "..." in a Gemini response, unescaped */
-static Str q_ai_text_of(Str body){
-  const char* s = body.p; int64_t n = body.n;
-  for (int64_t i = 0; i + 7 < n; i++) {
-    if (s[i] != '"' || memcmp(s + i + 1, "text", 4) != 0 || s[i + 5] != '"') continue;
-    int64_t j = i + 6;
-    while (j < n && (s[j] == ' ' || s[j] == '\t')) j++;
-    if (j >= n || s[j] != ':') continue;
-    j++;
-    while (j < n && (s[j] == ' ' || s[j] == '\t')) j++;
-    if (j >= n || s[j] != '"') continue;
-    j++;
-    int64_t st = j;
-    for (; j < n; j++) { if (s[j] == '\\') { j++; continue; } if (s[j] == '"') break; }
-    return q_ai_unesc(s + st, j - st);
-  }
-  return (Str){"", 0};
-}
-
-#ifdef _WIN32
-#include <winhttp.h>
-static wchar_t* q_ai_w(Str s){
-  int n = MultiByteToWideChar(CP_UTF8, 0, s.p, (int)s.n, 0, 0);
-  wchar_t* w = (wchar_t*)q_sa((size_t)(n + 1) * sizeof(wchar_t));
-  if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.p, (int)s.n, w, n);
-  w[n] = 0; return w;
-}
-static Str q_ai_http(Str url, Str key, Str body){
-  Str empty = {"", 0};
-  if (url.n < 10) return empty;
-  int64_t i = 0;
-  while (i < url.n && url.p[i] != ':') i++;
-  if (i + 2 >= url.n || url.p[i + 1] != '/' || url.p[i + 2] != '/') return empty;
-  int64_t hs = i + 3, he = hs;
-  while (he < url.n && url.p[he] != '/' && url.p[he] != '?') he++;
-  Str host = {url.p + hs, he - hs};
-  Str path = {url.p + he, url.n - he};
-  if (path.n == 0) { path.p = (char*)"/"; path.n = 1; }
-  int secure = !(url.n > 5 && url.p[4] == ':' && memcmp(url.p, "http:", 5) == 0);
-  wchar_t* whost = q_ai_w(host);
-  wchar_t* wpath = q_ai_w(path);
-  char hb[1024];
-  int hn = snprintf(hb, sizeof hb, "content-type: application/json\r\n");
-  if (key.n > 0) hn += snprintf(hb + hn, sizeof hb - (size_t)hn, "x-goog-api-key: %.*s\r\n", (int)key.n, key.p);
-  wchar_t* whdr = q_ai_w((Str){hb, hn});
-  HINTERNET ses = WinHttpOpen(L"Avelrik/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-  if (!ses) return empty;
-  WinHttpSetTimeouts(ses, 15000, 15000, 30000, 60000);
-  HINTERNET con = WinHttpConnect(ses, whost, secure ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
-  if (!con) { WinHttpCloseHandle(ses); return empty; }
-  HINTERNET req = WinHttpOpenRequest(con, L"POST", wpath, 0, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0);
-  if (!req) { WinHttpCloseHandle(con); WinHttpCloseHandle(ses); return empty; }
-  Str out = empty;
-  if (WinHttpSendRequest(req, whdr, (DWORD)-1L, (LPVOID)body.p, (DWORD)body.n, (DWORD)body.n, 0) &&
-      WinHttpReceiveResponse(req, 0)) {
-    char* buf = q_sa(1 << 16); int64_t n = 0, cap = 1 << 16;
-    DWORD avail = 0, got = 0;
-    do {
-      avail = 0;
-      if (!WinHttpQueryDataAvailable(req, &avail) || !avail) break;
-      if (n + (int64_t)avail + 1 > cap) { int64_t nc = cap * 2; while (nc < n + (int64_t)avail + 1) nc *= 2; char* nb = q_sa((size_t)nc); memcpy(nb, buf, (size_t)n); buf = nb; cap = nc; }
-      if (!WinHttpReadData(req, buf + n, avail, &got) || !got) break;
-      n += (int64_t)got;
-    } while (avail > 0);
-    buf[n] = 0;
-    out = (Str){buf, n};
-  }
-  WinHttpCloseHandle(req); WinHttpCloseHandle(con); WinHttpCloseHandle(ses);
-  return out;
-}
-#else
-#include <unistd.h>
-static Str q_ai_http(Str url, Str key, Str body){
-  char bf[64], cf[64], of[64];
-  snprintf(bf, sizeof bf, "avelrik_ai_body_%ld.tmp", (long)getpid());
-  snprintf(cf, sizeof cf, "avelrik_ai_cfg_%ld.tmp", (long)getpid());
-  snprintf(of, sizeof of, "avelrik_ai_out_%ld.tmp", (long)getpid());
-  q_file_write((Str){bf, (int64_t)strlen(bf)}, body);
-  char cfg[1024];
-  int cn = snprintf(cfg, sizeof cfg, "header = \"content-type: application/json\"\n");
-  if (key.n > 0) cn += snprintf(cfg + cn, sizeof cfg - (size_t)cn, "header = \"x-goog-api-key: %.*s\"\n", (int)key.n, key.p);
-  q_file_write((Str){cf, (int64_t)strlen(cf)}, (Str){cfg, cn});
-  q_sys("curl -sS --max-time 60 -X POST -K %s --data-binary @%s -o %s %s", q_q((Str){cf, (int64_t)strlen(cf)}).p, q_q((Str){bf, (int64_t)strlen(bf)}).p, q_q((Str){of, (int64_t)strlen(of)}).p, q_q(url).p);
-  Str out = q_file_read((Str){of, (int64_t)strlen(of)});
-  remove(cf); remove(bf); remove(of);
-  return out;
-}
-#endif
-
-static Str q_ai_ask(Str prompt){
-  /* AVELRIK_* with the old QALAM_* names as a temporary fallback */
-  const char* key = getenv("AVELRIK_AI_KEY"); if (!key) key = getenv("QALAM_AI_KEY");
-  const char* model = getenv("AVELRIK_AI_MODEL"); if (!model) model = getenv("QALAM_AI_MODEL");
-  const char* urlenv = getenv("AVELRIK_AI_URL"); if (!urlenv) urlenv = getenv("QALAM_AI_URL");
-  if (!model) model = "gemini-3.1-flash-lite";
-  char url[512];
-  if (urlenv && *urlenv) snprintf(url, sizeof url, "%s", urlenv);
-  else snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model);
-  Str e = q_ai_esc(prompt);
-  char* b = q_sa((size_t)e.n + 128);
-  int64_t k = snprintf(b, (size_t)e.n + 128, "{\"contents\":[{\"parts\":[{\"text\":\"");
-  memcpy(b + k, e.p, (size_t)e.n); k += e.n;
-  k += snprintf(b + k, 64, "\"}]}]}");
-  Str resp = q_ai_http((Str){url, (int64_t)strlen(url)}, (Str){(char*)(key ? key : ""), (int64_t)(key ? strlen(key) : 0)}, (Str){b, k});
-  if (!resp.n) q_fatal("the AI endpoint answered nothing (is AVELRIK_AI_KEY set, and is curl installed?)");
-  return q_ai_text_of(resp);
-}
-
-static Str q_ai_hint(Str prompt, const char* hint){
-  int64_t n = prompt.n + (int64_t)strlen(hint) + 2;
-  char* p = q_sa((size_t)n);
-  memcpy(p, prompt.p, (size_t)prompt.n);
-  p[prompt.n] = '\n';
-  memcpy(p + prompt.n + 1, hint, strlen(hint));
-  return (Str){p, prompt.n + 1 + (int64_t)strlen(hint)};
-}
-
-static int64_t q_ai_int(Str prompt){
-  Str a = {"", 0};
-  for (int t = 0; t < 3; t++) {
-    a = q_ai_ask(q_ai_hint(prompt, "Answer with one integer only."));
-    const char* s = q_z(a);
-    for (const char* p = s; *p; p++) {
-      if (*p == '-' || (*p >= '0' && *p <= '9')) {
-        char* end = 0; long long v = strtoll(p, &end, 10);
-        if (end && end != p) return (int64_t)v;
-      }
-    }
-  }
-  q_fatal("the AI did not return a valid int");
-  return 0;
-}
-
-static double q_ai_float(Str prompt){
-  Str a = {"", 0};
-  for (int t = 0; t < 3; t++) {
-    a = q_ai_ask(q_ai_hint(prompt, "Answer with one number only."));
-    const char* s = q_z(a);
-    for (const char* p = s; *p; p++) {
-      if (*p == '-' || (*p >= '0' && *p <= '9')) {
-        char* end = 0; double v = strtod(p, &end);
-        if (end && end != p) return v;
-      }
-    }
-  }
-  q_fatal("the AI did not return a valid float");
-  return 0;
-}
-
-static bool q_ai_bool(Str prompt){
-  Str a = {"", 0};
-  for (int t = 0; t < 3; t++) {
-    a = q_ai_ask(q_ai_hint(prompt, "Answer with exactly true or false."));
-    char low[512]; int64_t n = a.n < 511 ? a.n : 511;
-    for (int64_t i = 0; i < n; i++) { char c = a.p[i]; low[i] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; }
-    low[n] = 0;
-    if (strstr(low, "true") || strstr(low, "yes")) return true;
-    if (strstr(low, "false") || strstr(low, "no")) return false;
-  }
-  q_fatal("the AI did not return a valid bool");
-  return false;
-}
-`;
-
-} };
-DEFS["src/opt.js"] = { deps: {}, fn: function (module, exports, require, __dirname, __filename) {
+  } };
+  // ---- src/opt.js (395 lines)
+  defs[8] = { file: "src/opt.js", deps: [], fn: function (module, exports, require, __dirname, __filename) {
 'use strict';
 // Avelrik optimizer: runs on the checked AST in front of the C backend.
 // Passes: constant folding and propagation, dead code elimination, inlining of
@@ -3636,26 +3908,33 @@ function optimize(prog, opts = {}) {
 
 module.exports = { optimize };
 
-} };
+  } };
 
-var CACHE = {};
-function load(id) {
-  if (CACHE[id]) return CACHE[id].exports;
-  var def = DEFS[id];
-  if (!def) throw new Error('module not in the bundle: ' + id);
-  var module = { exports: {} };
-  CACHE[id] = module;
-  var slash = id.lastIndexOf('/');
-  var dir = slash < 0 ? '.' : id.slice(0, slash);
-  def.fn(module, module.exports, function (req) {
-    var dep = def.deps[req];
-    if (!dep) throw new Error('unresolved require ' + req + ' in ' + id);
-    if (dep.slice(0, 10) === '__builtin:') return BUILTINS[dep.slice(10)];
-    return load(dep);
-  }, dir, id);
-  return module.exports;
-}
-var api = load('__entry.js');
-if (typeof window !== 'undefined') window.AvelrikPlayground = api;
-if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})();
+  var cache = {};
+  function load(id) {
+    if (cache[id]) return cache[id].exports;
+    var d = defs[id];
+    var module = { exports: {} };
+    cache[id] = module;
+    function require(spec) {
+      for (var i = 0; i < d.deps.length; i++) {
+        if (d.deps[i].spec === spec) {
+          if (d.deps[i].id === null) {
+            if (__shims[spec]) return __shims[spec];
+            var e = new Error('NODE_BUILTIN:' + spec + ':' + d.file);
+            e.code = 'NODE_BUILTIN'; e.builtin = spec; e.from = d.file;
+            throw e;
+          }
+          return load(d.deps[i].id);
+        }
+      }
+      throw new Error('module not in bundle: ' + spec + ' (from ' + d.file + ')');
+    }
+    var slash = d.file.lastIndexOf('/');
+    d.fn(module, module.exports, require, slash < 0 ? '.' : d.file.slice(0, slash), d.file);
+    return module.exports;
+  }
+  var entry = load(0);
+  global.AvelrikCompiler = entry;
+  if (typeof module !== 'undefined' && module.exports) module.exports = entry;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

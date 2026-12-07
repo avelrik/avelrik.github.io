@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik changelog: what 1.1.0 adds</title>
+<meta name="description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<link rel="canonical" href="https://avelrik.github.io/changelog.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Avelrik changelog: what 1.1.0 adds">
+<meta property="og:description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<meta property="og:url" content="https://avelrik.github.io/changelog.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avelrik changelog: what 1.1.0 adds">
+<meta name="twitter:description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/download.html">Download</a><a href="/changelog.html" aria-current="page">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<main>
+<h1>Changelog</h1>
+<p class="lede">What 1.1.0 adds, in the release's own words.</p>
+<h3>v1.1.0 - 3D models, rigs and animation</h3>
+<p>The language can now build a 3D model, pose it, animate it and hand the file</p>
+<p>over, and the whole factory is one line at the top of a program: <code>use model</code>.</p>
+<p>It is written in Avelrik and it ships with the compiler.</p>
+<p>**Modules.** <code>use name</code> splices a standard module from the compiler's <code>lib/</code></p>
+<p>directory into the program: declarations in scope, no import list, no paths, no</p>
+<p>files to copy. Two ship: <code>model</code> and <code>nativefile</code>. A module's own tests stay in</p>
+<p>the module, so <code>avelrik test lib/model.avk</code> runs the library's tests and a</p>
+<p>program that uses it does not.</p>
+<p>**The model factory.** A model is points (<code>V3 { x, y, z }</code>) and faces, and every</p>
+<p>part keeps its own points and faces until <code>assemble</code> joins them. Five</p>
+<p>primitives: <code>blade</code>, <code>box</code>, <code>cylinder</code>, <code>sphere</code>, and the new <code>frustum</code>, a</p>
+<p>tapered tube with rings in it so an elbow or a knee bends instead of pinching.</p>
+<p><code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code>, <code>scale_part</code> and <code>join</code> place and</p>
+<p>combine them.</p>
+<p>**The writer.** <code>obj_write</code> writes <code>v x y z</code> lines and <code>f a b c</code> lines and</p>
+<p>nothing else. <code>obj_parse</code> reads a file back, <code>check_mesh</code> counts bad point</p>
+<p>numbers, faces that are not three or four points, repeated points, zero-area</p>
+<p>faces and duplicate faces, and <code>export_and_check</code> will not call a file good</p>
+<p>until all five counts are zero.</p>
+<p>**Drawing.** A frame buffer, a camera, per-face shading from one key light and</p>
+<p>one fill, <code>paint_studio</code> and <code>paint_dusk</code> backdrops, a ground shadow, a vignette,</p>
+<p>and a PNG encoder written in Avelrik (chunks, CRC32, adler32, a zlib stream), so</p>
+<p>a program renders a still with no other tool involved.</p>
+<p>**Rigs and animation.** <code>rig_new</code> and <code>rig_add</code> build a skeleton with parents,</p>
+<p><code>bind_parts</code> says which joint carries which part, <code>rig_solve</code> and <code>deform</code> pose</p>
+<p>it, and <code>anim_key</code> and <code>anim_pose</code> animate it. An animation saves to a plain</p>
+<p>text file (<code>avelrik-anim 1</code>) that reads and edits by hand.</p>
+<p>**The polygon budget.** <code>spec_box</code>, <code>spec_cyl</code>, <code>spec_sphere</code> and <code>spec_blade</code></p>
+<p>describe a body without building it, <code>model_faces</code> counts it at four detail</p>
+<p>levels, and <code>build_specs</code> builds the highest level that fits a target face</p>
+<p>count.</p>
+<p>**Files out of a program.** <code>download_text</code> and <code>download_bytes</code> on all three</p>
+<p>backends: a real write on the native and Node builds, a download in the browser.</p>
+<p><code>save_model</code>, <code>save_frame</code> and <code>save_anim</code> are those two underneath.</p>
+<p>**Bit operations.** <code>band</code>, <code>bor</code>, <code>bxor</code>, <code>shl</code>, <code>shr</code> on 32-bit unsigned</p>
+<p>values, identical on C, JS and WASM.</p>
+<p>**Fixed.** The WASM backend emitted a non-void call used as a statement without</p>
+<p>dropping its value, so the module failed validation; that is what blocked</p>
+<p>drawing programs in the browser playground. The playground bundle now carries</p>
+<p><code>lib/*.avk</code>, so <code>use model</code> compiles there too.</p>
+<p>**The models that ship.** <code>models/sword.avk</code> (a sword), <code>models/tower.avk</code> (a</p>
+<p>tower), <code>models/rig_demo.avk</code> (a rigged figure posed), <code>models/anim_demo.avk</code> (a</p>
+<p>24-frame walk written to a file, read back and drawn) and <code>models/human.avk</code> (a</p>
+<p>1.75 m figure: 14 joints, 46 parts, 1716 faces, drawn standing and mid-stride).</p>
+<p>**Installer.** <code>sh install.sh</code> puts the command in <code>~/.local/bin</code> with no root,</p>
+<p>and <code>sh scripts/make-release.sh</code> cuts the tarball the site hands out.</p>
+<p>Verified: <code>avelrik test lib/model.avk</code> (4 tests), <code>tests/programs/model_use.avk</code></p>
+<p>prints the same numbers on C, JS and WASM, and every program under <code>models/</code></p>
+<p>builds its <code>.obj</code>, passes <code>check_mesh</code> and writes its PNG.</p>
+<p>The whole file, including the 1.0.0 and 0.1.0 sections, is in the tarball as <code>CHANGELOG.md</code>. What this release does not do is in <a href="/docs/limits.html">the limits</a>.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
