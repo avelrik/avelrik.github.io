@@ -2,8 +2,6 @@
 
 Every rule, signature and sample below was taken from the Avelrik compiler, and every sample compiles. Paste the preamble, then your request.
 
-**How to use this file:** paste all of it, then say what you want built. A model that has only this file will ask what to build first; that is expected, not a broken prompt.
-
 ## Preamble (paste this first)
 
 > Answer in Avelrik only, using the syntax below. Avelrik is not C, not JavaScript, not Python: do not carry over their syntax, standard library or build steps. If this spec does not cover something, say so instead of inventing it.

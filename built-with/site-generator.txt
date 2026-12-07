@@ -234,7 +234,7 @@ fn header(cur: str) -> str {
   s = s + nav_link("/docs/language.html", "Language", cur)
   s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
   s = s + nav_link("/docs/cli.html", "Command line", cur)
-  s = s + nav_link("/for-ai.txt", "For AI", cur)
+  s = s + nav_link("/for-ai.html", "For AI", cur)
   s = s + nav_link("/built-with.html", "Built with", cur)
   s = s + "</nav></div></header>\n"
   return s
@@ -888,8 +888,19 @@ fn page_cli() -> Page {
 
 fn page_language() -> Page {
   var b = "<h1>The language</h1>\n<p class=\"lede\">Everything Qalam has, in the order you would meet it. Version " + VERSION + ".</p>\n"
-  b = b + guide_html()
+  b = b + "<p>Handing this to a model? Give it <a href=\"/for-ai.txt\">for-ai.txt</a>: paste the whole file, then say what you want built, then check what comes back with <code>" + CMD + " check</code>. <a href=\"/for-ai.html\">How to use it</a>.</p>\n"  b = b + guide_html()
   return Page { path: "docs/language.html", title: "Qalam language reference", desc: "The Qalam language in full: types, let and var, functions and generics, control flow, strings, arrays, maps, structs, enums, traits, tests, async, errors, and what is not there yet.", body: b }
+}
+
+# The page a person reads before pasting the model-facing file. The guidance
+# about how to use it belongs here, not inside the pasted text: inside the file
+# it reads as an instruction to the model.
+fn page_forai() -> Page {
+  var b = "<h1>For AI models</h1>\n"
+  b = b + "<p class=\"lede\">One plain-text file holds the whole language: the 25 keywords, the types, every built-in with its signature and the target it works on, and four complete programs that compile. It is written for a model to read in one request.</p>\n"
+  b = b + "<div class=\"actions\"><a class=\"btn\" href=\"/for-ai.txt\">Open for-ai.txt<small>plain text, " + str(len(file_read(AI_SPEC))) + " bytes</small></a></div>\n"
+  b = b + md("## How to use it\n\n1. Paste the whole file into the model's context. Do not trim it: the built-in list and the section on what does not exist are what stop a model inventing syntax.\n2. Then say what you want built, in your own words. A model that has only the file will ask what to build, and that is the expected answer.\n3. Check the output before trusting it: `" + CMD + " check file." + EXT + "` type-checks a file without building anything, and `" + CMD + " run file." + EXT + "` compiles and runs it. If it does not compile, the error names the line and what was expected, and pasting that error back is the fastest correction.\n\n## What the file does not do\n\nIt is a reference, not a guarantee. A model can still write something the language does not have, which is why the file ends with a short checklist to hold its own answer against, including the construct models reach for most: there are no if-expressions, so the value has to be assigned inside the branches.\n\n## For a crawler\n\n[llms.txt](/llms.txt) is the short index, and [llms-full.txt](/llms-full.txt) is this whole reference as plain text.\n")
+  return Page { path: "for-ai.html", title: "For AI models: " + NAME + " in one plain-text file", desc: "One plain-text file with the whole " + NAME + " language for a model to read in one request: keywords, types, every built-in by target, and four complete programs. How to paste it, and how to check what comes back.", body: b }
 }
 
 fn page_builtwith() -> Page {
@@ -992,6 +1003,7 @@ fn sitemap_xml() -> str {
   s = s + "  <url><loc>" + BASE + "/docs/cli.html</loc><priority>0.7</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/built-with.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/for-ai.txt</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/for-ai.html</loc><priority>0.7</priority></url>\n"
 
   s = s + "  <url><loc>" + BASE + "/llms.txt</loc><priority>0.6</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/llms-full.txt</loc><priority>0.6</priority></url>\n"
@@ -1018,6 +1030,7 @@ fn main() {
   write_page(page_index())
   write_page(page_install())
   write_page(page_cli())
+  write_page(page_forai())
   write_page(page_builtwith())
   write_page(page_language())
   write_page(page_builtins(rows))
