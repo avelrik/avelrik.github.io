@@ -20,7 +20,11 @@
     '(function () {',
     '  function post(m) { try { parent.postMessage(m, "*"); } catch (e) {} }',
     '  function out() { var o = document.getElementById("avelrik-out"); return o ? o.textContent : ""; }',
-    '  function report() { post({ type: "avelrik-out", text: out(), draws: !!document.querySelector("canvas") }); }',
+    '  function report() {',
+    '    var text = out(), canvas = document.querySelector("canvas");',
+    '    if (canvas) { var o = document.getElementById("avelrik-out"); if (o) o.style.display = "none"; }',
+    '    post({ type: "avelrik-out", text: text, draws: !!canvas });',
+    '  }',
     '  var click = HTMLAnchorElement.prototype.click;',
     '  HTMLAnchorElement.prototype.click = function () {',
     '    if (this.download && this.href && this.href.indexOf("blob:") === 0) {',
@@ -73,7 +77,8 @@
       return;
     }
     t1 = performance.now();
-    statusEl.textContent = 'compiled in ' + (t1 - t0).toFixed(0) + ' ms, running in the frame below';
+    statusEl.textContent = 'compiled in ' + (t1 - t0).toFixed(0) + ' ms';
+    stageEl.className = 'play-stage';
     stageEl.srcdoc = html.replace('</head>', '<script>' + HARNESS + '<\/script></head>');
   }
 
@@ -81,6 +86,8 @@
     var d = ev.data || {};
     if (ev.source !== stageEl.contentWindow) { return; }
     if (d.type === 'avelrik-out') {
+      stageEl.className = d.draws ? 'play-stage' : 'play-stage gone';
+      if (d.draws) { statusEl.textContent = 'running in the frame below'; }
       if (d.text) { say(d.text, ''); }
       else if (d.draws) { say('The program is drawing in the frame below. It printed nothing.', 'note'); }
       else { say('The program printed nothing.', 'note'); }

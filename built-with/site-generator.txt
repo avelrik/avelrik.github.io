@@ -964,6 +964,7 @@ fn page_play() -> Page {
   b = b + "<div class=\"play\">\n"
   b = b + "<p class=\"play-row\"><label for=\"play-code\">Program</label> <span class=\"play-examples\">Examples: <button type=\"button\" data-example=\"text\">printing</button> <button type=\"button\" data-example=\"draw\">drawing and recording</button></span></p>\n"
   b = b + "<textarea id=\"play-code\" rows=\"15\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\" aria-label=\"Avelrik program\"></textarea>\n"
+  b = b + "<p class=\"play-hint\">A program runs from its top-level statements, the same as <code>" + CMD + " run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>\n"
   b = b + "<p class=\"play-row\"><button type=\"button\" id=\"play-run\" class=\"btn\">Run</button> <span id=\"play-status\" class=\"play-status\"></span></p>\n"
   b = b + "<pre id=\"play-out\" hidden></pre>\n"
   b = b + "<p><a id=\"play-download\" class=\"btn ghost\" hidden>Save the recording</a></p>\n"
@@ -973,7 +974,6 @@ fn page_play() -> Page {
   b = b + "<h2>Two things this page cannot do</h2>\n"
   b = b + "<p><strong>Recording is wall-clock.</strong> <code>record(4)</code> records four real seconds. The frame runs for four seconds while the video is made, and a slower machine drops frames rather than taking longer to record.</p>\n"
   b = b + "<p><strong>Only the page and web targets run in a browser.</strong> A Windows .exe, an Android APK or a native binary is built by a compiler on a machine you control, and <a href=\"/install.html\">the Windows setup</a> is that compiler. It is the same compiler that runs here, so a program that compiles on this page compiles there. The other targets are not offered here rather than hidden.</p>\n"
-  b = b + "<p>A program runs from its top-level statements, the same as <code>" + CMD + " run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>\n"
   b = b + "<p>The frame has no network. The page gives it no fetch, so a program that calls <code>ask()</code>, or anything else that needs the internet, fails there and says why.</p>\n"
 
   b = b + "<h2>The two examples</h2>\n"
