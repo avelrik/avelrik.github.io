@@ -55,3 +55,4 @@ footer .bar{display:block}
 main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.2em; }
 .promo{margin:0 0 30px}
 .promo video{display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;background:var(--code-bg)}
+.promo .cap{margin:.7em 0 0;line-height:1.5}
