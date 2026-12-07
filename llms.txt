@@ -15,4 +15,4 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](https://avelrik.github.io/download/setup.exe): the Windows 10/11 x64 installer, 918 KB. This build predates the 1.0.0 release and installs the command as qalam.
+* [The Windows setup](https://avelrik.github.io/download/setup.exe): the Windows 10/11 x64 installer, 938 KB.
