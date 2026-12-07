@@ -106,6 +106,9 @@
       if (img && String(d.blob.type).indexOf('image/') === 0) {
         img.src = lastUrl;
         img.hidden = false;
+        /* the picture is shown full width below, so the frame's own canvas is
+           not needed any more: it is 560x760 in a 360px box */
+        stageEl.className = 'play-stage gone';
       }
       statusEl.textContent = 'done: the program handed over ' + (d.name || 'a file');
     }
