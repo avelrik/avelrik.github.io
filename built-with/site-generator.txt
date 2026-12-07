@@ -1,0 +1,984 @@
+# Qalam's own website. This program writes every page, the sitemap, robots.txt
+# and the plain-text reference for models. It is compiled by Qalam and run
+# natively, which is the only backend with file_write:
+#
+#   qalam run site/build.ql
+#
+# The prose below is written in a small plain-text form and rendered to HTML by
+# this program: "# " is a heading, "## " a subheading, four leading spaces a
+# code block, "* " a list item, and a blank line ends a paragraph. The same
+# source text is what llms-full.txt carries, so the page and the model-readable
+# reference cannot drift apart.
+
+struct Section { title: str, text: str }
+struct Page { path: str, title: str, desc: str, body: str }
+
+# ---- identity: the only block to edit when the language is renamed --------
+# Change NAME and CMD here and every page, the installer filename, the
+# plain-text reference and the sitemap follow. Nothing else in this file spells
+# the language's name out.
+let NAME = "Avelrik"                        # the name in prose
+let NAMEUPPER = "AVELRIK"                  # the same name where a heading wants capitals
+let CMD = "avelrik"                         # the command a user types
+let EXT = "avk"                            # the source file extension
+let ENVPREFIX = "AVELRIK"                   # environment variables the CLI reads
+let VERSION = "1.0.0"
+let BASE = "https://avelrik.github.io"  # the site's own address
+let SETUP_BYTES = "960265"
+let INSTALLED_MB = "11"
+let COMMIT = "db9bd17"
+
+# The file actually served at /download/. It is now the Avelrik-named 1.0.0
+# build, so the two notes below are empty and no warning appears anywhere.
+# If the download ever falls behind the release again, write the admission here:
+# @@OLDCMD@@ and @@OLDDIR@@ survive branding on purpose, so a note can name what
+# the file really installs.
+let SETUP_FILE = "setup.exe"
+# the paste-in spec for a model: one plain-text file, served at /for-ai
+let AI_SPEC = CMD + "-for-ai.md"
+let SETUP_NOTE = ""
+let SETUP_NOTE_SHORT = ""
+
+fn setup_name() -> str {
+  return NAME + "Setup-" + VERSION + ".exe"
+}
+
+# A rename is a substitution over the finished text, so prose, code samples and
+# commands all follow one constant. The shorter form is replaced second, so
+# "Qalam" does not get half-rewritten into something else on the way.
+fn replace_all(s: str, from: str, to: str) -> str {
+  var out = ""
+  var i = 0
+  let n = len(from)
+  while i < len(s) {
+    if i + n <= len(s) and substr(s, i, i + n) == from {
+      out = out + to
+      i = i + n
+    } else {
+      out = out + substr(s, i, i + 1)
+      i = i + 1
+    }
+  }
+  return out
+}
+
+fn branded(s: str) -> str {
+  var t = s
+  if NAME != "Qalam" or CMD != "qalam" or EXT != "ql" {
+    # the site's own address is not prose: hold it aside so a rename cannot
+    # rewrite the domain, then put it back
+    t = replace_all(t, "@@OLDCMD@@", "@@P1@@")
+    t = replace_all(t, "@@OLDDIR@@", "@@P2@@")
+    t = replace_all(t, BASE, "@@SITE@@")
+    if NAME != "Qalam" { t = replace_all(t, "Qalam", NAME) }
+    if CMD != "qalam" { t = replace_all(t, "qalam", CMD) }
+    if EXT != "ql" { t = replace_all(t, ".ql", "." + EXT) }
+    t = replace_all(t, "@@SITE@@", BASE)
+    t = replace_all(t, "@@P1@@", "qalam")
+    t = replace_all(t, "@@P2@@", "%LOCALAPPDATA%\\Programs\\Qalam")
+  }
+  return t
+}
+
+# ---- text helpers ---------------------------------------------------------
+fn split_lines(s: str) -> [str] {
+  var out: [str] = []
+  var cur = ""
+  var i = 0
+  while i < len(s) {
+    let ch = substr(s, i, i + 1)
+    if ch == "\n" {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + ch
+    }
+    i = i + 1
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn esc(s: str) -> str {
+  var out = ""
+  var i = 0
+  while i < len(s) {
+    let ch = substr(s, i, i + 1)
+    if ch == "&" { out = out + "&amp;" }
+    else if ch == "<" { out = out + "&lt;" }
+    else if ch == ">" { out = out + "&gt;" }
+    else if ch == "\"" { out = out + "&quot;" }
+    else { out = out + ch }
+    i = i + 1
+  }
+  return out
+}
+
+fn find_char(s: str, from: int, target: str) -> int {
+  var i = from
+  while i < len(s) {
+    if substr(s, i, i + 1) == target { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+# inline markup: `code` spans, [text](url) links, everything else escaped
+fn inline(s: str) -> str {
+  var out = ""
+  var incode = false
+  var i = 0
+  while i < len(s) {
+    let ch = substr(s, i, i + 1)
+    if ch == "`" {
+      if incode { out = out + "</code>"; incode = false } else { out = out + "<code>"; incode = true }
+    } else if ch == "[" {
+      let close = find_char(s, i + 1, "]")
+      if close > 0 and close + 1 < len(s) and substr(s, close + 1, close + 2) == "(" {
+        let endp = find_char(s, close + 2, ")")
+        if endp > 0 {
+          out = out + "<a href=\"" + esc(substr(s, close + 2, endp)) + "\">" + esc(substr(s, i + 1, close)) + "</a>"
+          i = endp + 1
+          continue
+        }
+      }
+      out = out + ch
+    } else if ch == "&" { out = out + "&amp;" }
+    else if ch == "<" { out = out + "&lt;" }
+    else if ch == ">" { out = out + "&gt;" }
+    else { out = out + ch }
+    i = i + 1
+  }
+  if incode { out = out + "</code>" }
+  return out
+}
+
+fn starts_with(s: str, p: str) -> bool {
+  if len(p) > len(s) { return false }
+  return substr(s, 0, len(p)) == p
+}
+
+# the plain-text form to HTML
+fn md(txt: str) -> str {
+  let lines = split_lines(txt)
+  var out = ""
+  var in_code = false
+  var in_list = false
+  var first_code = true
+  for ln in lines {
+    if starts_with(ln, "    ") {
+      if in_list { out = out + "</ul>\n"; in_list = false }
+      if not in_code {
+        out = out + "<pre><code>"
+        in_code = true
+        first_code = true
+      }
+      if not first_code { out = out + "\n" }
+      out = out + esc(substr(ln, 4, len(ln)))
+      first_code = false
+      continue
+    }
+    if in_code { out = out + "</code></pre>\n"; in_code = false }
+    if len(ln) == 0 {
+      if in_list { out = out + "</ul>\n"; in_list = false }
+      continue
+    }
+    if starts_with(ln, "## ") {
+      if in_list { out = out + "</ul>\n"; in_list = false }
+      out = out + "<h3>" + inline(substr(ln, 3, len(ln))) + "</h3>\n"
+      continue
+    }
+    if starts_with(ln, "# ") {
+      if in_list { out = out + "</ul>\n"; in_list = false }
+      out = out + "<h2>" + inline(substr(ln, 2, len(ln))) + "</h2>\n"
+      continue
+    }
+    if starts_with(ln, "* ") {
+      if not in_list { out = out + "<ul>\n"; in_list = true }
+      out = out + "<li>" + inline(substr(ln, 2, len(ln))) + "</li>\n"
+      continue
+    }
+    if in_list { out = out + "</ul>\n"; in_list = false }
+    out = out + "<p>" + inline(ln) + "</p>\n"
+  }
+  if in_code { out = out + "</code></pre>\n" }
+  if in_list { out = out + "</ul>\n" }
+  return out
+}
+
+# ---- page shell -----------------------------------------------------------
+fn nav_link(href: str, label: str, cur: str) -> str {
+  if href == cur {
+    return "<a href=\"" + href + "\" aria-current=\"page\">" + label + "</a>"
+  }
+  return "<a href=\"" + href + "\">" + label + "</a>"
+}
+
+fn header(cur: str) -> str {
+  var s = "<header><div class=\"bar\">"
+  s = s + "<a class=\"brand\" href=\"/\">Qalam</a><nav>"
+  s = s + nav_link("/install.html", "Install", cur)
+  s = s + nav_link("/docs/language.html", "Language", cur)
+  s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
+  s = s + nav_link("/docs/cli.html", "Command line", cur)
+  s = s + nav_link("/for-ai.txt", "For AI", cur)
+  s = s + nav_link("/built-with.html", "Built with", cur)
+  s = s + "</nav></div></header>\n"
+  return s
+}
+
+fn footer() -> str {
+  var s = "<footer><div class=\"bar\">"
+  s = s + "<p>Qalam " + VERSION + ", built from commit " + COMMIT + ". "
+  s = s + "This site is generated by a program written in Qalam and served as plain files: "
+  s = s + "no cookies, no analytics, no scripts, nothing loaded from another host.</p>"
+  s = s + "<p><a href=\"/for-ai.txt\">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p>"
+  s = s + "</div></footer>\n"
+  return s
+}
+
+fn layout(p: Page) -> str {
+  var s = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+  s = s + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
+  s = s + "<title>" + esc(p.title) + "</title>\n"
+  s = s + "<meta name=\"description\" content=\"" + esc(p.desc) + "\">\n"
+  s = s + "<link rel=\"canonical\" href=\"" + BASE + "/" + p.path + "\">\n"
+  s = s + "<link rel=\"stylesheet\" href=\"/style.css\">\n"
+  s = s + "<meta name=\"generator\" content=\"Qalam\">\n"
+  s = s + "</head>\n<body>\n"
+  s = s + header("/" + p.path)
+  s = s + "<main>\n" + p.body + "\n</main>\n"
+  s = s + footer()
+  s = s + "</body>\n</html>\n"
+  return s
+}
+
+fn write_page(p: Page) {
+  let html = branded(layout(p))
+  let ok = file_write("site/out/" + p.path, html)
+  if not ok { print("FAILED to write site/out/" + p.path) }
+  print("  " + p.path + "  " + str(len(html)) + " bytes")
+}
+
+fn write_text(path: str, body: str) {
+  let text = branded(body)
+  let ok = file_write(path, text)
+  if not ok { print("FAILED to write " + path) }
+  print("  " + path + "  " + str(len(text)) + " bytes")
+}
+
+# ---- the built-in reference ----------------------------------------------
+let CORE_SIG: map[str, str] = map_new()
+let CORE_DOC: map[str, str] = map_new()
+# a few names mean different things per target, so a description can be
+# attached to one group instead of to the name
+let GROUP_DOC: map[str, str] = map_new()
+
+fn core(name: str, sig: str, doc: str) {
+  map_set(CORE_SIG, name, sig)
+  map_set(CORE_DOC, name, doc)
+}
+
+fn fill_core() {
+  map_set(CORE_SIG, "frame", "frame(update) -> void")
+  core("print", "print(values...) -> void", "Writes its arguments to the console, separated by a space, then a newline.")
+  core("len", "len(x) -> int", "Length of a string, an array or a map. On a string it counts code points, the same on every target: a five-letter Arabic word is 5, and an emoji that is one code point counts once. A code point is not a grapheme cluster, so a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one.")
+  core("push", "push(a: [T], v: T) -> void", "Appends one value to the end of an array.")
+  core("pop", "pop(a: [T]) -> T", "Removes and returns the last value. Popping an empty array is a runtime error.")
+  core("map_new", "map_new() -> map[K, V]", "An empty map. The type has to be declared: `let m: map[str, int] = map_new()`.")
+  core("map_set", "map_set(m, k, v) -> void", "Puts a value at a key, replacing what was there.")
+  core("map_get", "map_get(m, k) -> V", "The value at a key, or the value type's zero when the key is missing.")
+  core("map_has", "map_has(m, k) -> bool", "Whether the map holds that key.")
+  core("map_del", "map_del(m, k) -> void", "Removes a key if it is there.")
+  core("map_keys", "map_keys(m) -> [K]", "Every key. The order is not part of the language, so sort it when order matters.")
+  core("str", "str(x) -> str", "Turns an int, float, bool or str into a string.")
+  core("int", "int(x) -> int", "Truncates a float toward zero, or parses a string as an integer.")
+  core("float", "float(x) -> float", "Widens an int, or parses a string as a float.")
+  core("sqrt", "sqrt(x: float) -> float", "Square root.")
+  core("sin", "sin(x: float) -> float", "Sine, in radians.")
+  core("cos", "cos(x: float) -> float", "Cosine, in radians.")
+  core("floor", "floor(x: float) -> float", "Rounds down.")
+  core("exp", "exp(x: float) -> float", "e to the power x.")
+  core("log", "log(x: float) -> float", "Natural logarithm.")
+  core("pow", "pow(a: float, b: float) -> float", "a to the power b.")
+  core("abs", "abs(x: float) -> float", "Absolute value.")
+  core("min", "min(a: float, b: float) -> float", "The smaller of two numbers.")
+  core("max", "max(a: float, b: float) -> float", "The larger of two numbers.")
+  core("substr", "substr(s: str, a: int, b: int) -> str", "The characters from code point a up to but not including b, counted the same way as len on every target.")
+  core("fmt", "fmt(x: float, digits: int) -> str", "A float written with a fixed number of decimals.")
+  core("clock", "clock() -> float", "Seconds since the program started, for timing.")
+  core("random", "random() -> float", "A pseudo-random number from 0 up to 1.")
+  core("dom_text", "dom_text(id: str, s: str) -> void", "Writes a string into the text of the element with that id. JavaScript and WebAssembly only.")
+  core("dom_value", "dom_value(id: str) -> str", "The value of an input element. JavaScript and WebAssembly only.")
+  core("sleep", "sleep(ms: int) -> void", "Waits, as a promise to await. JavaScript only.")
+  core("rss_kb", "rss_kb() -> int", "Resident memory in KB: the working set on Windows, /proc on Linux, the Node process in JavaScript.")
+  core("exit", "exit(code: int) -> void", "Stops the program with that exit code.")
+  core("assert", "assert(cond: bool, msg: str) -> void", "Stops the program with that message when cond is false.")
+}
+
+fn desc(name: str, doc: str) {
+  map_set(CORE_DOC, name, doc)
+}
+
+fn fill_desc() {
+  desc("canvas", "Sets the canvas size in pixels and opens it. Every drawing call after this draws into it.")
+  desc("clear", "Clears the whole canvas.")
+  desc("fill", "Sets the colour for the drawing calls that follow, as any CSS colour: fill(\"red\"), fill(\"#0f0\"), fill(\"rgb(20,40,90)\").")
+  desc("rgb", "Builds a CSS colour string from red, green and blue, 0 to 255, for fill().")
+  desc("rect", "Fills a rectangle at x, y with width w and height h.")
+  desc("circle", "Fills a circle at cx, cy with radius r.")
+  desc("line", "Draws a line from x1, y1 to x2, y2 in the current colour.")
+  desc("text", "Draws a string at x, y in the current colour, at the current text size.")
+  desc("key", "Whether that key is down this frame, by name: \"ArrowLeft\", \"Space\", \"Enter\", or a single character.")
+  desc("mouse_x", "The pointer's x position in canvas pixels.")
+  desc("mouse_y", "The pointer's y position in canvas pixels.")
+  desc("gray", "Makes the canvas greyscale, so a drawing can be checked without colour.")
+  desc("mouse_clicked", "True on the one frame the left button goes down, not for every frame it is held.")
+  desc("text_width", "How wide that string draws, in pixels. This is what centres text on the canvas.")
+  desc("rect_outline", "Draws the border of a rectangle and leaves the inside alone.")
+  desc("text_size", "The text size in canvas pixels. It is 20 until a program asks for another size.")
+  desc("key_pressed", "True on the one frame that key goes down, not for every frame it is held.")
+  desc("record", "Records that many seconds of the canvas to a video file.")
+  desc("image", "Draws an image file at x, y at width w and height h.")
+  desc("frame", "Calls fn update(dt: float) once per animation frame, with the seconds since the last one. It is the last line of a canvas program.")
+  desc("image_load", "Reads a PNG and returns a handle for it, or -1 when the file cannot be read.")
+  desc("image_width", "The width of a loaded image in pixels.")
+  desc("image_height", "The height of a loaded image in pixels.")
+  desc("image_draw", "Draws a loaded image at x, y at its own size.")
+  desc("image_draw_scaled", "Draws a loaded image into a rectangle, optionally flipped on either axis.")
+  desc("image_draw_part", "Draws one rectangle of a loaded image into a destination rectangle: one frame of a sprite sheet.")
+  desc("image_draw_rot", "Draws a loaded image turned clockwise by degrees around the point cx, cy.")
+  desc("image_tint", "Multiplies the colour of the image draws that follow. Alpha runs 0 to 1, and 1.0 leaves them untouched.")
+  desc("sound_load", "Reads a WAV file and returns a handle for it.")
+  desc("sound_play", "Plays a loaded sound once, at a volume from 0 to 1.")
+  desc("sound_loop", "Plays a loaded sound over and over until it is stopped.")
+  desc("sound_stop", "Stops one channel.")
+  desc("sound_stop_all", "Stops every channel at once.")
+  desc("sound_playing", "Whether that sound is still playing.")
+  desc("sound_volume", "Changes the volume of a playing sound, 0 to 1.")
+  desc("mouse_down", "Whether that mouse button is held: 0 is left, 1 right, 2 middle.")
+  desc("mouse_in", "Whether the pointer is inside that rectangle.")
+  desc("clicked_in", "Whether the left button went down inside that rectangle this frame.")
+  desc("text_height", "The window font's line height in pixels.")
+
+  # the browser text field and the font loader: same names as the native
+  # window, different meaning, so they get their own text per group
+  gdesc("web", "font", "Loads a font file from a URL and draws text with it from then on. The load is asynchronous, so the first frames use the default face and the switch happens on the frame it lands; text already drawn keeps the face it had. A missing or broken file leaves the default face and throws nothing. It returns nothing and caches per URL, so loading the same file twice costs nothing. It sets the face for every string drawn after the call, so one page can mix a display face with a body face. Only the face is chosen: no weight, no style, no fallback chain you control beyond sans-serif. Browser targets only; there is no native equivalent.")
+  gdesc("web", "text_input", "The text field's buffer, as it stands right now.")
+  gdesc("web", "text_set", "Replaces the field's text and puts the insertion point at the end.")
+  gdesc("web", "text_clear", "Empties the field and drops any input composition in progress.")
+  gdesc("web", "text_height", "The current font size in pixels, as last set by text_size. It is the size, not the height of a line of text: measure a line with `text_width` and your own leading.")
+  gdesc("web", "text_width", "How wide that string draws in the current font, in pixels, as the browser measures it. This is what centres text on the canvas.")
+  gdesc("web", "mouse_clicked", "True on the frame a click lands in the canvas, then false. This target has one button, so there is no button argument.")
+  gdesc("window", "text_width", "How wide that string draws in the window's font, in pixels. The window font is fixed width, so this is the character count times the cell width.")
+  gdesc("window", "text_height", "The height in pixels of one line of that string in the window's font.")
+  gdesc("window", "mouse_clicked", "True when the given button goes down. The window target takes the button number; the browser target does not.")
+  desc("text_input", "The characters typed since the last call.")
+  desc("text_set", "Replaces the text field's contents.")
+  desc("text_clear", "Empties the text field.")
+  desc("hit_rect", "The point-in-rectangle test every menu needs: px counts from x up to but not including x + w.")
+  desc("window_title", "Sets the window's title.")
+  desc("fullscreen", "Switches between a window of the canvas size and a borderless window over the whole monitor.")
+  desc("vsync", "Waits for the display at the end of each frame. It is on by default.")
+  desc("file_read", "The whole file as a string, or an empty string when it cannot be read.")
+  desc("file_write", "Writes the string to that path, replacing what was there. True when it worked.")
+  desc("file_append", "Adds the string to the end of the file.")
+  desc("file_exists", "Whether that file is there.")
+  desc("file_delete", "Deletes that file.")
+  desc("ffmpeg", "Runs ffmpeg with those arguments and returns its exit code.")
+  desc("image_resize", "Writes a resized copy of an image.")
+  desc("image_gray", "Writes a greyscale copy of an image.")
+  desc("image_blur", "Writes a blurred copy of an image, with that radius.")
+  desc("image_write", "Writes a PNG, or a PPM for a .ppm path, from a flat [int] array of w*h*3 RGB values. Native builds only.")
+  desc("wav_write", "Writes a 16-bit mono WAV from an [int] array of samples. Native builds only.")
+  desc("video_trim", "Cuts the seconds between start and end into a new file.")
+  desc("video_speed", "Writes the video played at a different speed.")
+  desc("video_gif", "Writes the video as a GIF.")
+  desc("video_audio", "Extracts the audio track of a video.")
+  desc("video_frame", "Writes the frame at that second as an image.")
+  desc("video_title", "Writes the video with that text drawn over it for some seconds.")
+  desc("video_join", "Joins two videos into one file.")
+  desc("video_testsrc", "Writes a generated test pattern.")
+  desc("video_from_frames", "Encodes numbered frames into a video at that frame rate.")
+  desc("ai_image", "Asks a free public image service for a picture and writes it to that path.")
+  desc("ask", "Asks the model and returns its answer as a string.")
+  desc("ask_int", "Asks the model and parses the answer as an integer, re-asking up to three times.")
+  desc("ask_float", "Asks the model and parses the answer as a float, re-asking up to three times.")
+  desc("ask_bool", "Asks the model and parses the answer as a bool, re-asking up to three times.")
+}
+
+fn split_pipe(s: str) -> [str] {
+  var out: [str] = []
+  var cur = ""
+  var i = 0
+  while i < len(s) {
+    let ch = substr(s, i, i + 1)
+    if ch == "|" {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + ch
+    }
+    i = i + 1
+  }
+  push(out, cur)
+  return out
+}
+
+fn split_comma(s: str) -> [str] {
+  var out: [str] = []
+  var cur = ""
+  var i = 0
+  while i < len(s) {
+    let ch = substr(s, i, i + 1)
+    if ch == "," {
+      push(out, cur)
+      cur = ""
+    } else {
+      cur = cur + ch
+    }
+    i = i + 1
+  }
+  push(out, cur)
+  return out
+}
+
+fn dup_names(rows: [str]) -> str {
+  var seen: map[str, int] = map_new()
+  var dups: map[str, int] = map_new()
+  var out = ""
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 {
+      if map_get(seen, f[1]) > 0 {
+        if map_get(dups, f[1]) == 0 {
+          map_set(dups, f[1], 1)
+          if len(out) > 0 { out = out + ", " }
+          out = out + f[1]
+        }
+      } else {
+        map_set(seen, f[1], 1)
+      }
+    }
+  }
+  return out
+}
+
+fn group_size(rows: [str], g: str) -> int {
+  var n = 0
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 {
+      if f[0] == g { n = n + 1 }
+    }
+  }
+  return n
+}
+
+fn group_where(g: str) -> str {
+  if g == "web" { return "for the browser canvas" }
+  if g == "window" { return "for the native window" }
+  if g == "native" { return "for native files" }
+  if g == "media" { return "for media" }
+  if g == "ai" { return "for AI calls" }
+  return g
+}
+
+# per-target sizes, computed from the tables: the core is on every target, the
+# rest are additions for one target each
+fn target_sizes(rows: [str]) -> str {
+  var out = str(group_size(rows, "core")) + " in the core, on every target"
+  for g in group_order() {
+    if g != "core" {
+      out = out + ", +" + str(group_size(rows, g)) + " " + group_where(g)
+    }
+  }
+  return out
+}
+
+# names that exist in more than one group, with the groups they exist in: the
+# same name can mean different things per target
+fn dup_detail(rows: [str]) -> str {
+  var count: map[str, int] = map_new()
+  var order: [str] = []
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 {
+      let c = map_get(count, f[1])
+      map_set(count, f[1], c + 1)
+      if c == 0 { push(order, f[1]) }
+    }
+  }
+  var out = ""
+  for name in order {
+    if map_get(count, name) > 1 {
+      var gl = ""
+      for row in rows {
+        let f = split_pipe(row)
+        if len(f) >= 4 {
+          if f[1] == name {
+            if len(gl) > 0 { gl = gl + " and " }
+            gl = gl + f[0]
+          }
+        }
+      }
+      if len(out) > 0 { out = out + ", " }
+      out = out + name + " (" + gl + ")"
+    }
+  }
+  return out
+}
+
+fn row_count(rows: [str]) -> int {
+  var n = 0
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 { n = n + 1 }
+  }
+  return n
+}
+
+# the number of built-ins a person would count: one per name, not one per
+# signature, because a few names exist twice (a canvas version and a
+# native-window version of the same call)
+fn distinct_count(rows: [str]) -> int {
+  var seen: map[str, int] = map_new()
+  var n = 0
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 {
+      if map_get(seen, f[1]) == 0 {
+        map_set(seen, f[1], 1)
+        n = n + 1
+      }
+    }
+  }
+  return n
+}
+
+fn doc_check(rows: [str]) -> int {
+  var missing = 0
+  for row in rows {
+    let f = split_pipe(row)
+    if len(f) >= 4 {
+      if len(doc_for(f[0], f[1])) == 0 {
+        print("MISSING DESCRIPTION: " + f[1] + " in group " + f[0])
+        missing = missing + 1
+      }
+    }
+  }
+  return missing
+}
+
+fn signature(name: str, params: str, ret: str) -> str {
+  let hand = map_get(CORE_SIG, name)
+  if len(hand) > 0 { return hand }
+  var p = ""
+  var i = 0
+  if len(params) > 0 {
+    for x in split_comma(params) {
+      if i > 0 { p = p + ", " }
+      p = p + x
+      i = i + 1
+    }
+  }
+  var r = ret
+  if len(r) == 0 { r = "void" }
+  return name + "(" + p + ") -> " + r
+}
+
+fn doc_of(name: str) -> str {
+  let d = map_get(CORE_DOC, name)
+  if len(d) > 0 { return d }
+  return ""
+}
+
+fn gdesc(group: str, name: str, doc: str) {
+  map_set(GROUP_DOC, group + ":" + name, doc)
+}
+
+# the description for one row: the group's own text if there is one, else the
+# text for the name
+fn doc_for(g: str, name: str) -> str {
+  let d = map_get(GROUP_DOC, g + ":" + name)
+  if len(d) > 0 { return d }
+  return doc_of(name)
+}
+
+fn group_title(g: str) -> str {
+  if g == "core" { return "Core" }
+  if g == "web" { return "Canvas and browser" }
+  if g == "window" { return "Native window" }
+  if g == "native" { return "Files" }
+  if g == "media" { return "Media" }
+  if g == "ai" { return "AI calls" }
+  return g
+}
+
+fn group_note(g: str) -> str {
+  if g == "core" { return "Every backend accepts these unless the note says otherwise." }
+  if g == "web" { return "The canvas: accepted by `--target js` and `--target wasm`, and with `--gui` the same calls draw into a native window.\n\nThe text field is real: one line of text with an insertion point. `text_input()` reads the buffer, `text_set(s)` replaces it and puts the insertion point at the end, `text_clear()` empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with `text_width`. `text_height()` on this target is the font size in pixels, not the height of a line of text. `len()` of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.\n\n`font(url)` loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing." }
+  if g == "window" { return "The native window, from `--target windows --gui` or `--target c --gui`. These need a C toolchain." }
+  if g == "native" { return "Plain files. Native builds only: the JavaScript and WebAssembly targets reject them, because a page has no file system." }
+  if g == "media" { return "These shell out to ffmpeg, so ffmpeg has to be installed and on PATH." }
+  if g == "ai" { return "One call each. The typed ones re-ask up to three times until the answer parses." }
+  return ""
+}
+
+fn group_order() -> [str] {
+  let g = ["core", "web", "window", "native", "media", "ai"]
+  return g
+}
+
+fn note_html(g: str) -> str {
+  var out = ""
+  var buf = ""
+  for line in split_lines(group_note(g)) {
+    if len(line) == 0 {
+      if len(buf) > 0 {
+        out = out + "<p>" + inline(buf) + "</p>\n"
+        buf = ""
+      }
+    } else {
+      if len(buf) > 0 { buf = buf + " " }
+      buf = buf + line
+    }
+  }
+  if len(buf) > 0 { out = out + "<p>" + inline(buf) + "</p>\n" }
+  return out
+}
+
+fn builtins_html(rows: [str]) -> str {
+  var out = "<p class=\"lede\">Every built-in the compiler knows about, read at build time from the compiler's own tables and from the type checker, so this list cannot drift from what the language accepts: <b>" + str(distinct_count(rows)) + " built-in names</b>, in " + str(row_count(rows)) + " rows.</p>\n"
+  out = out + "<p class=\"lede\">Per target: " + target_sizes(rows) + ". Those add up to more than " + str(distinct_count(rows)) + " because a name that exists on two targets gets a row on each, with the signature that target takes: " + dup_detail(rows) + ". Where that happens the two rows can mean different things, so read the row for the target you are building for.</p>\n"
+  for g in group_order() {
+    out = out + "<h2>" + group_title(g) + "</h2>\n" + note_html(g)
+    out = out + "<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>\n"
+    for row in rows {
+      let f = split_pipe(row)
+      if len(f) >= 4 {
+        if f[0] == g {
+          out = out + "<tr><td class=\"sig\">" + esc(signature(f[1], f[2], f[3])) + "</td><td>" + inline(doc_for(f[0], f[1])) + "</td></tr>\n"
+        }
+      }
+    }
+    out = out + "</tbody></table>\n"
+  }
+  return out
+}
+
+fn builtins_text(rows: [str]) -> str {
+  var out = "Built-in reference: " + str(distinct_count(rows)) + " built-in names, " + str(row_count(rows)) + " rows, from the compiler's own tables and type checker. Per target: " + target_sizes(rows) + ". A name that exists on two targets has a row on each: " + dup_detail(rows) + ".\n"
+  for g in group_order() {
+    out = out + "\n## " + group_title(g) + "\n" + group_note(g) + "\n\n"
+    for row in rows {
+      let f = split_pipe(row)
+      if len(f) >= 4 {
+        if f[0] == g {
+          out = out + "    " + signature(f[1], f[2], f[3])
+          let d = doc_for(f[0], f[1])
+          if len(d) > 0 { out = out + "\n      " + d }
+          out = out + "\n"
+        }
+      }
+    }
+  }
+  return out
+}
+
+# ---- the language guide ---------------------------------------------------
+fn guide_sections() -> [Section] {
+  var s: [Section] = []
+
+  push(s, Section { title: "What Qalam is", text: "Qalam is a small, statically typed language. One source file becomes a native program, a page for any browser, or a standalone .exe, and a native build can open a window and draw on a canvas.\n\nThe point is the whole path: no package manager, no build tool, no framework, and no runtime library to ship beside the program. The compiler is a few thousand lines of JavaScript, and the C runtime travels with it.\n\nIt is version 0.1. The test suite runs the same programs on all three backends and compares their output byte for byte, and the things it does not do are written down on this page rather than found out later." })
+
+  push(s, Section { title: "A first program", text: "Save this as `fib.ql`:\n\n    fn fib(n: int) -> int \{\n      if n < 2 \{ return n }\n      return fib(n - 1) + fib(n - 2)\n    }\n\n    for i in 0..10 \{\n      print(\"fib(\{i}) = \{fib(i)}\")\n    }\n\nThen run it:\n\n    qalam run fib.ql\n\nThe same file can be built instead of run:\n\n    qalam build fib.ql --target c -o fib && gcc -O2 fib.c -o fib -lm\n    qalam build fib.ql --target js -o fib.js && node fib.js\n    qalam build fib.ql --target wasm -o fib.wasm\n\n`qalam run` does the compile and the run in one step: it uses gcc when gcc is there and the JavaScript backend when it is not." })
+
+  push(s, Section { title: "Types and variables", text: "The types are `int` (64-bit natively, 53-bit exact in JavaScript), `float`, `bool`, `str`, arrays `[T]`, maps `map[K, V]`, structs and enums.\n\n`let` declares something that cannot change, `var` declares something that can. The compiler infers the type, and an empty array needs one written down.\n\n    let name = \"Qalam\"        # a str, fixed\n    var count = 0              # an int, can change\n    count = count + 1\n    let empty: [int] = []      # the type has to be given\n\nAn `int` becomes a `float` on its own. The other way needs `int(x)`, which truncates toward zero. Integer division truncates, and `%` is for integers only." })
+
+  push(s, Section { title: "Functions", text: "Parameters and the result are typed. A function with no result says nothing and returns `void`.\n\n    fn area(w: float, h: float) -> float \{ return w * h }\n    fn greet(name: str) \{\n      print(\"hello, \{name}\")\n    }\n\nA function may take type parameters, and each call compiles one copy for the types it was called with:\n\n    fn max_of<T>(a: T, b: T) -> T \{\n      if a > b \{ return a }\n      return b\n    }\n    print(max_of(3, 9), max_of(\"a\", \"b\"))\n\nA named function used without parentheses is a value, so it can be stored, passed and called through a variable. An anonymous `fn(...) -> T \{ ... }` captures what it uses from the enclosing function: a `var` by reference, a `let` by value." })
+
+  push(s, Section { title: "Control flow", text: "`if`, `else if`, `else`, `while`, `for` over a range or over an array, `break` and `continue`. The end of a range is exclusive.\n\n    for i in 0..10 \{ print(i) }\n    for word in [\"a\", \"b\"] \{ print(word) }\n\n    var n = 0\n    while n < 5 \{\n      n = n + 1\n      if n == 3 \{ continue }\n      print(n)\n    }\n\n`and` / `or` / `not` are the same as `&&` / `||` / `!`. `if` is a statement, not an expression." })
+
+  push(s, Section { title: "Strings", text: "A string interpolates any int, float, bool or string expression inside braces, and `+` joins two strings.\n\n    let who = \"world\"\n    print(\"hello, \{who}, \{1 + 2} times\")\n    print(\"pi is \" + fmt(3.14159, 2))\n\nFloats print with six decimals; `fmt(x, digits)` gives the number of decimals you want. The escapes are `\\n`, `\\t`, `\\r`, `\\0`, `\\\"`, `\\\\` and `\\\{` for a literal brace." })
+
+  push(s, Section { title: "Arrays", text: "An array literal is written with brackets, indexes are checked at runtime, and `len`, `push` and `pop` are built in.\n\n    var xs = [3, 1, 4]\n    push(xs, 1)\n    print(len(xs), xs[0])\n    print(pop(xs))\n\nAn index outside the array stops the program with a line number rather than reading something else. `--unsafe` removes that check in the C backend and nothing else." })
+
+  push(s, Section { title: "Maps", text: "`map[K, V]` with `str` or `int` keys and any value type. There are no map literals and no `m[k]` indexing: the six built-ins are the whole surface.\n\n    let counts: map[str, int] = map_new()\n    for w in [\"star\", \"moon\", \"star\"] \{\n      map_set(counts, w, map_get(counts, w) + 1)\n    }\n    print(len(counts), map_get(counts, \"star\"), map_has(counts, \"moon\"))\n\nA missing key reads as the value type's zero, and the order of `map_keys` is not part of the language." })
+
+  push(s, Section { title: "Structs", text: "A struct is a named group of fields. Structs and arrays are references: passing one to a function shares it, and a field changes for everyone holding it.\n\n    struct Point \{ x: float, y: float }\n\n    let p = Point \{ x: 1.0, y: 2.0 }\n    p.x += 1.0\n    print(p.x, p.y)" })
+
+  push(s, Section { title: "Enums and match", text: "A variant may carry named fields, and `match` has to cover every variant or say `_`.\n\n    enum Shape \{ Circle(r: float), Rect(w: float, h: float), Point }\n\n    let s = Shape.Circle(2.0)\n    match s \{\n      Shape.Circle(r) => \{ print(\"circle\", r) },\n      Shape.Rect(w, h) => \{ print(\"rect\", w * h) },\n      Shape.Point => \{ print(\"point\") }\n    }\n\nA missing variant is a compile error that names it. Enum values are compared with `match`, not with `==`." })
+
+  push(s, Section { title: "Traits", text: "A trait is a set of method signatures, and an `impl` block has to implement all of them.\n\n    trait Shape \{\n      fn area(self) -> float;\n      fn label(self) -> str;\n    }\n\n    struct Circle \{ r: float }\n\n    impl Shape for Circle \{\n      fn area(self) -> float \{ return 3.14159265 * self.r * self.r }\n      fn label(self) -> str \{ return \"circle\" }\n    }\n\nA method call on a struct value is a direct call. When the value is held as the trait type, the call goes through a method table." })
+
+  push(s, Section { title: "Tests", text: "A test block is skipped by `run` and executed by `qalam test`.\n\n    test \"addition works\" \{\n      assert(1 + 1 == 2, \"one and one\")\n    }\n\n    qalam test fib.ql\n\n`assert(cond, msg)` stops the program with that message when the condition is false, on every backend." })
+
+  push(s, Section { title: "Async", text: "`async fn` returns a promise and `await` unwraps one. This runs on the JavaScript backend only; the C and WebAssembly backends refuse it with a clear error rather than doing something half-right.\n\n    async fn slow(n: int) -> int \{\n      await sleep(100)\n      return n * 2\n    }\n\n    let a = slow(1)\n    let b = slow(2)\n    print(await a, await b)\n\nStarting two calls before awaiting either runs them at the same time. A function that calls `ask` becomes async on its own." })
+
+  push(s, Section { title: "Errors", text: "A compile error gives a line number and a sentence: what was expected, what was found, and often which keyword to use instead. A runtime error (an index out of range, a division by zero, a failed assert) stops the program with exit code 1 on every backend.\n\n`qalam check file.ql` type checks without building anything, which is the fastest way to find a mistake." })
+
+  push(s, Section { title: "What is not there yet", text: "Version 0.1 is a working language with sharp edges, and these are the ones that matter:\n\n* No modules or imports: one file is one program.\n* No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.\n* Async exists on the JavaScript backend only.\n* The WebAssembly heap never frees: a program that allocates in a loop grows until it stops.\n* Ints are 64-bit natively and 53-bit exact in JavaScript, so results can differ above 2^53.\n* `len` and `substr` count code points on every target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one and an index can land inside one. There is no `index_of` and no string indexing.\n* The Windows and Android builds have been produced and checked, but not run on a real phone or a real Windows machine here.\n* Sound is mixed and tested, but has never been heard, because the machine that built it has no sound device.\n* Error messages are English only." })
+
+  return s
+}
+
+fn guide_html() -> str {
+  var out = ""
+  var n = 1
+  for sec in guide_sections() {
+    out = out + "<section id=\"s" + str(n) + "\">\n<h2>" + esc(sec.title) + "</h2>\n" + md(sec.text) + "</section>\n"
+    n = n + 1
+  }
+  return out
+}
+
+fn guide_text() -> str {
+  var out = ""
+  for sec in guide_sections() {
+    out = out + "\n# " + sec.title + "\n\n" + sec.text + "\n"
+  }
+  return out
+}
+
+# ---- pages ----------------------------------------------------------------
+fn setup_kb() -> str {
+  let kb = int((int(SETUP_BYTES) + 512) / 1024)
+  return str(kb)
+}
+
+fn hero() -> str {
+  var b = "<h1>Qalam</h1>\n"
+  b = b + "<p class=\"lede\">A small, statically typed language. One source file becomes a program for your own machine, a page that runs in any browser, or a standalone Windows .exe. No framework, and nothing to install beside it.</p>\n"
+  b = b + "<p class=\"release\">Version " + VERSION + ", the first release. The syntax and the built-in names in v" + VERSION + " are stable: anything added later comes in v1.1 or later.</p>\n"
+  b = b + "<div class=\"actions\">"
+  b = b + "<a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download for Windows<small>" + setup_kb() + " KB setup, Windows 10/11 x64</small></a>"
+  b = b + "<a class=\"btn ghost\" href=\"/docs/language.html\">Read the language</a>"
+  b = b + "</div>\n"
+  if len(SETUP_NOTE_SHORT) > 0 { b = b + "<div class=\"note warn\">" + SETUP_NOTE_SHORT + "</div>\n" }
+  b = b + "<div class=\"note\">Setup needs the internet once: it downloads the program the compiler runs on, about 87 MB, and refuses it unless its SHA-256 matches. No administrator rights, and nothing else has to be installed.</div>\n"
+  return b
+}
+
+fn sample_code() -> str {
+  var s = "fn fib(n: int) -> int \{\n"
+  s = s + "  if n < 2 \{ return n \}\n"
+  s = s + "  return fib(n - 1) + fib(n - 2)\n"
+  s = s + "\}\n\n"
+  s = s + "for i in 0..10 \{\n"
+  s = s + "  print(\"fib(\{i\}) = \{fib(i)\}\")\n"
+  s = s + "\}\n"
+  return s
+}
+
+fn targets_table() -> str {
+  var t = "<table><thead><tr><th>Target</th><th>Command</th><th>What you get</th></tr></thead><tbody>\n"
+  t = t + "<tr><td class=\"sig\">js</td><td class=\"sig\">--target js</td><td>JavaScript that runs in Node or in a page</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">c</td><td class=\"sig\">--target c</td><td>C source, built by gcc into a native program</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">wasm</td><td class=\"sig\">--target wasm</td><td>A WebAssembly module; with <code>--gui</code>, also one self-contained HTML page that runs it</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">windows</td><td class=\"sig\">--target windows</td><td>A standalone x86-64 .exe, with <code>--gui</code> a real window (the optional setup component installs the toolchain)</td></tr>\n"
+  t = t + "<tr><td class=\"sig\">android</td><td class=\"sig\">--target android</td><td>A signed APK whose code is the program (needs the Android NDK)</td></tr>\n"
+  t = t + "</tbody></table>\n"
+  return t
+}
+
+fn outputs_list() -> str {
+  var t = "<ul class=\"outputs\">\n"
+  t = t + "<li><b>A program for your own machine.</b> One file that runs on its own, with the runtime that comes with the compiler.</li>\n"
+  t = t + "<li><b>A page for any browser.</b> One self-contained file, canvas included when the program draws.</li>\n"
+  t = t + "<li><b>A standalone Windows .exe.</b> With a real window instead of a console, when the program draws.</li>\n"
+  t = t + "<li><b>An Android app.</b> A signed APK whose code is the program.</li>\n"
+  t = t + "<li><b>The generated source.</b> For when you want to read it, or build it with the toolchain you already have.</li>\n"
+  t = t + "</ul>\n"
+  return t
+}
+
+fn page_index() -> Page {
+  var b = hero()
+  b = b + "<pre><code>" + esc(sample_code()) + "</code></pre>\n"
+  b = b + md("Save that as `fib.ql` and run it with `qalam run fib.ql`. The same file makes any of these.\n\n# What you get\n\nOne file, five outputs. Every one of them comes from the same checked syntax tree, so the language you write does not change between them; which built-ins each output has is on the [built-ins page](/docs/builtins.html). The flag that picks each one is on the [command line page](/docs/cli.html).\n")
+  b = b + outputs_list()
+  b = b + md("# Why another language\n\nBecause the whole path is short enough to read. There is no package manager, no lock file, no build tool, no framework and no standard library to install: the compiler is a few thousand lines, the runtime comes with it, and a program is one file.\n\nBecause one program runs as a native binary, as a page in any browser, and as a single .exe, without being rewritten.\n\nBecause it says what it does. Every feature on this site is labelled with how far it has been checked, and the limits are on the language page, not discovered later.\n\n# Read next\n\n* [Install it on Windows](/install.html): what setup does, and what it needs.\n* [The language](/docs/language.html): types, functions, control flow, structs, enums, traits, closures, async.\n* [Every built-in](/docs/builtins.html): " + str(distinct_count(builtin_rows())) + " built-in names, with signatures, straight from the compiler.\n* [The command line](/docs/cli.html): the five commands and the five targets.\n* [for-ai](/for-ai.txt): the whole language in one plain-text file, for a model to read in one request.\n\nFor a model or a crawler: [llms.txt](/llms.txt) is the short version and [llms-full.txt](/llms-full.txt) is this whole reference as plain text.\n")
+  return Page { path: "index.html", title: "Qalam: a small, statically typed programming language", desc: "Qalam is a small statically typed programming language. One source file becomes a program for your machine, a page for any browser, or a standalone Windows .exe. Download the installer, read the language reference and every built-in.", body: b }
+}
+
+fn page_install() -> Page {
+  var b = "<h1>Install Qalam on Windows</h1>\n"
+  b = b + "<p class=\"lede\">One download, one setup program, and `qalam` works in a new terminal.</p>\n"
+  b = b + "<div class=\"actions\"><a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download the setup<small>" + setup_kb() + " KB</small></a></div>\n"
+  if len(SETUP_NOTE) > 0 { b = b + "<div class=\"note warn\">" + SETUP_NOTE + "</div>\n" }
+  b = b + "<div class=\"note\">Version " + VERSION + ", the first release.</div>\n"
+  b = b + md("The setup file is " + setup_kb() + " KB, and it holds two things: the language, and an optional compiler for .exe builds that you can tick while it runs.\n\n# What setup does\n\n* Copies the compiler, its runtime sources and the examples into `%LOCALAPPDATA%\\Programs\\Qalam`. That is 11 MB on disk, of which 9.7 MB is the assembler the compiler needs for one of its outputs.\n* Downloads the program the compiler runs on, 87 MB, and checks it against a SHA-256 that is compiled into the setup. If the file does not match, setup stops and installs nothing from it.\n* Adds that folder to your user PATH once, so `qalam` works from any terminal.\n* Writes an entry into Add or Remove Programs and an uninstaller beside the compiler.\n* Runs `qalam --version` before it touches your PATH, then runs the `qalam` command again once the PATH is set. If either one fails, setup stops with the exact output instead of leaving you with a broken install.\n\n# The optional compiler for .exe builds\n\nThe second box on the component page, unticked by default, installs the toolchain that turns a program into a Windows .exe.\n\n* 182 MB to download, 737 MB on disk, checked against a SHA-256 pinned in the setup.\n* It goes into `%USERPROFILE%\\.qalam\\toolchains`, your own folder: not on PATH, nothing system-wide. The compiler finds it there on its own.\n* If that download fails, setup says so and the rest is still installed and working. Run it again later with `%LOCALAPPDATA%\\Programs\\Qalam\\app\\scripts\\fetch-windows-toolchain.ps1`.\n\n# What a clean Windows 10 or 11 machine needs\n\n* Windows 10 or 11, 64-bit.\n* Windows PowerShell 5.1, which comes with Windows. Setup uses it to download and check what it installs.\n* Internet during setup: 87 MB for the runtime the compiler itself needs, and 182 MB more if you tick the compiler box.\n* About 120 MB of disk, or about 860 MB with the toolchain.\n* No administrator rights. Everything goes into your own user folder, and the only thing outside it is your own PATH variable.\n\nAfter setup, open a new terminal (an old one will not know the new PATH yet) and run:\n\n    qalam --version\n\n# What works straight away, and what does not\n\nStraight away, with nothing else installed:\n\n* A program that runs in a terminal, with `qalam run`.\n* One self-contained page that runs in any browser, canvas included when the program draws.\n* `qalam test` and `qalam check` for programs that need no native build.\n\nWith the compiler box ticked:\n\n* A standalone Windows .exe, and with `--gui` a real window instead of a console program.\n* The generated source, for the toolchain you already have, when you want to read it or ship it that way.\n\nNot there yet:\n\n* Android: a signed APK needs the Android SDK and NDK.\n* The media built-ins run ffmpeg, so they need ffmpeg on your PATH.\n\nOn the .exe itself: two of the examples were built with this release of the toolchain, a console program and a windowed one, and both came out as real Windows executables. They were not run on a Windows machine while this site was built, so the first .exe you build is the real test.\n\n# Uninstalling\n\nAdd or Remove Programs, or `%LOCALAPPDATA%\\Programs\\Qalam\\Uninstall.exe`. The uninstaller removes the PATH entry it added and the folder, and leaves everything else alone. The toolchain sits in `%USERPROFILE%\\.qalam\\toolchains`; delete that folder if you do not want it.\n\n# Linux and macOS\n\nThere is no installer for either yet. The [command line page](/docs/cli.html) shows how to run the compiler from a copy of the source, and `scripts/fetch-windows-toolchain.sh` fetches the same toolchain, so you can cross-build .exe files from Linux.")
+  return Page { path: "install.html", title: "Install Qalam on Windows", desc: "Download the Qalam setup for Windows 10 and 11: one file, no administrator rights, and qalam on your PATH. What setup does, what it needs, and what works before you add the optional compiler.", body: b }
+}
+
+fn page_cli() -> Page {
+  var b = "<h1>The command line</h1>\n<p class=\"lede\">Five commands and five targets. That is the whole interface.</p>\n"
+  b = b + "<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>\n"
+  b = b + "<tr><td class=\"sig\">qalam run file.ql</td><td>Compile and run. Uses gcc when it is there, the JavaScript backend when it is not.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">qalam build file.ql</td><td>Compile to a target and write the output, without running it.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">qalam test file.ql</td><td>Run the `test \"name\" \{ ... }` blocks in the file.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">qalam check file.ql</td><td>Type check only. Nothing is built or written.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">qalam pack file.ql</td><td>Write a wrapper project around a web build (Electron, Capacitor, or a PWA). The scaffolds exist; they have not been built.</td></tr>\n"
+  b = b + "</tbody></table>\n"
+  b = b + md("# Targets\n\n`qalam build file.ql --target <target> -o out`\n")
+  b = b + targets_table()
+  b = b + md("# Environment variables\n\nThe compiler reads these when it needs to find a toolchain or a device:\n\n* `" + ENVPREFIX + "_MINGW`: the directory holding the Windows cross compiler, instead of the one it fetched.\n* `" + ENVPREFIX + "_WINE`: a wine binary to run a built .exe with.\n* `" + ENVPREFIX + "_NDK`, `" + ENVPREFIX + "_BUILD_TOOLS`, `" + ENVPREFIX + "_ANDROID_JAR`: the Android SDK pieces.\n\nAnything the compiler fetches for you goes into `~/." + CMD + "/toolchains`: no variable moves it.\n\nThe older `QALAM_*` names are still read as temporary aliases, so a script written for the old name keeps working. They will be removed.\n")
+  b = b + md("# Flags that change the build\n\n* `--gui` gives a program the canvas: with `--target wasm` it also writes one self-contained HTML page, and with `--target windows` or `--target c` it opens a real window.\n* `--embed a.png,b.wav` puts files inside the executable as byte tables, so `image_load(\"a.png\")` finds them with no files beside the program.\n* `--unsafe` removes bounds and division checks in the C backend. Nothing else changes.\n* `--no-gc` builds the native program without the garbage collector: nothing is freed until it exits.\n* `--no-opt` turns off the C backend's optimizer passes.\n\n# Examples\n\n    qalam run examples/hello.ql\n    qalam build examples/fib.ql --target c -o fib && gcc -O2 fib.c -o fib -lm\n    qalam build examples/starcatch_web.ql --target wasm --gui -o sc.wasm\n    qalam build examples/starcatch.ql --target windows --gui --embed examples/assets/hero.png,examples/assets/blip.wav -o starcatch.exe\n    qalam test examples/tests_demo.ql")
+  return Page { path: "docs/cli.html", title: "Qalam command line: run, build, test, check, pack", desc: "The five Qalam commands and the five targets, with the flags that change a build: --gui, --embed, --unsafe, --no-gc and --no-opt.", body: b }
+}
+
+fn page_language() -> Page {
+  var b = "<h1>The language</h1>\n<p class=\"lede\">Everything Qalam has, in the order you would meet it. Version " + VERSION + ".</p>\n"
+  b = b + guide_html()
+  return Page { path: "docs/language.html", title: "Qalam language reference", desc: "The Qalam language in full: types, let and var, functions and generics, control flow, strings, arrays, maps, structs, enums, traits, tests, async, errors, and what is not there yet.", body: b }
+}
+
+fn page_builtwith() -> Page {
+  var b = "<h1>Built with " + NAME + "</h1>\n"
+  b = b + "<p class=\"lede\">Programs that exist in the language, and the file behind every claim. Nothing on this page is a plan.</p>\n"
+
+  b = b + md("# This site\n\nEvery page here, and llms.txt, llms-full.txt, sitemap.xml and robots.txt, is written by one program in " + NAME + ". That program is compiled by " + CMD + " and run natively, because file_write is a native-only built-in. It reads the compiler's own tables to fill the built-ins page, so the count there is computed at build time and not typed. If the generator fails, this site does not build.\n\nSource: the generator is published verbatim at [/built-with/site-generator.txt](/built-with/site-generator.txt).\n")
+
+  b = b + md("# A pixel scene renderer\n\n`media/rig/pixels.avk` computes every pixel of a dusk scene in the language: a sky gradient, a low sun with falloff, a shaded sphere, and two parallax ridges. No drawing calls and no window: it writes each frame as a PNG and then joins them with ffmpeg. 320x180, 30 frames.\n\n`media/rig/bench.avk` is the same scene at 1280x720 and 1920x1080, written to measure what pixel work costs.\n\nMeasured with `clock()` inside the program around the frame loop, covering the computation of every pixel and the PNG write, not shell wall clock. One vCPU of an Intel Xeon Platinum 8375C at 2.90 GHz, 1 GB RAM, Linux container:\n")
+  b = b + "<table><tr><th>Scene</th><th>Frames</th><th>Total</th><th>Per frame</th></tr>\n"
+  b = b + "<tr><td>320x180</td><td>30</td><td>0.296 s</td><td>9.9 ms</td></tr>\n"
+  b = b + "<tr><td>1280x720</td><td>4</td><td>0.450 s</td><td>112.6 ms</td></tr>\n"
+  b = b + "<tr><td>1920x1080</td><td>3</td><td>0.753 s</td><td>251.0 ms</td></tr>\n</table>\n"
+  b = b + md("Run again here on two vCPUs, same programs: the 320x180 scene, 30 frames, 0.45 s of wall clock including process start.\n\nWhat those numbers are not: they are offline render cost, not live playback. They say nothing about drawing at 1080p in a live window, and nothing about a GPU or other hardware.\n")
+  b = b + "<img src=\"/media/scene.png\" width=\"320\" height=\"180\" alt=\"A dusk scene rendered by pixels.avk: sky gradient, sun, shaded sphere and two ridges\">\n"
+  b = b + "<p class=\"cap\">One frame written by pixels.avk.</p>\n"
+
+  b = b + md("# A 15 second film\n\n`examples/film.avk` is a 15 second short at 1280x720 and 30 fps: 450 frames, every pixel and every audio sample made by the program, with ffmpeg only encoding. Rendered here: 450 frames in 45 seconds of wall clock on two vCPUs, about 100 ms a frame, and 1.2 GB of PPM frames before encoding.\n")
+  b = b + "<img src=\"/media/film-frame.png\" width=\"640\" height=\"360\" alt=\"Frame 150 of the film: two figures on a coloured background\">\n"
+  b = b + "<p class=\"cap\">Frame 150 of the 450, written by film.avk.</p>\n"
+  b = b + md("The audio samples are generated by the program and encoded by ffmpeg. Nobody has heard that track through a sound card: playback through waveOut is compiled, not tested.\n")
+
+  b = b + md("# A jointed rig\n\n`media/rig/parts.avk` draws the body parts pixel by pixel, each one a capsule shaded like a lit cylinder, and writes them as PNGs, so the whole asset pipeline is in the language: no image editor, no borrowed sprite.\n\n`media/rig/rig.avk` declares the joints as a struct array, computes world angles and origins by forward kinematics in the language, and draws each part with image_draw_rot. Eight joints, eight parts from six PNGs.\n\n`media/rig/rot_test.avk` settles which way image_draw_rot turns by drawing one part at 0, 45 and 90 degrees and reading the pixels, so the drawing convention is measured rather than assumed.\n")
+  b = b + "<img src=\"/media/rig.png\" width=\"480\" height=\"400\" alt=\"A figure of eight shaded parts, with visible joint discs, on a black background\">\n"
+  b = b + "<p class=\"cap\">One frame of rig.avk, rendered by that program.</p>\n"
+  b = b + md("What it is not: a finished figure. Flat shaded capsules, the joint discs are visible, no hands, feet, skin or cloth, no walk cycle, and it is 480x400. image_draw_rot is a native-only built-in.\n")
+
+  b = b + md("# The language's own test suite\n\n295 checks, 0 failures at this commit: core 84 (the same programs on the C backend and the JavaScript backend, output compared byte for byte), wasm 31, opt 25, async 6, gui 74 (offscreen pixel checks plus a real Win32 window, arrow keys, pointer and fullscreen under wine), windows 60 (cross compiled .exe files, PE headers, system-only imports, each one run under wine with matching output), and android 15 (the APK built and inspected). Plus a stress run that passes and prints no count.\n\nThe tests live in `tests/`; `tests/run.js` is the core runner.\n")
+
+  b = b + md("# The limits this page is under\n\n* The APK has never run on a device or an emulator. It builds and its 15 checks pass, and that is all.\n* No part of this has run on a real Windows machine: the window tests run under wine.\n* Audio playback through a sound card has not been tested.\n* The render numbers are offline render cost on one small machine. There is no comparison with another language here, and nothing about who uses this one.\n")
+
+  return Page { path: "built-with.html", title: "Built with " + NAME + ": the programs, and the file behind each one", desc: "What has actually been written in " + NAME + ": this site's own generator, a pixel scene renderer with measured frame times, a 15 second film, a jointed rig, and the test suite, each one named by file.", body: b }
+}
+
+fn page_builtins(rows: [str]) -> Page {
+  var b = "<h1>Built-ins</h1>\n"
+  b = b + builtins_html(rows)
+  return Page { path: "docs/builtins.html", title: "Qalam built-ins reference: every built-in with its signature", desc: "Every Qalam built-in with its signature and what it does, grouped by core, canvas, native window, files, media and AI calls.", body: b }
+}
+
+# ---- the plain-text files -------------------------------------------------
+fn llms_txt() -> str {
+  var s = "# Qalam\n\n"
+  s = s + "> Qalam is a small, statically typed programming language. One source file compiles to C, to JavaScript and to WebAssembly. Version " + VERSION + ". The compiler is a few thousand lines of JavaScript; the runtime is C that ships with it. There is no package manager, no framework and no standard library to install.\n\n"
+  s = s + "Key facts: `.ql` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int \{ ... }`; strings interpolate with `\"text \{expr}\"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the JavaScript backend only. Targets: js, c, wasm, windows, android. Commands: run, build, test, check, pack.\n\n"
+  s = s + "## Reference\n\n"
+  s = s + "* [The language](" + BASE + "/docs/language.html): the full language reference in one page.\n"
+  s = s + "* [Built-ins](" + BASE + "/docs/builtins.html): all " + str(distinct_count(builtin_rows())) + " built-in names with signatures.\n"
+  s = s + "* [Command line](" + BASE + "/docs/cli.html): the five commands, the five targets, and the flags.\n"
+  s = s + "* [for-ai](" + BASE + "/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write " + NAME + ".\n"
+  s = s + "* [Install](" + BASE + "/install.html): the Windows setup and what it needs.\n"
+  s = s + "* [Built with " + NAME + "](" + BASE + "/built-with.html): what has actually been built in the language, each claim named by file.\n"
+  s = s + "* [llms-full.txt](" + BASE + "/llms-full.txt): this whole reference as plain text, no HTML.\n\n"
+  s = s + "## Download\n\n"
+  s = s + "* [The Windows setup](" + BASE + "/download/" + SETUP_FILE + "): the Windows 10/11 x64 installer, " + setup_kb() + " KB."
+  if len(SETUP_NOTE_SHORT) > 0 { s = s + " This build predates the " + VERSION + " release and installs the command as @@OLDCMD@@." }
+  s = s + "\n"
+  return s
+}
+
+fn llms_full(rows: [str]) -> str {
+  var s = NAMEUPPER + " " + VERSION + ": COMPLETE LANGUAGE REFERENCE\n"
+  s = s + "Generated by the language's own site generator from the compiler's tables.\n"
+  s = s + "Source commit " + COMMIT + ". Site: " + BASE + "/\n"
+  s = s + "\nThe model-facing document is " + BASE + "/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.\n"
+  s = s + "\nQalam is a small, statically typed language. One source file compiles to C, to JavaScript and to WebAssembly. No package manager, no build tool, no framework, no standard library to install.\n"
+  s = s + guide_text()
+  s = s + "\n# Command line\n\n"
+  s = s + "    qalam run   file.ql [--js]        compile and run; gcc when present, JavaScript when not\n"
+  s = s + "    qalam build file.ql --target c|js|wasm|windows|android [-o out]\n"
+  s = s + "    qalam test  file.ql               run the test blocks\n"
+  s = s + "    qalam check file.ql               type check only\n"
+  s = s + "    qalam pack  file.ql --to windows|android|pwa [-o dir]   wrapper scaffold\n"
+  s = s + "\nFlags: --gui (canvas, and a self-contained HTML page for wasm), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.\n"
+  s = s + "\n# Built-ins\n"
+  s = s + builtins_text(rows)
+  s = s + "\n# Installing\n\n"
+  s = s + "Windows 10/11 x64: run the setup (" + setup_kb() + " KB). It installs to %LOCALAPPDATA%\\Programs\\Qalam, fetches node.exe 22.23.5 (87 MB) and checks its SHA-256, adds the folder to the user PATH, and runs qalam --version to prove the install. Needs PowerShell (built into Windows) and internet during setup. No administrator rights. 11 MB on disk.\n\n"
+  s = s + "Without a C toolchain, the js, wasm and html targets work. The c and windows targets need a mingw-w64 compiler: the Windows setup installs one if you tick the box, and `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.qalam/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.\n"
+  return s
+}
+
+fn robots_txt() -> str {
+  var s = "User-agent: *\nAllow: /\n\n"
+  s = s + "User-agent: GPTBot\nAllow: /\n\n"
+  s = s + "User-agent: ClaudeBot\nAllow: /\n\n"
+  s = s + "User-agent: Google-Extended\nAllow: /\n\n"
+  s = s + "User-agent: PerplexityBot\nAllow: /\n\n"
+  s = s + "Sitemap: " + BASE + "/sitemap.xml\n"
+  return s
+}
+
+fn sitemap_xml() -> str {
+  var s = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+  s = s + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+  s = s + "  <url><loc>" + BASE + "/</loc><priority>1.0</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/install.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/language.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/builtins.html</loc><priority>0.8</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/cli.html</loc><priority>0.7</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/built-with.html</loc><priority>0.8</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/for-ai.txt</loc><priority>0.9</priority></url>\n"
+
+  s = s + "  <url><loc>" + BASE + "/llms.txt</loc><priority>0.6</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/llms-full.txt</loc><priority>0.6</priority></url>\n"
+  s = s + "</urlset>\n"
+  return s
+}
+
+# ---- main -----------------------------------------------------------------
+fn builtin_rows() -> [str] {
+  return split_lines(file_read("site/builtins.txt"))
+}
+
+fn main() {
+  fill_core()
+  fill_desc()
+  let rows = builtin_rows()
+  print("builtins read: " + str(distinct_count(rows)) + " names in " + str(row_count(rows)) + " rows; per target " + target_sizes(rows))
+  let missing = doc_check(rows)
+  if missing > 0 {
+    print("BUILD FAILED: " + str(missing) + " built-ins have no description")
+    exit(1)
+  }
+
+  write_page(page_index())
+  write_page(page_install())
+  write_page(page_cli())
+  write_page(page_builtwith())
+  write_page(page_language())
+  write_page(page_builtins(rows))
+
+  let css = file_read("site/style.css")
+  file_write("site/out/style.css", css)
+  print("  style.css  " + str(len(css)) + " bytes")
+
+  if file_exists(AI_SPEC) {
+    let spec = file_read(AI_SPEC)
+    write_text("site/out/for-ai", spec)
+    write_text("site/out/for-ai.txt", spec)
+  } else {
+    print("  (no " + AI_SPEC + ": /for-ai not written)")
+  }
+  write_text("site/out/llms.txt", llms_txt())
+  write_text("site/out/llms-full.txt", llms_full(rows))
+  write_text("site/out/robots.txt", robots_txt())
+  write_text("site/out/sitemap.xml", sitemap_xml())
+}
+
+main()
