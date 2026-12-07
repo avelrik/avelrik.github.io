@@ -842,7 +842,7 @@ fn outputs_list() -> str {
 # muted, loop and playsinline are attributes the browser honours on their own.
 fn promo_block() -> str {
   if len(PROMO) == 0 { return "" }
-  var b = "<section class=\"promo\">\n"
+  var b = "<section class=\"promo\" id=\"film\">\n"
   b = b + "<video autoplay controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.png\" aria-label=\"" + NAME + " promo film, starts muted, unmute it in the player\">\n"
   b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\">\n"
   b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
