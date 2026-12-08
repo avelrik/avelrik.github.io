@@ -59,6 +59,13 @@ Newest first. Each entry says what changed, where, and the reason.
 
 - New page gallery.html with 507 model pictures as real PNG files under `models/`, generated from the published model listing by a script, with a footer saying so. Reason: the pictures previously lived on a host that carries a name of ours, and a visitor to this site must never see it. `models.html` links to the gallery.
 
+## 1.3.3 and 1.3.4: docs drift, and the check for it
+
+- docs/spec.html is hand-maintained against the tarball's docs/SPEC.md and had fallen behind: it lacked split, chars, bytes_of, chr and ord, the rounding rule, the CRLF contract (a CRLF file yields a trailing \r on every line, lines() does not strip it, str_lines() does) and, at 1.3.4, the Field defaults section. All four are now on the page, and the 1.3.4 section landed in the same push as the release rather than after it.
+- `scripts/check-docs.mjs` compares the page's built-in list against SPEC.md's in both directions: a name the page carries that SPEC.md never mentions, and a name in SPEC.md's built-in list the page does not carry. Fenced blocks and <pre> blocks are stripped before matching, because their backticks pair with the inline ones and swallow whole sections. check-version.sh runs it before the release check and prints its own line, so a doc drift is visibly a different fault from a wrong binary.
+- The page's own spec list and SPEC.md's list are compared, not the compiler. SPEC.md still omits tan, asin, acos and atan2 from its built-in list although the compiler has them, which is why docs/builtins.html and the site are ahead of the tarball there. A drift between the compiler and SPEC.md needs the compiler's own table and is not covered yet.
+- The 1.3.4 behaviour change is documented where a reader will meet it: the changelog entry leads with the unset material and assemble() refusing it, docs/3d.html says it beside the paint rules, and llms-full.txt and for-ai.txt carry both the field-default rule and the unset rule.
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.
