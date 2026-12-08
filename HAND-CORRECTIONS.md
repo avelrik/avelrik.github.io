@@ -67,10 +67,17 @@ Newest first. Each entry says what changed, where, and the reason.
 - The drift check now compares three lists: SPEC.md in the tarball, docs/spec.html and docs/builtins.html. It found three real site faults, all fixed: docs/spec.html was missing tan, asin, acos and atan2; docs/builtins.html had no rows for download_text or download_bytes, which SPEC.md documents; and sleep sat in the reference's Core table while being page-target only, so it moved to the Canvas section. Its success path had never run until 1.3.5, and the first time it passed it crashed on a stale field name, which is the same lesson as the bundle: exercise the green path too.
 - The 1.3.4 behaviour change is documented where a reader will meet it: the changelog entry leads with the unset material and assemble() refusing it, docs/3d.html says it beside the paint rules, and llms-full.txt and for-ai.txt carry both the field-default rule and the unset rule.
 
+## Check sweep (2026-12-09)
+
+- Every branch of `check-version.sh` and `scripts/check-docs.mjs` was made to run on purpose, in scratch copies of the tree: green paths on the 1.3.5 tree, red paths with one thing broken per copy. The result is `CHECKS.md`, one line per branch with the date it ran.
+- Three faults the sweep found, fixed in the same commit. A failed byte check fell through to the pass line, so a red run printed "release check FAILED" and "release check passed" one after the other. A doc check that could not run (an unreadable page) exited 0, so a page the check never read looked like agreement; it now exits 2. And a file named on download.html that the release does not serve was reported as "could not fetch" with exit 2, which reads as a network problem rather than a wrong name; a 404 or 410 is now a fault, exit 1, and a dead connection stays exit 2.
+- Nothing in the live tree was broken to test a red path. The one branch still unexercised is the live bundle 404, which would need the site to stop serving `compiler-bundle.js`; the fetch classification it depends on was tested directly instead (a missing path returns 404, a real one 200).
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.
 - No company or product name of ours appears on any page, in any string, at any line.
 - Every number on a page (sizes, hashes, counts, test counts) is measured from a file that exists, and the method is named next to it.
+- `CHECKS.md` lists every branch of the two check programs and the date each path was last made to run. A check that has never gone red is not yet a check.
 - Run `sh check-version.sh` before every push and put its passing line in the release report verbatim ("release check passed for X: bundle built, served and published, tarball and setup assets match"). It exits 0 when everything matched, 1 on a mismatch with both sides printed, and 2 when it could not run; a missing tarball is never a silent pass.
 - Historical text stays historical: changelog entries and "republished at tag v1.1.0" pages keep their own versions. Only the site's current version moves.

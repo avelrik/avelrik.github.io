@@ -59,12 +59,22 @@ node scripts/check-docs.mjs "$src/docs/SPEC.md" docs/spec.html docs/builtins.htm
 case "$docbad" in
   0) ;;
   1) echo "doc check FAILED for $v"; docfail=1 ;;
-  *) echo "doc check NOT run for $v (exit $docbad)" ;;
+  *) echo "doc check NOT run for $v (exit $docbad)"; docunrun=1 ;;
 esac
 
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 size() { wc -c < "$1" | tr -d ' '; }
-get() { curl -fsSL --max-time 180 -o "$2" "$1"; }
+# get <url> <file>: 0 fetched, 1 the server does not have it (404/410), 2 could not
+# reach it. A 404 is a fault in the page or in the release - a name that nothing
+# serves - and must not be reported as a check that could not run.
+get() {
+  code=$(curl -sSL --max-time 180 -o "$2" -w '%{http_code}' "$1" 2>/dev/null) || code=000
+  case "$code" in
+    2??) return 0 ;;
+    404|410) return 1 ;;
+    *) return 2 ;;
+  esac
+}
 
 bad=0
 neterr=0
@@ -78,13 +88,16 @@ if [ "$(sum compiler-bundle.js)" != "$want" ]; then
 fi
 
 # the bundle the site serves must be that same bundle
-if get "https://avelrik.github.io/compiler-bundle.js?cb=$(date +%s)" "$tmp/live.js"; then
+lrc=0; get "https://avelrik.github.io/compiler-bundle.js?cb=$(date +%s)" "$tmp/live.js" || lrc=$?
+if [ "$lrc" = "0" ]; then
   if [ "$(sum "$tmp/live.js")" != "$want" ]; then
     echo "the live compiler-bundle.js is not the bundle built from $(basename "$tb")"
     echo "  live $(sum "$tmp/live.js") $(size "$tmp/live.js") bytes"
     echo "  built $want $(size "$tmp/bundle.js") bytes"
     bad=1
   fi
+elif [ "$lrc" = "1" ]; then
+  echo "the site does not serve compiler-bundle.js (404)"; bad=1
 else
   echo "could not fetch the live compiler-bundle.js"; neterr=1
 fi
@@ -108,11 +121,14 @@ rel="https://github.com/avelrik/avelrik.github.io/releases/download/v$v"
 for pair in "$tgz_name:$tb_sum" "$exe_name:$page_exe_sum"; do
   name=${pair%%:*}; want_sum=${pair##*:}
   [ -n "$name" ] || continue
-  if get "$rel/$name" "$tmp/$name"; then
+  rrc=0; get "$rel/$name" "$tmp/$name" || rrc=$?
+  if [ "$rrc" = "0" ]; then
     got=$(sum "$tmp/$name")
     if [ "$got" != "$want_sum" ]; then
       echo "release asset $name does not match: got $got, expected $want_sum"; bad=1
     fi
+  elif [ "$rrc" = "1" ]; then
+    echo "the v$v release does not serve $name (404), though download.html links it"; bad=1
   else
     echo "could not fetch $rel/$name"; neterr=1
   fi
@@ -122,7 +138,8 @@ if [ -n "$exe_name" ] && [ -f "$tmp/$exe_name" ] && [ "$(size "$tmp/$exe_name")"
 fi
 
 # the bundle asset, named by the release page rather than guessed
-if get "https://github.com/avelrik/avelrik.github.io/releases/expanded_assets/v$v" "$tmp/assets.html"; then
+arc=0; get "https://github.com/avelrik/avelrik.github.io/releases/expanded_assets/v$v" "$tmp/assets.html" || arc=$?
+if [ "$arc" = "0" ]; then
   bundle_name=$(grep -o 'compiler-bundle-[0-9a-f]*\.js' "$tmp/assets.html" | head -1)
   listed=$(grep -o '[A-Za-z0-9._-]*\.\(tgz\|exe\|js\)' "$tmp/assets.html" | sort -u | tr '\n' ' ')
   for want_name in "$tgz_name" "$exe_name"; do
@@ -131,18 +148,29 @@ if get "https://github.com/avelrik/avelrik.github.io/releases/expanded_assets/v$
   done
   if [ -z "$bundle_name" ]; then
     echo "the v$v release lists no compiler-bundle asset"; bad=1
-  elif get "$rel/$bundle_name" "$tmp/$bundle_name"; then
-    if [ "$(sum "$tmp/$bundle_name")" != "$want" ]; then
-      echo "release asset $bundle_name is not the bundle built from $(basename "$tb")"; bad=1
-    fi
   else
-    echo "could not fetch $rel/$bundle_name"; neterr=1
+    brc=0; get "$rel/$bundle_name" "$tmp/$bundle_name" || brc=$?
+    if [ "$brc" = "0" ]; then
+      if [ "$(sum "$tmp/$bundle_name")" != "$want" ]; then
+        echo "release asset $bundle_name is not the bundle built from $(basename "$tb")"; bad=1
+      fi
+    elif [ "$brc" = "1" ]; then
+      echo "the v$v release does not serve $bundle_name (404)"; bad=1
+    else
+      echo "could not fetch $rel/$bundle_name"; neterr=1
+    fi
   fi
+elif [ "$arc" = "1" ]; then
+  echo "the v$v release page is not there (404)"; bad=1
 else
   echo "could not fetch the v$v release asset list"; neterr=1
 fi
 
-if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; docfail=1; fi
+# The release result is printed before any doc verdict, so a doc failure never
+# leaves the byte check's outcome unsaid. A failed byte check exits here: it used
+# to fall through and print the passing line over its own failure.
+if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
 echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
+if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
