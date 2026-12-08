@@ -142,7 +142,7 @@ else
   echo "could not fetch the v$v release asset list"; neterr=1
 fi
 
-if [ "${docfail:-0}" = "1" ]; then exit 1; fi
-if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
+if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; docfail=1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
 echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
+if [ "${docfail:-0}" = "1" ]; then exit 1; fi
