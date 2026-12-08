@@ -51,8 +51,8 @@
 <pre><code>avelrik run fib.avk</code></pre>
 <p>The same file can be built instead of run:</p>
 <pre><code>avelrik build fib.avk --target native -o fib
-avelrik build fib.avk --target page -o fib.page &amp;&amp; node fib.page
-avelrik build fib.avk --target module -o fib.module</code></pre>
+avelrik build fib.avk --target js -o fib.js &amp;&amp; node fib.js
+avelrik build fib.avk --target wasm -o fib.wasm</code></pre>
 <p><code>avelrik run</code> does the compile and the run in one step: it uses the system compiler when it is there and the page backend when it is not.</p>
 </section>
 <section id="s3">

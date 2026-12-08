@@ -2,7 +2,7 @@
 
 > Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version 1.2.3. The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.
 
-Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: page, source, native, module, web, windows and android. Commands: run, build, test, check, pack.
+Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: js, c, web, wasm, native, windows and android. Commands: run, build, test, check, pack.
 
 ## Reference
 
@@ -11,7 +11,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [3D methods](https://avelrik.github.io/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.
 * [The model library](https://avelrik.github.io/models.html): 507 builders in eight families, the call for each, and the variants.
 * [The model gallery](https://avelrik.github.io/gallery.html): 507 pictures, one for every builder, each a PNG the library's own renderer wrote from that builder's mesh.
-* [Built-ins](https://avelrik.github.io/docs/builtins.html): all 110 built-in names with signatures.
+* [Built-ins](https://avelrik.github.io/docs/builtins.html): all 119 built-in names with signatures.
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
 * [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
 * [Install](https://avelrik.github.io/install.html): the Windows setup and what it needs.

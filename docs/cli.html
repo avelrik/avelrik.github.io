@@ -40,9 +40,9 @@
 <h2>Targets</h2>
 <p><code>avelrik build file.avk --target &lt;target&gt; -o out</code></p>
 <table><thead><tr><th>Target</th><th>Command</th><th>What you get</th></tr></thead><tbody>
-<tr><td class="sig">page</td><td class="sig">--target page</td><td>a program that runs in Node or in any browser</td></tr>
-<tr><td class="sig">source</td><td class="sig">--target source</td><td>the generated source, written to the file you name</td></tr>
-<tr><td class="sig">module</td><td class="sig">--target module</td><td>a module for the browser; with <code>--gui</code>, also one self-contained HTML page that runs it</td></tr>
+<tr><td class="sig">js</td><td class="sig">--target js</td><td>a program that runs in Node or in any browser</td></tr>
+<tr><td class="sig">c</td><td class="sig">--target c</td><td>the generated source, written to the file you name</td></tr>
+<tr><td class="sig">wasm</td><td class="sig">--target wasm</td><td>a module for the browser; with <code>--gui</code>, also one self-contained HTML page that runs it</td></tr>
 <tr><td class="sig">native</td><td class="sig">--target native</td><td>a standalone program for this machine, built by the system compiler in one step</td></tr>
 <tr><td class="sig">web</td><td class="sig">--target web</td><td>one self-contained HTML page: the program, the host and the canvas inlined</td></tr>
 <tr><td class="sig">windows</td><td class="sig">--target windows</td><td>A standalone x86-64 .exe, with <code>--gui</code> a real window (the optional setup component installs the toolchain)</td></tr>
@@ -58,7 +58,7 @@
 <p>Anything the compiler fetches for you goes into <code>~/.avelrik/toolchains</code>: no variable moves it.</p>
 <h2>Flags that change the build</h2>
 <ul>
-<li><code>--gui</code> gives a program the canvas: with <code>--target module</code> it also writes one self-contained HTML page, and with <code>--target windows</code> or <code>--target source</code> it opens a real window.</li>
+<li><code>--gui</code> gives a program the canvas: with <code>--target wasm</code> it also writes one self-contained HTML page, and with <code>--target windows</code> or <code>--target c</code> it opens a real window.</li>
 <li><code>--embed a.png,b.wav</code> puts files inside the executable as byte tables, so <code>image_load("a.png")</code> finds them with no files beside the program.</li>
 <li><code>--unsafe</code> removes bounds and division checks in the native backend. Nothing else changes.</li>
 <li><code>--no-gc</code> builds the native program without the garbage collector: nothing is freed until it exits.</li>
@@ -67,8 +67,8 @@
 <h2>Examples</h2>
 <pre><code>avelrik run examples/hello.avk
 avelrik build examples/fib.avk --target native -o fib
-avelrik build examples/starcatch_web.avk --target module --gui -o sc.module
-avelrik build examples/starcatch.avk --target windows --gui --embed examples/assets/hero.png,examples/assets/blip.wav -o starcatch.exe
+avelrik build examples/starcatch_web.avk --target wasm --gui -o sc.wasm
+avelrik build examples/starcatch.avk --target windows --gui --embed examples/assets/beep.wav,examples/assets/blip.wav -o starcatch.exe
 avelrik test examples/tests_demo.avk</code></pre>
 
 </main>
