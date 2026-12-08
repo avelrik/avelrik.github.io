@@ -503,12 +503,36 @@ A complete program that compiles as it stands:
 
 # Running Avelrik over HTTP
 
-POST https://splendorous-pixie-7b7674.netlify.app/run with {"code": "<program>"} and the
-answer is JSON: image (base64 PNG or null), stdout, error, width, height, compile_ms.
-POST /save with the same body to keep it: you get id, url, png_url. GET /run/<id> is the
-PNG, /run/<id>?text=1 is the printed text, /run/<id>?format=json is the JSON again.
-Limits: 64 KB of source, 8 s, 64 KB of stdout, 384 MB of memory, 120 frames, 2,000,000
-pixels, 4 MB image, 30 requests a minute per IP. Faces count from 1. save_frame returns
-the first saved image. video_from_frames needs a %d pattern and does not work through the
-API. Name the module with use before you call it: use model, use shape, use sky, use film,
-use str, use models(g_name).
+GET is the whole route, and it is the one to use from a link, a chat, or anything that
+can only fetch a URL.
+
+GET https://splendorous-pixie-7b7674.netlify.app/run?code=<program>&format=png
+  code is the program, URL-encoded. It may also be plain base64url, or z:<base64url of
+  the raw-deflate of the program>, which is what the site's Share button makes. Either
+  way, URL-encode the whole value.
+  &format=png answers with the PNG itself: 200, image/png.
+  without &format=png the answer is JSON: image (base64 PNG or null), stdout, error,
+  width, height, compile_ms.
+  &text=1 answers with just the printed text, as text/plain.
+GET /run?src=<url of a .avk file> runs a program that is already on the web.
+GET /save?code=<program> keeps the run and answers {id, url, png_url, stdout, error,
+width, height}.
+GET /run/<id> is the PNG, /run/<id>.png the same file, ?text=1 the text,
+?format=json the JSON.
+GET /health says what is running: the Avelrik version, the engine, the limits and the
+route list.
+
+POST, when the client can:
+POST /run with {"code": "<program>"} answers the same JSON as GET without &format.
+POST /save with the same body answers id, url, png_url.
+
+Limits, from /health: 64 KB of source, 8 s of running, 64 KB of printed output, 384 MB
+of memory, 120 frames, a canvas of 1600x1600 and 2,000,000 pixels, a 4 MB image, a
+256 KB request body. 30 POST and 120 GET a minute per IP address, 240 a minute per
+instance.
+
+Rules that save a failed run: faces count from 1. save_frame returns the first picture
+the program saved, and a drawing comes back as an image either way.
+video_from_frames needs a %d pattern in the name and does not work through this route.
+Name the module before you call it: use model, use shape, use sky, use film, use str,
+use models(g_name).

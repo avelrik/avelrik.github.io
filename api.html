@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik over HTTP: POST a program, get the picture back</title>
-<meta name="description" content="Run an Avelrik program over HTTP: POST the source to /run and get a PNG, the printed output and any error, with the limits and the four rules that save a failed run.">
+<title>Avelrik over HTTP: put a program in a link, get the picture back</title>
+<meta name="description" content="Run an Avelrik program with a plain GET: the source goes in the URL and the answer is the PNG itself, with the limits, the JSON form, the POST form and the rules that save a failed run.">
 <link rel="canonical" href="https://avelrik.github.io/api.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik over HTTP: POST a program, get the picture back">
-<meta property="og:description" content="Run an Avelrik program over HTTP: POST the source to /run and get a PNG, the printed output and any error, with the limits and the four rules that save a failed run.">
+<meta property="og:title" content="Avelrik over HTTP: put a program in a link, get the picture back">
+<meta property="og:description" content="Run an Avelrik program with a plain GET: the source goes in the URL and the answer is the PNG itself, with the limits, the JSON form, the POST form and the rules that save a failed run.">
 <meta property="og:url" content="https://avelrik.github.io/api.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -17,69 +17,52 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Avelrik over HTTP: POST a program, get the picture back">
-<meta name="twitter:description" content="Run an Avelrik program over HTTP: POST the source to /run and get a PNG, the printed output and any error, with the limits and the four rules that save a failed run.">
+<meta name="twitter:title" content="Avelrik over HTTP: put a program in a link, get the picture back">
+<meta name="twitter:description" content="Run an Avelrik program with a plain GET: the source goes in the URL and the answer is the PNG itself, with the limits, the JSON form, the POST form and the rules that save a failed run.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=e844fcdb507c">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik over HTTP: POST a program, get the picture back","description":"Run an Avelrik program over HTTP: POST the source to /run and get a PNG, the printed output and any error, with the limits and the four rules that save a failed run.","url":"https://avelrik.github.io/api.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik over HTTP: put a program in a link, get the picture back","description":"Run an Avelrik program with a plain GET: the source goes in the URL and the answer is the PNG itself, with the limits, the JSON form, the POST form and the rules that save a failed run.","url":"https://avelrik.github.io/api.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a></div></details><a href="/download.html" aria-current="page">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Avelrik over HTTP</h1>
-<p class="lede">One endpoint that takes a program and hands back what it made: the picture as a PNG, whatever it printed, and the error if it failed. No account, no key, nothing to install.</p>
+<p class="lede">A program goes in the URL and the picture comes back in the answer. One GET, no account, no key, nothing to install, and it works anywhere that can open a link.</p>
 
 <h2>The base URL</h2>
 <pre><code>https://splendorous-pixie-7b7674.netlify.app</code></pre>
 
-<h2>Run a program</h2>
-<pre><code>curl -s -X POST https://splendorous-pixie-7b7674.netlify.app/run \
-  -H 'Content-Type: application/json' \
-  -d '{"code":"canvas(120, 80)\nfill(\"orange\")\nrect(10.0, 10.0, 100.0, 60.0)\nprint(\"drawn\")"}'
-</code></pre>
-<p>The answer is JSON:</p>
-<pre><code>{"image": "iVBORw0KGgo...", "stdout": "drawn\n", "error": null, "width": 120, "height": 80, "compile_ms": 1}
-</code></pre>
+<h2>GET: a program in a link</h2>
+<pre><code>https://splendorous-pixie-7b7674.netlify.app/run?code=canvas(120%2C%2080)%0Afill(%22orange%22)%0Arect(10.0%2C%2010.0%2C%20100.0%2C%2060.0)&amp;format=png</code></pre>
 <ul>
-<li><code>image</code> is a base64 PNG of the canvas the program drew, or <code>null</code> when the program drew nothing.</li>
-<li><code>stdout</code> is what the program printed.</li>
-<li><code>error</code> is the message and the line, or <code>null</code>. A program that fails still returns whatever it drew before it stopped.</li>
-<li><code>width</code> and <code>height</code> are the canvas size in pixels.</li>
+<li><code>code</code> is the program, URL-encoded. It may also be plain base64url, or <code>z:</code> followed by the base64url of the raw-deflate of the program, which is what the playground's Share button makes. Either way, URL-encode the whole value.</li>
+<li><code>&amp;format=png</code> answers with the PNG itself: status 200, <code>image/png</code>.</li>
+<li>Without <code>&amp;format=png</code> the answer is JSON: <code>image</code> (base64 PNG or null), <code>stdout</code>, <code>error</code>, <code>width</code>, <code>height</code>, <code>compile_ms</code>.</li>
+<li><code>&amp;text=1</code> answers with the printed text and the error as <code>text/plain</code>.</li>
+<li><code>/run?src=&lt;url of a .avk file&gt;</code> runs a program that is already on the web.</li>
+<li><code>/save?code=&lt;program&gt;</code> keeps the run and answers <code>{id, url, png_url, stdout, error, width, height}</code>.</li>
+<li><code>/run/&lt;id&gt;</code> is the PNG, <code>/run/&lt;id&gt;.png</code> the same file, <code>?text=1</code> the text, <code>?format=json</code> the JSON again.</li>
+<li><code>/health</code> says what is running: the Avelrik version, the limits, and this route list.</li>
 </ul>
 
-<h2>Save a run and get a link</h2>
-<pre><code>curl -s -X POST https://splendorous-pixie-7b7674.netlify.app/save \
-  -H 'Content-Type: application/json' \
-  -d '{"code":"canvas(120, 80)\nfill(\"orange\")\nrect(10.0, 10.0, 100.0, 60.0)"}'
-</code></pre>
-<pre><code>{"id": "9aafb862be", "url": "https://splendorous-pixie-7b7674.netlify.app/run/9aafb862be",
- "png_url": "https://splendorous-pixie-7b7674.netlify.app/run/9aafb862be.png",
- "stdout": "", "error": null, "width": 120, "height": 80}
-</code></pre>
-
-<h2>Read a saved run</h2>
-<ul>
-<li><code>GET /run/&lt;id&gt;</code> answers with the picture, <code>image/png</code>.</li>
-<li><code>GET /run/&lt;id&gt;.png</code> is the same file with the name a picture usually has.</li>
-<li><code>GET /run/&lt;id&gt;?text=1</code> answers with plain text: what the program printed and the error, if there was one.</li>
-<li><code>GET /run/&lt;id&gt;?format=json</code> answers with the same JSON shape as <code>/run</code>.</li>
-</ul>
+<h2>POST, when the client can</h2>
+<p><code>POST /run</code> with <code>{"code": "..."}</code> answers the same JSON as a GET without <code>&amp;format</code>. <code>POST /save</code> with the same body answers <code>id</code>, <code>url</code> and <code>png_url</code>.</p>
 
 <h2>What it will not do</h2>
 <ul>
 <li>64 KB of source, 8 seconds of running, 64 KB of printed output.</li>
-<li>384 MB of memory, 120 frames, 2,000,000 pixels in one picture, 4 MB in the returned image.</li>
-<li>30 requests a minute from one IP address.</li>
+<li>384 MB of memory, 120 frames, a canvas of 1600 by 1600 and 2,000,000 pixels, a 4 MB image, a 256 KB request body.</li>
+<li>30 POST and 120 GET a minute from one IP address, 240 a minute per instance.</li>
 <li>No network inside the program, no files that outlive the run, no clock you can wait on.</li>
 </ul>
 
 <h2>Four rules that save a failed run</h2>
 <ul>
 <li><b>Faces count from 1.</b> A face is <code>[1, 2, 3]</code>, not <code>[0, 1, 2]</code>. Counting from zero stops at <code>index -1 out of range</code> with nothing pointing at the cause.</li>
-<li><b><code>save_frame</code> gives you the first picture the program saved</b>, and that is the image the API returns. Drawing on a canvas without saving also comes back as an image.</li>
-<li><b><code>video_from_frames</code> needs a <code>%d</code> pattern in the file name</b>, and it does not work through the API: there is no frame directory and no encoder in the sandbox. Use <code>canvas</code> and <code>save_frame</code> for a still picture.</li>
+<li><b><code>save_frame</code> gives you the first picture the program saved</b>, and that is the image the answer carries. Drawing on a canvas without saving comes back as an image too.</li>
+<li><b><code>video_from_frames</code> needs a <code>%d</code> pattern in the file name</b>, and it does not work through this route: there is no frame directory and no encoder. Use <code>canvas</code> and <code>save_frame</code> for a still picture.</li>
 <li><b>The right <code>use</code> line comes before the call.</b> <code>use model</code> for parts, meshes, cameras and drawing them; <code>use shape</code> for curves, lathe, loft and deform; <code>use sky</code> for the plate behind a model; <code>use film</code> for frames and video; <code>use str</code> for string work; <code>use models(g_llama)</code> for a builder from the model catalog. A function whose module was not named is <code>unknown function</code>.</li>
 </ul>
 
@@ -91,8 +74,9 @@ fill("orange")
 circle(120.0, 80.0, 50.0)
 print("one circle, drawn over HTTP")
 </code></pre>
-<p>Post that and the answer holds a 240 by 160 PNG of an orange circle and the printed line.</p>
+<p>Post that, or put it in a <code>code=</code> URL, and the answer holds a 240 by 160 PNG of an orange circle and the printed line.</p>
 </main>
+
 <footer><div class="bar"><p>Avelrik 1.2.3. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
 </body>
 </html>
