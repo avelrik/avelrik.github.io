@@ -350,6 +350,19 @@ fn jsonld_docs(p: Page) -> str {
   return s
 }
 
+# any other page as a WebPage, so every page on the site says what it is
+fn jsonld_page(p: Page) -> str {
+  var s = "<script type=\"application/ld+json\">"
+  s = s + "\{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\","
+  s = s + "\"name\":\"" + replace_all(p.title, "\"", "'") + "\","
+  s = s + "\"description\":\"" + replace_all(p.desc, "\"", "'") + "\","
+  s = s + "\"url\":\"" + page_url(p) + "\",\"inLanguage\":\"en\","
+  s = s + "\"isPartOf\":\{\"@id\":\"" + BASE + "/#site\"\},"
+  s = s + "\"publisher\":\{\"@id\":\"" + BASE + "/#org\"\}\}\n"
+  s = s + "</script>\n"
+  return s
+}
+
 fn layout(p: Page) -> str {
   var s = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
   s = s + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
@@ -376,6 +389,7 @@ fn layout(p: Page) -> str {
   s = s + "</head>\n<body>\n"
   if p.path == "index.html" { s = s + jsonld_index() }
   if starts_with(p.path, "docs/") { s = s + jsonld_docs(p) }
+  if not starts_with(p.path, "docs/") and p.path != "index.html" { s = s + jsonld_page(p) }
   s = s + header("/" + p.path)
   s = s + "<main>\n" + p.body + "\n</main>\n"
   s = s + footer(p.path)
