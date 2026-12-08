@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik changelog: what 1.2.0 adds</title>
-<meta name="description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
+<title>Avelrik changelog: what 1.2.2 adds</title>
+<meta name="description" content="The 1.2.2 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <link rel="canonical" href="https://avelrik.github.io/changelog.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik changelog: what 1.2.0 adds">
-<meta property="og:description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
+<meta property="og:title" content="Avelrik changelog: what 1.2.2 adds">
+<meta property="og:description" content="The 1.2.2 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <meta property="og:url" content="https://avelrik.github.io/changelog.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -17,18 +17,28 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Avelrik changelog: what 1.2.0 adds">
-<meta name="twitter:description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
+<meta name="twitter:title" content="Avelrik changelog: what 1.2.2 adds">
+<meta name="twitter:description" content="The 1.2.2 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=e844fcdb507c">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what 1.2.0 adds","description":"The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what 1.2.2 adds","description":"The 1.2.2 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a></div></details><a href="/download.html">Download</a><a href="/changelog.html" aria-current="page">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Changelog</h1>
+<h2>v1.2.2 - arrays, a PNG, and where an error happened</h2>
+<p>Four fixes, all from running real programs.</p>
+<ul>
+<li>An array passed to a function was copied on the WebAssembly target. A <code>push</code> inside the callee grew the copy, so the caller's array stopped at eight elements and the program carried on with a wrong answer and no error at all. The calling convention now passes the array itself, changed in the emitter and the host together.</li>
+<li><code>save_frame</code> on WebAssembly wrote eight bytes instead of a PNG. It writes the picture now.</li>
+<li>A runtime error names the module and the line on all three backends: <code>shape.avk: line 400: index 1 out of range (length 1)</code>. A failure on one of the program's own lines keeps the older wording, <code>runtime error at line 12: ...</code>, because that line is in the file you are looking at.</li>
+<li>A function the program cannot reach no longer blocks a web build when its module calls something native-only.</li>
+</ul>
+<p>Tests: 100 passed on the main suite, 36 on the wasm suite.</p>
+
 <p class="lede">What 1.2.0 adds, in the release's own words. The 1.1.0 notes are below.</p>
 <h3>v1.2.0 - shapes, a sky, and a film</h3>
 <p>This release is about making a picture and a clip from numbers, and about the language fixes that stood in the way of it.</p>
@@ -92,6 +102,6 @@
 <p>The whole file, including the 1.0.0 and 0.1.0 sections, is in the tarball as <code>CHANGELOG.md</code>. What this release does not do is in <a href="/docs/limits.html">the limits</a>.</p>
 
 </main>
-<footer><div class="bar"><p>Avelrik 1.2.0. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.2.2. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
 </body>
 </html>
