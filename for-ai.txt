@@ -500,3 +500,15 @@ A complete program that compiles as it stands:
       pi = pi + 1
     }
     print("saving human.png:", save_frame("human.png"))
+
+# Running Avelrik over HTTP
+
+POST https://splendorous-pixie-7b7674.netlify.app/run with {"code": "<program>"} and the
+answer is JSON: image (base64 PNG or null), stdout, error, width, height, compile_ms.
+POST /save with the same body to keep it: you get id, url, png_url. GET /run/<id> is the
+PNG, /run/<id>?text=1 is the printed text, /run/<id>?format=json is the JSON again.
+Limits: 64 KB of source, 8 s, 64 KB of stdout, 384 MB of memory, 120 frames, 2,000,000
+pixels, 4 MB image, 30 requests a minute per IP. Faces count from 1. save_frame returns
+the first saved image. video_from_frames needs a %d pattern and does not work through the
+API. Name the module with use before you call it: use model, use shape, use sky, use film,
+use str, use models(g_name).
