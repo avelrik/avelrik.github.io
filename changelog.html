@@ -32,8 +32,7 @@
 <h2>v1.3.8 - a walk that was quadratic, and three ways a name or a file could surprise you</h2>
 <p><b>Reading a string one character at a time was quadratic; it is now linear.</b> <code>substr(s, i, i + 1)</code> counted code points from the start of the string on every call, so a loop over an n-character string did about n²/2 character steps: a 75,000-character walk took 2,308 ms, and doubling the string quadrupled the time. The substring runtime now keeps the last code-point offset it computed for the two positions a substring asks for, and walks forward from there.</p>
 <p>The program is a file of n <code>x</code> characters read with <code>file_read</code>, the length taken once into a <code>let</code> above the loop, and one walk of the string:</p>
-<pre><code>avelrik
-use nativefile
+<pre><code>use nativefile
 let s = file_read(&quot;75000_x.txt&quot;)      # n characters of x
 let total = len(s)
 var n = 0
@@ -46,8 +45,7 @@ print(n)</code></pre>
 <p><b><code>len(s)</code> in a loop condition is a full scan of the string, so hoist it.</b> <code>len</code> on a string counts code points, which means walking it, and <code>while i &lt; len(s)</code> therefore walks the string once per iteration: the same 75,000-character walk is 538 ms with <code>len(s)</code> in the condition and 2 ms with the length in a <code>let</code> above the loop. That is not new in this release and nothing about it changed; it is the shape people write, and it can hide a fix like the one above. If you iterate a string, take its length once, or use <code>chars(s)</code>, which hands you the code points directly.</p>
 <p><b>A local name now beats a global function of the same name.</b> A library function whose parameter was itself a function, <code>fn produce(paint: fn(int) -&gt; str)</code>, failed to compile for anyone whose program also defined a top-level <code>fn paint(...)</code>: the compiler looked the name up among the global functions before it looked at the enclosing scope, so it called the parameter with the global function&#x27;s argument count and reported <code>paint takes 2 argument(s), got 1</code> from inside the library. The order is now local binding first, then the global function table, which is the rule every other name in the language already followed. Three programs in <code>tests/programs/</code> hold the three cases that were wrong: a parameter that shadows a global function, a local variable that shadows one, and a parameter that shadows a builtin (<code>param_beats_global_fn.avk</code>, <code>local_beats_global_fn.avk</code>, <code>param_beats_builtin.avk</code>). Each one asserts that the program compiles and runs and prints the right answer, not only that the old error is gone.</p>
 <p><b>Reading a file that is not there raises instead of returning an empty string.</b> <code>file_read</code> on a missing path used to hand back <code>&quot;&quot;</code>, which is indistinguishable from an empty file and made every program that used it write its own guess about which one it had. It now stops with exit code 1 and names the path: <code>runtime error at line 4: file_read: cannot open /tmp/save.txt</code>. <b>If your program reads a file that may not exist, ask first.</b> <code>file_exists(path)</code> returns a bool and is the question the old behaviour was answering silently:</p>
-<pre><code>avelrik
-use nativefile
+<pre><code>use nativefile
 var best = 0
 if file_exists(&quot;save.txt&quot;) { best = int(file_read(&quot;save.txt&quot;)) }</code></pre>
 <p>This is the same rule as the empty mesh below: a value that means &quot;nothing was measured&quot; must not also mean &quot;nothing was wrong&quot;. Both are in <code>docs/CHECKS.md</code>.</p>
