@@ -329,8 +329,8 @@ fn layout(p: Page) -> str {
 }
 
 # ---- the site must serve everything it links to -------------------------
-# Every internal href and src in the pages written above is recorded here and
-# checked against site/out once the whole site is on disk. A download button
+# Every internal href, src, poster and og:image in the pages written above is
+# recorded here and checked against site/out once the whole site is on disk. A download button
 # pointed at /download/setup.exe, which was never served, and shipped that way
 # because nothing checked. Now the build fails instead.
 var LINK_PAGE: [str] = []
@@ -341,12 +341,20 @@ fn record_links(page: str, html: str) {
   let n = len(html)
   while i < n {
     var at = 0 - 1
+    var abs = false
     if substr(html, i, i + 6) == "href=\"" { at = i + 6 }
     else if substr(html, i, i + 5) == "src=\"" { at = i + 5 }
+    else if substr(html, i, i + 8) == "poster=\"" { at = i + 8 }
+    else if substr(html, i, i + 9) == "content=\"" { at = i + 9; abs = true }
     if at >= 0 and at < n {
       let j = find_char(html, at, "\"")
       if j > at {
-        let raw = substr(html, at, j)
+        var raw = substr(html, at, j)
+        # a meta tag carries an absolute address: the site's own one is a file
+        # here, anything else is another site's problem
+        if abs {
+          if starts_with(raw, BASE + "/") { raw = substr(raw, len(BASE), len(raw)) } else { raw = "" }
+        }
         # only the site's own paths: external URLs, mailto:, #fragments and
         # protocol-relative //host links are not files here
         if len(raw) > 0 and substr(raw, 0, 1) == "/" and not starts_with(raw, "//") {
