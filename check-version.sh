@@ -17,3 +17,117 @@ for f in *.html docs/*.html 3d/*.html; do
 done
 if [ "$bad" = "1" ]; then echo "version drift found; expected $v"; exit 1; fi
 echo "every page carries $v"
+
+# ---- the published bytes, not the working copy
+#
+# A footer proves the page says $v. It does not prove the site is serving the
+# compiler of $v: move the version and the ?v= query without copying the bundle
+# and every page still reads $v while the playground runs the old compiler.
+# These checks compare real bytes.
+#
+#   exit 0  everything matched
+#   exit 1  something did not match
+#   exit 2  the check could not run (no tarball, no node, no network)
+
+tb=${AVELRIK_TARBALL:-}
+if [ -z "$tb" ]; then
+  for f in /downloads/avelrik-"$v"-*.tgz; do [ -f "$f" ] && { tb=$f; break; }; done
+fi
+if [ -z "$tb" ] || [ ! -f "$tb" ]; then
+  echo "release check NOT run: no tarball for $v (set AVELRIK_TARBALL=/path/to/avelrik-$v.tgz)"
+  exit 2
+fi
+command -v node >/dev/null 2>&1 || { echo "release check NOT run: node not found"; exit 2; }
+command -v curl >/dev/null 2>&1 || { echo "release check NOT run: curl not found"; exit 2; }
+
+tmp=$(mktemp -d) || exit 2
+trap 'rm -rf "$tmp"' EXIT INT TERM
+tar xzf "$tb" -C "$tmp" 2>/dev/null || { echo "release check NOT run: cannot unpack $tb"; exit 2; }
+src=$(ls -d "$tmp"/avelrik-*/ 2>/dev/null | head -1)
+[ -n "$src" ] || { echo "release check NOT run: no avelrik-*/ directory in $tb"; exit 2; }
+node "$src/scripts/bundle-compiler.js" -o "$tmp/bundle.js" >/dev/null 2>&1 \
+  || { echo "release check NOT run: the bundle build from $tb failed"; exit 2; }
+
+sum() { sha256sum "$1" | cut -d' ' -f1; }
+size() { wc -c < "$1" | tr -d ' '; }
+get() { curl -fsSL --max-time 180 -o "$2" "$1"; }
+
+bad=0
+neterr=0
+want=$(sum "$tmp/bundle.js")
+tb_sum=$(sum "$tb")
+tb_size=$(size "$tb")
+
+# the bundle in the repo must be the one this tarball builds
+if [ "$(sum compiler-bundle.js)" != "$want" ]; then
+  echo "compiler-bundle.js in the repo is not the bundle built from $(basename "$tb")"; bad=1
+fi
+
+# the bundle the site serves must be that same bundle
+if get "https://avelrik.github.io/compiler-bundle.js?cb=$(date +%s)" "$tmp/live.js"; then
+  if [ "$(sum "$tmp/live.js")" != "$want" ]; then
+    echo "the live compiler-bundle.js is not the bundle built from $(basename "$tb")"
+    echo "  live $(sum "$tmp/live.js") $(size "$tmp/live.js") bytes"
+    echo "  built $want $(size "$tmp/bundle.js") bytes"
+    bad=1
+  fi
+else
+  echo "could not fetch the live compiler-bundle.js"; neterr=1
+fi
+
+# the page's own numbers must be the shipped files' numbers
+page_tgz_sum=$(grep -o '[0-9a-f]\{64\}' download.html | head -1)
+page_exe_sum=$(grep -o '[0-9a-f]\{64\}' download.html | sed -n 2p)
+page_tgz_size=$(grep -o '[0-9]\+ bytes' download.html | head -1 | cut -d' ' -f1)
+page_exe_size=$(grep -o '[0-9]\+ bytes' download.html | sed -n 2p | cut -d' ' -f1)
+if [ "$page_tgz_sum" != "$tb_sum" ] || [ "$page_tgz_size" != "$tb_size" ]; then
+  echo "download.html does not match $(basename "$tb")"
+  echo "  page  $page_tgz_sum $page_tgz_size bytes"
+  echo "  file  $tb_sum $tb_size bytes"
+  bad=1
+fi
+
+# the release assets must be those files
+tgz_name=$(grep -o 'avelrik-[0-9][0-9.]*-[0-9a-f]*\.tgz' download.html | head -1)
+exe_name=$(grep -o 'AvelrikSetup-[0-9][0-9.]*-[0-9a-f]*\.exe' download.html | head -1)
+rel="https://github.com/avelrik/avelrik.github.io/releases/download/v$v"
+for pair in "$tgz_name:$tb_sum" "$exe_name:$page_exe_sum"; do
+  name=${pair%%:*}; want_sum=${pair##*:}
+  [ -n "$name" ] || continue
+  if get "$rel/$name" "$tmp/$name"; then
+    got=$(sum "$tmp/$name")
+    if [ "$got" != "$want_sum" ]; then
+      echo "release asset $name does not match: got $got, expected $want_sum"; bad=1
+    fi
+  else
+    echo "could not fetch $rel/$name"; neterr=1
+  fi
+done
+if [ -n "$exe_name" ] && [ -f "$tmp/$exe_name" ] && [ "$(size "$tmp/$exe_name")" != "$page_exe_size" ]; then
+  echo "download.html says $page_exe_size bytes for $exe_name, the asset is $(size "$tmp/$exe_name")"; bad=1
+fi
+
+# the bundle asset, named by the release page rather than guessed
+if get "https://github.com/avelrik/avelrik.github.io/releases/expanded_assets/v$v" "$tmp/assets.html"; then
+  bundle_name=$(grep -o 'compiler-bundle-[0-9a-f]*\.js' "$tmp/assets.html" | head -1)
+  listed=$(grep -o '[A-Za-z0-9._-]*\.\(tgz\|exe\|js\)' "$tmp/assets.html" | sort -u | tr '\n' ' ')
+  for want_name in "$tgz_name" "$exe_name"; do
+    [ -z "$want_name" ] && continue
+    case " $listed " in *" $want_name "*) ;; *) echo "the v$v release does not list $want_name, which download.html links"; bad=1;; esac
+  done
+  if [ -z "$bundle_name" ]; then
+    echo "the v$v release lists no compiler-bundle asset"; bad=1
+  elif get "$rel/$bundle_name" "$tmp/$bundle_name"; then
+    if [ "$(sum "$tmp/$bundle_name")" != "$want" ]; then
+      echo "release asset $bundle_name is not the bundle built from $(basename "$tb")"; bad=1
+    fi
+  else
+    echo "could not fetch $rel/$bundle_name"; neterr=1
+  fi
+else
+  echo "could not fetch the v$v release asset list"; neterr=1
+fi
+
+if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
+if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
+echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
