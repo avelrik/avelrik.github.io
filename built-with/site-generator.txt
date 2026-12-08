@@ -284,7 +284,7 @@ fn header(cur: str) -> str {
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
   s = s + nav_link("/3d.html", "3D", cur)
   s = s + nav_menu("Learn", ["/playground.html", "/build.html"], ["Playground", "Build a file"], cur)
-  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/3d.html", "/docs/3d-rig.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "3D methods", "Rigs and animation", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
+  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/3d.html", "/docs/3d-rig.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html", "/docs/roadmap.html"], ["Language", "3D methods", "Rigs and animation", "Built-ins", "Command line", "Spec", "Features", "Limits", "Roadmap"], cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_menu("More", ["/for-ai.html", "/built-with.html"], ["For AI", "Built with"], cur)
@@ -1306,6 +1306,26 @@ fn page_download() -> Page {
   return Page { path: "download.html", title: "Download " + NAME + " " + VERSION, desc: "Download " + NAME + " " + VERSION + ": the source tarball with install.sh and its SHA-256, the Windows setup, and the browser playground.", body: b }
 }
 
+fn page_roadmap() -> Page {
+  var b = "<h1>Roadmap</h1>\n"
+  b = b + "<p class=\"lede\">Five things the language cannot do yet. Every one of them was found by trying to use it to build a model, and each comes with the thing it blocked. They are grouped by what the work would cost, not by how much we want it.</p>\n"
+  b = b + md("This is not a wish list. Nothing here was guessed: each gap was hit while building the models that ship with 1.1.0, and the section at the end lists what was cheap enough to land in that release instead.\n")
+
+  b = b + md("# A day\n\n**String prefix and suffix tests.** There is no `starts_with` or `ends_with` on a string, so this site's own generator carries both, written by hand in `site/build.avk`. It blocked an exact-match alias table where a prefix test would have been the natural thing to write. Done when `s.starts_with(p)` and `s.ends_with(p)` exist on all three backends, the empty-string cases are decided, and both are tested.\n")
+  b = b + md("**A mesh reader that is not quadratic in file size.** `obj_parse` reads a file back, and finding each face's points scans the point list, so reading costs time proportional to the square of the file's size. That is invisible on the 1,716-face figures in the release and slow on anything a modelling tool exports. Done when points are indexed once and faces look up by index, with a test that reads a large file and prints the time it took.\n")
+
+  b = b + md("# A week\n\n**A writer that carries materials.** `obj_write` writes `v` and `f` lines and nothing else. An `.obj` carries no colour, so every coloured picture on this site is a picture of what Avelrik sees, not of what the file holds: a model exported to Blender arrives grey. Done when a material travels with the file (a `.mtl` beside the `.obj`, one material per face group), `obj_parse` reads it back, and a round trip through Blender returns the same colours.\n")
+  b = b + md("**Glazed panels and transparency.** Nothing in the language can express a see-through surface. Every face is opaque: one shading pass, one depth test, no alpha anywhere. Done when a material can carry an alpha, the renderer either sorts back to front or blends in a second pass, and a glass panel over a part shows the part through it in the rendered PNG.\n")
+
+  b = b + md("# A research problem\n\n**A CSG union.** Parts are built and placed, never cut. Without a union a check cannot tell a gap between two closed parts from one closed solid, and a part cannot be cut, only assembled from convex pieces. Done when union, subtract and intersect on two meshes produce a mesh that `check_mesh` passes at zero bad faces, with the degenerate cases decided and tested: coplanar faces, an edge lying exactly on a face, two parts touching at a single point. That robustness is what makes this a research problem rather than a week.\n")
+
+  b = b + md("# Shipped in 1.1.0\n\nThese were cheap enough to land in the release, and they are here so the page is a record of what changed rather than a list of complaints. Source: the 1.1.0 changelog.\n")
+  b = b + md("- `use model` and `use nativefile`: a module spliced from the compiler's own library, no import list and no paths.\n- The model factory: five primitives including `frustum`, a tapered tube that bends at a joint instead of pinching, plus `move_part`, `spin_x`, `spin_y`, `spin_z`, `scale_part` and `join`.\n- A PNG encoder written in Avelrik, so a program renders a still with no other tool involved.\n- Rigs and animation: joints with parents, binding, deformation, and an animation saved as a text file that reads and edits by hand.\n- The polygon budget: `spec_box`, `spec_cyl`, `spec_sphere`, `spec_blade`, `model_faces` at four detail levels, and `build_specs` to pick the level that fits a face count.\n- `download_text` and `download_bytes` on all three backends, with `save_model`, `save_frame` and `save_anim` underneath.\n- Bit operations: `band`, `bor`, `bxor`, `shl`, `shr`, identical on C, JS and WASM.\n- `check_mesh` and `export_and_check`, which will not call a file good until every count is zero.\n")
+
+  b = b + md("# How this list was made\n\nFive gaps, each one hit while building a model, each one with the thing it blocked written down. There is no sixth entry invented to fill the page. When one of these lands it moves to the shipped section, with the release that carries it.\n")
+  return Page { path: "docs/roadmap.html", title: NAME + " roadmap: five gaps found by building models", desc: "Five things " + NAME + " cannot do yet, each found by trying to use it to build a model: string prefix tests, a quadratic mesh reader, materials in the writer, transparency, and a CSG union. Grouped by cost, with the shipped 1.1.0 additions listed separately.", body: b }
+}
+
 fn page_changelog() -> Page {
   var b = "<h1>Changelog</h1>\n"
   b = b + "<p class=\"lede\">What " + VERSION + " adds, in the release's own words.</p>\n"
@@ -1553,6 +1573,7 @@ fn main() {
   write_page(page_docs_3d())
   write_page(page_docs_3d_rig())
   write_page(page_limits())
+  write_page(page_roadmap())
   write_page(page_language())
   write_page(page_builtins(rows))
 

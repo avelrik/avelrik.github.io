@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik roadmap: five gaps found by building models</title>
+<meta name="description" content="Five things Avelrik cannot do yet, each found by trying to use it to build a model: string prefix tests, a quadratic mesh reader, materials in the writer, transparency, and a CSG union. Grouped by cost, with the shipped 1.1.0 additions listed separately.">
+<link rel="canonical" href="https://avelrik.github.io/docs/roadmap.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Avelrik roadmap: five gaps found by building models">
+<meta property="og:description" content="Five things Avelrik cannot do yet, each found by trying to use it to build a model: string prefix tests, a quadratic mesh reader, materials in the writer, transparency, and a CSG union. Grouped by cost, with the shipped 1.1.0 additions listed separately.">
+<meta property="og:url" content="https://avelrik.github.io/docs/roadmap.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avelrik roadmap: five gaps found by building models">
+<meta name="twitter:description" content="Five things Avelrik cannot do yet, each found by trying to use it to build a model: string prefix tests, a quadratic mesh reader, materials in the writer, transparency, and a CSG union. Grouped by cost, with the shipped 1.1.0 additions listed separately.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=d92df2bdf74b">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details class="here"><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html" aria-current="page">Roadmap</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>Roadmap</h1>
+<p class="lede">Five things the language cannot do yet. Every one of them was found by trying to use it to build a model, and each comes with the thing it blocked. They are grouped by what the work would cost, not by how much we want it.</p>
+<p>This is not a wish list. Nothing here was guessed: each gap was hit while building the models that ship with 1.1.0, and the section at the end lists what was cheap enough to land in that release instead.</p>
+<h2>A day</h2>
+<p>**String prefix and suffix tests.** There is no <code>starts_with</code> or <code>ends_with</code> on a string, so this site's own generator carries both, written by hand in <code>site/build.avk</code>. It blocked an exact-match alias table where a prefix test would have been the natural thing to write. Done when <code>s.starts_with(p)</code> and <code>s.ends_with(p)</code> exist on all three backends, the empty-string cases are decided, and both are tested.</p>
+<p>**A mesh reader that is not quadratic in file size.** <code>obj_parse</code> reads a file back, and finding each face's points scans the point list, so reading costs time proportional to the square of the file's size. That is invisible on the 1,716-face figures in the release and slow on anything a modelling tool exports. Done when points are indexed once and faces look up by index, with a test that reads a large file and prints the time it took.</p>
+<h2>A week</h2>
+<p>**A writer that carries materials.** <code>obj_write</code> writes <code>v</code> and <code>f</code> lines and nothing else. An <code>.obj</code> carries no colour, so every coloured picture on this site is a picture of what Avelrik sees, not of what the file holds: a model exported to Blender arrives grey. Done when a material travels with the file (a <code>.mtl</code> beside the <code>.obj</code>, one material per face group), <code>obj_parse</code> reads it back, and a round trip through Blender returns the same colours.</p>
+<p>**Glazed panels and transparency.** Nothing in the language can express a see-through surface. Every face is opaque: one shading pass, one depth test, no alpha anywhere. Done when a material can carry an alpha, the renderer either sorts back to front or blends in a second pass, and a glass panel over a part shows the part through it in the rendered PNG.</p>
+<h2>A research problem</h2>
+<p>**A CSG union.** Parts are built and placed, never cut. Without a union a check cannot tell a gap between two closed parts from one closed solid, and a part cannot be cut, only assembled from convex pieces. Done when union, subtract and intersect on two meshes produce a mesh that <code>check_mesh</code> passes at zero bad faces, with the degenerate cases decided and tested: coplanar faces, an edge lying exactly on a face, two parts touching at a single point. That robustness is what makes this a research problem rather than a week.</p>
+<h2>Shipped in 1.1.0</h2>
+<p>These were cheap enough to land in the release, and they are here so the page is a record of what changed rather than a list of complaints. Source: the 1.1.0 changelog.</p>
+<ul>
+<li><code>use model</code> and <code>use nativefile</code>: a module spliced from the compiler's own library, no import list and no paths.</li>
+<li>The model factory: five primitives including <code>frustum</code>, a tapered tube that bends at a joint instead of pinching, plus <code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code>, <code>scale_part</code> and <code>join</code>.</li>
+<li>A PNG encoder written in Avelrik, so a program renders a still with no other tool involved.</li>
+<li>Rigs and animation: joints with parents, binding, deformation, and an animation saved as a text file that reads and edits by hand.</li>
+<li>The polygon budget: <code>spec_box</code>, <code>spec_cyl</code>, <code>spec_sphere</code>, <code>spec_blade</code>, <code>model_faces</code> at four detail levels, and <code>build_specs</code> to pick the level that fits a face count.</li>
+<li><code>download_text</code> and <code>download_bytes</code> on all three backends, with <code>save_model</code>, <code>save_frame</code> and <code>save_anim</code> underneath.</li>
+<li>Bit operations: <code>band</code>, <code>bor</code>, <code>bxor</code>, <code>shl</code>, <code>shr</code>, identical on C, JS and WASM.</li>
+<li><code>check_mesh</code> and <code>export_and_check</code>, which will not call a file good until every count is zero.</li>
+</ul>
+<h2>How this list was made</h2>
+<p>Five gaps, each one hit while building a model, each one with the thing it blocked written down. There is no sixth entry invented to fill the page. When one of these lands it moves to the shipped section, with the release that carries it.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
