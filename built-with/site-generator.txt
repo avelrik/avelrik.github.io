@@ -53,7 +53,9 @@ let SETUP_NOTE = ""
 let SETUP_NOTE_SHORT = ""
 
 fn setup_name() -> str {
-  return NAME + "Setup-" + VERSION + ".exe"
+  # the name of the file the site serves, written by build.sh after it hashed
+  # that file, so the download button cannot point at a name that is not there
+  return file_read("site/setup.name")
 }
 
 # A rename is a substitution over the finished text, so prose, code samples and
@@ -828,7 +830,7 @@ fn hero() -> str {
   b = b + "<p class=\"lede\">A small, statically typed language. One source file becomes a program for your own machine, a page that runs in any browser, or a standalone Windows .exe. No framework, and nothing to install beside it.</p>\n"
   b = b + "<p class=\"release\">Version " + VERSION + ". The syntax and the built-in names in v" + VERSION + " are stable: anything added later comes in v1.2 or later.</p>\n"
   b = b + "<div class=\"actions\">"
-  b = b + "<a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download for Windows<small>" + setup_kb() + " KB setup, Windows 10/11 x64</small></a>"
+  b = b + "<a class=\"btn\" href=\"/download/" + setup_name() + "\">Download for Windows<small>" + setup_kb() + " KB setup, Windows 10/11 x64</small></a>"
   b = b + "<a class=\"btn ghost\" href=\"/docs/language.html\">Read the language</a>"
   b = b + "</div>\n"
   if len(SETUP_NOTE_SHORT) > 0 { b = b + "<div class=\"note warn\">" + SETUP_NOTE_SHORT + "</div>\n" }
@@ -907,7 +909,10 @@ fn page_index() -> Page {
 fn page_install() -> Page {
   var b = "<h1>Install Avelrik on Windows</h1>\n"
   b = b + "<p class=\"lede\">One download, one setup program, and `avelrik` works in a new terminal.</p>\n"
-  b = b + "<div class=\"actions\"><a class=\"btn\" href=\"/download/" + SETUP_FILE + "\">Download the setup<small>" + setup_kb() + " KB</small></a></div>\n"
+  b = b + "<div class=\"actions\"><a class=\"btn\" href=\"/download/" + setup_name() + "\">Download the setup<small>" + setup_kb() + " KB</small></a></div>\n"
+  if len(setup_sha()) > 0 {
+    b = b + "<p class=\"sig\">The file is <code>" + setup_name() + "</code>, " + setup_bytes() + " bytes. SHA-256: <code>" + setup_sha() + "</code></p>\n"
+  }
   if len(SETUP_NOTE) > 0 { b = b + "<div class=\"note warn\">" + SETUP_NOTE + "</div>\n" }
   b = b + "<div class=\"note\">Version " + VERSION + ": the compiler, the runtime, the model library and the examples, in one setup.</div>\n"
   b = b + md("The setup file is " + setup_kb() + " KB, and it holds two things: the language, and an optional compiler for .exe builds that you can tick while it runs.\n\n# What setup does\n\n* Copies the compiler, its runtime sources and the examples into `%LOCALAPPDATA%\\Programs\\Avelrik`. That is 11 MB on disk, of which 9.7 MB is the assembler the compiler needs for one of its outputs.\n* Downloads the program the compiler runs on, 87 MB, and checks it against a SHA-256 that is compiled into the setup. If the file does not match, setup stops and installs nothing from it.\n* Adds that folder to your user PATH once, so `avelrik` works from any terminal.\n* Writes an entry into Add or Remove Programs and an uninstaller beside the compiler.\n* Runs `avelrik --version` before it touches your PATH, then runs the `avelrik` command again once the PATH is set. If either one fails, setup stops with the exact output instead of leaving you with a broken install.\n\n# The optional compiler for .exe builds\n\nThe second box on the component page, unticked by default, installs the toolchain that turns a program into a Windows .exe.\n\n* 182 MB to download, 737 MB on disk, checked against a SHA-256 pinned in the setup.\n* It goes into `%USERPROFILE%\\.avelrik\\toolchains`, your own folder: not on PATH, nothing system-wide. The compiler finds it there on its own.\n* If that download fails, setup says so and the rest is still installed and working. Run it again later with `%LOCALAPPDATA%\\Programs\\Avelrik\\app\\scripts\\fetch-windows-toolchain.ps1`.\n\n# What a clean Windows 10 or 11 machine needs\n\n* Windows 10 or 11, 64-bit.\n* Windows PowerShell 5.1, which comes with Windows. Setup uses it to download and check what it installs.\n* Internet during setup: 87 MB for the runtime the compiler itself needs, and 182 MB more if you tick the compiler box.\n* About 120 MB of disk, or about 860 MB with the toolchain.\n* No administrator rights. Everything goes into your own user folder, and the only thing outside it is your own PATH variable.\n\nAfter setup, open a new terminal (an old one will not know the new PATH yet) and run:\n\n    avelrik --version\n\n# What works straight away, and what does not\n\nStraight away, with nothing else installed:\n\n* A program that runs in a terminal, with `avelrik run`.\n* One self-contained page that runs in any browser, canvas included when the program draws.\n* `avelrik test` and `avelrik check` for programs that need no native build.\n\nWith the compiler box ticked:\n\n* A standalone Windows .exe, and with `--gui` a real window instead of a console program.\n* The generated source, for the toolchain you already have, when you want to read it or ship it that way.\n\nNot there yet:\n\n* Android: a signed APK needs the Android SDK and NDK.\n* The media built-ins run ffmpeg, so they need ffmpeg on your PATH.\n\nOn the .exe itself: two of the examples were built with this release of the toolchain, a console program and a windowed one, and both came out as real Windows executables. They were not run on a Windows machine while this site was built, so the first .exe you build is the real test.\n\n# Uninstalling\n\nAdd or Remove Programs, or `%LOCALAPPDATA%\\Programs\\Avelrik\\Uninstall.exe`. The uninstaller removes the PATH entry it added and the folder, and leaves everything else alone. The toolchain sits in `%USERPROFILE%\\.avelrik\\toolchains`; delete that folder if you do not want it.\n\n# Linux and macOS\n\nThere is no installer for either yet. The [command line page](/docs/cli.html) shows how to run the compiler from a copy of the source, and `scripts/fetch-windows-toolchain.sh` fetches the same toolchain, so you can cross-build .exe files from Linux.")
@@ -1070,6 +1075,12 @@ fn tarball_name() -> str { return file_read("site/tarball.name") }
 fn tarball_bytes() -> str { return file_read("site/tarball.bytes") }
 fn tarball_sha() -> str { return file_read("site/tarball.sha256") }
 
+# the setup's size and hash, from files build.sh writes after hashing the file
+# it is about to serve: the install page cannot state a hash that is not the
+# file a user downloads
+fn setup_bytes() -> str { return file_read("site/setup.bytes") }
+fn setup_sha() -> str { return file_read("site/setup.sha256") }
+
 fn page_3d() -> Page {
   var b = "<h1>3D models in " + NAME + "</h1>\n"
   b = b + "<p class=\"lede\">A model is points and faces. You build it part by part from five primitives, join the parts, and write a plain .obj file. The model, the shading and the PNG are all computed by the program: no other tool touches a pixel.</p>\n"
@@ -1206,7 +1217,7 @@ fn llms_txt() -> str {
   s = s + "* [Built with " + NAME + "](" + BASE + "/built-with.html): what has actually been built in the language, each claim named by file.\n"
   s = s + "* [llms-full.txt](" + BASE + "/llms-full.txt): this whole reference as plain text, no HTML.\n\n"
   s = s + "## Download\n\n"
-  s = s + "* [The Windows setup](" + BASE + "/download/" + SETUP_FILE + "): the Windows 10/11 x64 installer, " + setup_kb() + " KB."
+  s = s + "* [The Windows setup](" + BASE + "/download/" + setup_name() + "): the Windows 10/11 x64 installer, " + setup_kb() + " KB."
   if len(SETUP_NOTE_SHORT) > 0 { s = s + " This build predates the " + VERSION + " release and installs the command as @@OLDCMD@@." }
   s = s + "\n"
   return s

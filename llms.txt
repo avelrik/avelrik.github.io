@@ -16,7 +16,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](https://avelrik.github.io/download/setup.exe): the Windows 10/11 x64 installer, 324 KB.
+* [The Windows setup](https://avelrik.github.io/download/AvelrikSetup-1.1.0.exe): the Windows 10/11 x64 installer, 324 KB.
 
 # 3D models, rigs and animation (v1.1.0)
 
