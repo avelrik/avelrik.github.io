@@ -30,10 +30,10 @@
 <main>
 <h1>Avelrik</h1>
 <p class="lede">A small, statically typed language. One source file becomes a program for your own machine, a page that runs in any browser, or a standalone Windows .exe. No framework, and nothing to install beside it.</p>
-<p class="release">Version 1.1.0. The syntax and the built-in names in v1.1.0 are stable: anything added later comes in v1.2 or later.</p>
-<div class="actions"><a class="btn" href="/download/AvelrikSetup-1.1.0.exe">Download for Windows<small>324 KB setup, Windows 10/11 x64</small></a><a class="btn ghost" href="/docs/language.html">Read the language</a></div>
-<div class="note">Setup needs the internet once: it downloads the program the compiler runs on, about 87 MB, and refuses it unless its SHA-256 matches. No administrator rights, and nothing else has to be installed.</div>
-<p class="note"><strong>1.1.0</strong> adds 3D models, rigs and animation: <a href="/3d.html">build a model</a>, <a href="/3d/rig.html">pose and animate it</a>, <a href="/3d/video.html">render it to video</a>, or <a href="/playground.html">run it in the browser</a>. <a href="/changelog.html">The changelog</a>.</p>
+<p class="release">Version 1.2.0. The syntax and the built-in names in v1.2.0 are stable: anything added later comes in v1.3 or later.</p>
+<div class="actions"><a class="btn" href="https://github.com/avelrik/avelrik.github.io/releases/download/v1.2.0/avelrik-1.2.0.tgz">Download 1.2.0<small>2.3 MB tarball, Node 18 or newer</small></a><a class="btn ghost" href="/docs/language.html">Read the language</a></div>
+<div class="note">The tarball holds the compiler, the runtime, the model library, the examples and the tests. <code>sh install.sh avelrik-1.2.0.tgz</code> puts the <code>avelrik</code> command in <code>~/.local/bin</code>: no root, nothing system-wide. The Windows setup on <a href="/download.html">the download page</a> is still the 1.1.0 build.</div>
+<p class="note"><strong>1.2.0</strong> adds four modules: <code>use shape</code> builds a part from a formula, <code>use sky</code> is the plate a model stands in, <code>use film</code> turns a frame sequence into a video, and <code>use str</code> is the string work every program was writing by hand. <a href="/3d.html">Build a model</a>, <a href="/3d/video.html">render it to video</a>, or <a href="/playground.html">run it in the browser</a>. <a href="/changelog.html">The changelog</a>.</p>
 <section class="promo" id="film">
 <video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo-poster.png" aria-label="Avelrik promo film, starts muted, unmute it in the player">
 <source src="/media/promo-720.mp4" type="video/mp4">
