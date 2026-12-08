@@ -15,6 +15,7 @@
 .lock input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
 .lock .btn{margin-top:12px;cursor:pointer;font:inherit;font-weight:600;font-size:15px}
 .err{color:#b3261e;font-size:14px;margin:10px 0 0;min-height:1.2em}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0;min-height:1.2em}
 .room{border:1px solid var(--line);background:#fff;border-radius:12px;overflow:hidden}
 .roomHead{display:flex;align-items:center;gap:9px;padding:10px 14px;border-bottom:1px solid var(--line);
   background:#fbfbfd;font-size:13px;color:var(--muted)}
@@ -60,6 +61,7 @@
   <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go">
   <button id="unlock" class="btn" type="button">Unlock</button>
   <p id="msg" class="err" role="status"></p>
+  <p id="probe" class="hint" aria-live="polite"></p>
 </section>
 
 <section id="lab" hidden>
@@ -192,33 +194,72 @@
       .then(function () { busy = false; });
   }
 
+  function probe() {
+    var el = $("probe");
+    if (!el) return;
+    el.textContent = "Checking the lab server...";
+    var c = new AbortController();
+    var to = setTimeout(function () { c.abort(); }, 6000);
+    var t0 = Date.now();
+    fetch(API + "/health", { cache: "no-store", signal: c.signal })
+      .then(function (r) {
+        clearTimeout(to);
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        el.textContent = "Lab server reachable, " + (Date.now() - t0) + " ms.";
+      })
+      .catch(function () {
+        clearTimeout(to);
+        el.textContent = "The lab server did not answer from this browser. Open this page in a normal browser (Safari or Chrome) on a computer or phone.";
+      });
+  }
+
   function unlock() {
     var pw = $("pw").value;
-    if (!pw) return;
+    if (!pw) { say("Type the password first."); return; }
     $("unlock").disabled = true;
-    say("");
+    say("Checking...");
+    var c = new AbortController();
+    var to = setTimeout(function () { c.abort(); }, 10000);
     fetch(API + "/gate", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: pw })
+      body: JSON.stringify({ password: pw }),
+      signal: c.signal
     })
       .then(function (r) {
-        return r.json().then(function (d) { return { status: r.status, d: d }; });
+        clearTimeout(to);
+        return r.text().then(function (t) {
+          var d = {};
+          try { d = JSON.parse(t); } catch (e) { d = { raw: String(t).slice(0, 60) }; }
+          return { status: r.status, d: d };
+        });
       })
       .then(function (res) {
         if (res.status === 200 && res.d.token) {
           token = res.d.token;
           try { localStorage.setItem(KEY, token); } catch (e) {}
+          say("");
           open();
         } else if (res.status === 401) {
           say("Wrong password.");
         } else if (res.status === 429) {
           say("Too many tries. Wait a few minutes.");
+        } else if (res.status === 404 || res.status === 403) {
+          say("The lab server answered " + res.status + ". Tell the assistant this number.");
         } else {
-          say("Could not reach the lab. Try again.");
+          say("The lab server answered " + res.status + " instead of opening the room.");
         }
       })
-      .catch(function () { say("Could not reach the lab. Try again."); })
+      .catch(function (e) {
+        clearTimeout(to);
+        var m = String((e && e.name) || e);
+        if (m === "AbortError") say("The lab server did not answer within 10 seconds. Check your connection, then try again.");
+        else say("The request did not go through from this browser. Open this page in a normal browser, then try again.");
+        probe();
+      })
       .then(function () { $("unlock").disabled = false; });
   }
 
@@ -245,7 +286,7 @@
   $("previewBtn").addEventListener("click", preview);
 
   try { token = localStorage.getItem(KEY); } catch (e) { token = null; }
-  if (token) open(); else $("pw").focus();
+  if (token) open(); else { $("pw").focus(); probe(); }
 })();
 </script>
 </body>
