@@ -81,8 +81,8 @@ pages and `--check` reports a page that does not carry them.
 
 ## The rule this release added
 
-**A stamper check that compares the page before and after its own rules cannot
-see a rule that has gone quiet.** It is the same family as a check that passes
+**A stamper check that compares the page before and after its own rules cannot see a rule that has gone quiet.**
+It is the same family as a check that passes
 because of a different error: it still runs, it still exits green, and the only
 thing wrong is that it has stopped looking at anything. So the stamper does not
 only compare: it asserts the strings the page must carry, and fails naming the
