@@ -287,8 +287,7 @@ fn header(cur: str) -> str {
   s = s + nav_menu("Docs", ["/docs/language.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
-  s = s + nav_link("/for-ai.html", "For AI", cur)
-  s = s + nav_link("/built-with.html", "Built with", cur)
+  s = s + nav_menu("More", ["/for-ai.html", "/built-with.html"], ["For AI", "Built with"], cur)
   s = s + "</nav></div></header>\n"
   return s
 }
