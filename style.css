@@ -65,10 +65,10 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
 .play-examples{color:var(--muted)}
 .play-examples button{font:inherit;background:none;border:0;padding:0;color:var(--accent);
   cursor:pointer;text-decoration:underline}
-#play-code{width:100%;min-height:15rem;padding:14px 16px;border-radius:10px;border:1px solid #2a3145;
+#play-code,#build-code{width:100%;min-height:15rem;padding:14px 16px;border-radius:10px;border:1px solid #2a3145;
   background:var(--code-bg);color:var(--code-fg);resize:vertical;tab-size:2;
   font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-#play-code:focus{outline:2px solid var(--accent);outline-offset:1px}
+#play-code:focus,#build-code:focus{outline:2px solid var(--accent);outline-offset:1px}
 .play-status{color:var(--muted);font-size:13.5px}
 #play-out{margin-top:2px}
 #play-out.bad{background:#3a1420;color:#ffd9e0;border:1px solid #7a2338}
@@ -79,13 +79,31 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
 .play-hint{color:var(--muted);font-size:13.5px;margin:-4px 0 12px}
 /* a phone is where most people will open this: nothing here may scroll sideways */
 @media (max-width:520px){
-  #play-code{min-height:14rem;font-size:13px;padding:12px 12px}
+  #play-code,#build-code{min-height:14rem;font-size:13px;padding:12px 12px}
   .play-stage{height:280px}
   .play-row{gap:8px}
   .play-status{font-size:13px}
   #play-download{font-size:14px;padding:10px 14px}
   .play-examples{font-size:13px}
 }
+
+/* ---- the build page ------------------------------------------------------ */
+.build-name{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:8px 10px;
+  border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);width:12rem}
+.build-targets{border:1px solid var(--line);border-radius:10px;padding:8px 14px 12px;
+  margin:0 0 12px;display:grid;gap:6px}
+.build-targets legend{font-size:12px;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--muted);padding:0 6px}
+.build-targets label{display:flex;align-items:baseline;gap:10px;font-size:15px;font-weight:400}
+.build-targets small{color:var(--muted);font-size:13px}
+#build-error{background:#3a1420;color:#ffd9e0;border:1px solid #7a2338}
+.build-card{border:1px solid var(--line);border-radius:10px;padding:14px 16px 4px;
+  margin:0 0 16px;background:#fff}
+.build-card .kv{margin:0 0 12px}
+.build-hash{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+  overflow-wrap:anywhere}
+.build-needs{color:var(--muted);font-size:14px;margin:0 0 18px}
+@media (max-width:520px){.build-name{width:8.5rem}.build-targets label{font-size:14px;gap:8px}}
 
 /* the hidden attribute has to beat the display rules above */
 [hidden]{display:none !important}

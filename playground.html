@@ -20,11 +20,11 @@
 <meta name="twitter:title" content="Play Avelrik in the browser: write, run, download what it makes">
 <meta name="twitter:description" content="Write Avelrik in the browser and run it: the compiler runs in the page, the program runs in a sandboxed frame, and a drawing program hands you a real webm. No upload, no account, no server.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
-<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<link rel="stylesheet" href="/style.css?v=3bbf5d4ad00f">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html" aria-current="page">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html" aria-current="page">Play</a><a href="/build.html">Build</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
 <main>
 <h1>Playground</h1>
 <p class="lede">Write a program here and press Run. The compiler is a file from this site and it runs in this tab: nothing you type is uploaded, and the program runs in a frame that can reach neither this page nor the network.</p>
@@ -33,6 +33,7 @@
 <textarea id="play-code" rows="15" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Avelrik program"></textarea>
 <p class="play-hint">A program runs from its top-level statements, the same as <code>avelrik run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>
 <p class="play-row"><button type="button" id="play-run" class="btn">Run</button> <span id="play-status" class="play-status"></span></p>
+<p class="play-hint">Want the file rather than the run? <a href="/build.html">Build it</a>: the same compiler, and you take the .html, .js, .c or .wat away with its SHA-256.</p>
 <pre id="play-out" hidden></pre>
 <p><a id="play-download" class="btn ghost" hidden>Save the file</a></p>
 <img id="play-image" class="play-image" hidden alt="What the program made">
@@ -273,7 +274,7 @@ draw_model(model, cam, focal_for(H, 34.0), key, fill, stone[0], stone[1], stone[
 print("saving tower.png:", save_frame("tower.png"))
 </script>
 <script type="text/plain" id="example-text">
-# Prints three lines. Press Run.
+# Prints three lines.
 let parts: [str] = ["no server", "no upload", "no account"]
 var i = 0
 while i < len(parts) {

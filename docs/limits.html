@@ -20,11 +20,11 @@
 <meta name="twitter:title" content="The limits of Avelrik 1.1.0">
 <meta name="twitter:description" content="What Avelrik 1.1.0 does not do: modules, 3D limits, the PNG encoder, the rig, async, WASM, Windows, Android, and what has never been run.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
-<link rel="stylesheet" href="/style.css?v=4967b4e05a3e">
+<link rel="stylesheet" href="/style.css?v=3bbf5d4ad00f">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/playground.html">Play</a><a href="/build.html">Build</a><a href="/docs/language.html">Language</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></nav></div></header>
 <main>
 <h1>Limits</h1>
 <div class="note"><strong>One limit measured after this release shipped:</strong> reading a big <code>.obj</code> back in is slow. <code>obj_parse</code> on an 8.8 MB file of 138,444 faces had not finished after 100 seconds. A small file is fine. A faster read path is coming; until then, import small meshes and build the big ones with the library's own primitives.</div>

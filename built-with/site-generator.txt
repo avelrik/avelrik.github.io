@@ -256,6 +256,7 @@ fn header(cur: str) -> str {
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
   s = s + nav_link("/3d.html", "3D", cur)
   s = s + nav_link("/playground.html", "Play", cur)
+  s = s + nav_link("/build.html", "Build", cur)
   s = s + nav_link("/docs/language.html", "Language", cur)
   s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
   s = s + nav_link("/docs/spec.html", "Spec", cur)
@@ -275,7 +276,7 @@ fn footer(cur: str) -> str {
   s = s + "no cookies, no analytics, nothing loaded from another host. "
   # the playground is the one page that ships a script, so the footer says so
   # there instead of repeating a claim that would be false on that page
-  if cur == "play.html" {
+  if cur == "play.html" or cur == "build.html" {
     s = s + "This page loads two files of its own from this host, the compiler bundle "
     s = s + "and its script; every other page here has no script at all.</p>"
   } else {
@@ -1071,6 +1072,7 @@ fn page_playground() -> Page {
   b = b + "<textarea id=\"play-code\" rows=\"15\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\" aria-label=\"Avelrik program\"></textarea>\n"
   b = b + "<p class=\"play-hint\">A program runs from its top-level statements, the same as <code>" + CMD + " run</code> does: a <code>fn main()</code> that nothing calls does nothing.</p>\n"
   b = b + "<p class=\"play-row\"><button type=\"button\" id=\"play-run\" class=\"btn\">Run</button> <span id=\"play-status\" class=\"play-status\"></span></p>\n"
+  b = b + "<p class=\"play-hint\">Want the file rather than the run? <a href=\"/build.html\">Build it</a>: the same compiler, and you take the .html, .js, .c or .wat away with its SHA-256.</p>\n"
   b = b + "<pre id=\"play-out\" hidden></pre>\n"
   b = b + "<p><a id=\"play-download\" class=\"btn ghost\" hidden>Save the file</a></p>\n"
   b = b + "<img id=\"play-image\" class=\"play-image\" hidden alt=\"What the program made\">\n"
@@ -1094,13 +1096,7 @@ fn page_playground() -> Page {
   b = b + file_read("site/snippets/example-tower.avk")
   b = b + "</script>\n"
   b = b + "<script type=\"text/plain\" id=\"example-text\">\n"
-  b = b + "# Prints three lines. Press Run.\n"
-  b = b + "let parts: [str] = [\"no server\", \"no upload\", \"no account\"]\n"
-  b = b + "var i = 0\n"
-  b = b + "while i < len(parts) \{\n"
-  b = b + "  print(\"hello from \" + parts[i])\n"
-  b = b + "  i = i + 1\n"
-  b = b + "}\n"
+  b = b + file_read("site/snippets/example-text.avk")
   b = b + "</script>\n"
   b = b + "<script type=\"text/plain\" id=\"example-draw\">\n"
   b = b + "# Draws a circle and records four seconds of it as a webm.\n"
@@ -1127,6 +1123,46 @@ fn page_playground() -> Page {
   b = b + "<script src=\"/play.js\"></script>\n"
 
   return Page { path: "playground.html", title: "Play " + NAME + " in the browser: write, run, download what it makes", desc: "Write " + NAME + " in the browser and run it: the compiler runs in the page, the program runs in a sandboxed frame, and a drawing program hands you a real webm. No upload, no account, no server.", body: b }
+}
+
+# ---- the build service ------------------------------------------------------
+# One program in, one file out, in the visitor's tab. The compiler bundle the
+# playground already loads does the work; this page hands over the bytes that
+# build produced rather than compiling a second time for the download.
+fn page_build() -> Page {
+  var b = "<h1>Build a file</h1>\n"
+  b = b + "<p class=\"lede\">Write a program, choose what you want out of the compiler, and download it. The compiler is a file from this site and it runs in this tab: your source is never sent anywhere, and the file you download is the one this tab just built.</p>\n"
+  b = b + "<div class=\"play\">\n"
+  b = b + "<p class=\"play-row\"><label for=\"build-name\">File name</label> <input id=\"build-name\" class=\"build-name\" type=\"text\" value=\"program\" size=\"16\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\" aria-label=\"File name\"> <span class=\"play-hint\">lowercase letters, digits, hyphen and underscore; the extension comes from what you build</span></p>\n"
+  b = b + "<fieldset class=\"build-targets\"><legend>What to build</legend>\n"
+  b = b + "<label><input type=\"radio\" name=\"build-target\" value=\"web\" checked> A page <small>.html, opens in any browser</small></label>\n"
+  b = b + "<label><input type=\"radio\" name=\"build-target\" value=\"js\"> JavaScript <small>.js, runs under node</small></label>\n"
+  b = b + "<label><input type=\"radio\" name=\"build-target\" value=\"c\"> C source <small>.c, needs a C compiler</small></label>\n"
+  b = b + "<label><input type=\"radio\" name=\"build-target\" value=\"wasm\"> WebAssembly text <small>.wat, needs an assembler</small></label>\n"
+  b = b + "</fieldset>\n"
+  b = b + "<p class=\"play-row\"><label for=\"build-code\">Program</label></p>\n"
+  b = b + "<textarea id=\"build-code\" rows=\"15\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\" aria-label=\"Avelrik program\"></textarea>\n"
+  b = b + "<p class=\"play-row\"><button type=\"button\" id=\"build-go\" class=\"btn\">Build</button> <span id=\"build-status\" class=\"play-status\"></span></p>\n"
+  b = b + "<pre id=\"build-error\" hidden></pre>\n"
+  b = b + "<div id=\"build-card\" class=\"build-card\" hidden>\n"
+  b = b + "<dl class=\"kv\"><dt>File</dt><dd id=\"build-file\"></dd><dt>Size</dt><dd id=\"build-size\"></dd><dt>SHA-256</dt><dd id=\"build-hash\" class=\"build-hash\"></dd></dl>\n"
+  b = b + "<p><a id=\"build-download\" class=\"btn\" href=\"#\">Download</a></p>\n"
+  b = b + "</div>\n"
+  b = b + "<p class=\"build-needs\" data-needs=\"web\" hidden>One file. Open it in any browser and the program runs. It loads nothing from another host unless your own program calls an AI or image built-in.</p>\n"
+  b = b + "<p class=\"build-needs\" data-needs=\"js\" hidden>One JavaScript file. Run it with <code>node program.js</code> and it prints to stdout; put it in a page with a script tag and the canvas, window and keyboard built-ins work too.</p>\n"
+  b = b + "<p class=\"build-needs\" data-needs=\"c\" hidden>One C file. Compile it with <code>gcc program.c -lm -o program</code>, then run <code>./program</code>. This is the same C the native target compiles.</p>\n"
+  b = b + "<p class=\"build-needs\" data-needs=\"wasm\" hidden>WebAssembly text, not a binary. It needs an assembler and a host, both in <a href=\"/download/" + tarball_name() + "\">the release tarball</a>: <code>node runtime/wat2wasm.js program.wat program.wasm</code> (that script needs the <code>wabt</code> package), then <code>node runtime/wasm_host.js program.wasm</code>.</p>\n"
+  b = b + "</div>\n"
+  b = b + md("# The same source, the same bytes\n\nThe compiler is deterministic: the same source and the same target give the same file, byte for byte. Press Build twice and the SHA-256 is identical, so you can compare the hash here with one someone else reports for the same source and know whether you hold the same file. The hash is computed in this tab from the exact file the Download button hands over, not from a second build of it.\n")
+  b = b + md("# What this page cannot build\n\nA Windows .exe, an Android APK and a native binary need a toolchain on a machine you control, so a tab cannot produce them. That is what [the Windows setup](/install.html) is: the same compiler, on your disk, with a C compiler beside it. This page builds what the compiler emits by itself.\n")
+  b = b + md("# Nothing leaves the tab\n\nThe page loads two files, both from this site: the compiler bundle and the script behind this form. There is no analytics and no error reporting, the starting program is in the page itself, and a build is a function call in this tab.\n")
+  b = b + md("# Just want to run it?\n\n[The playground](/playground.html) runs the same engine and shows what the program prints or draws. This page is for taking the file away.\n")
+  b = b + "<script type=\"text/plain\" id=\"build-starter\">\n"
+  b = b + file_read("site/snippets/example-text.avk")
+  b = b + "</script>\n"
+  b = b + "<script src=\"/compiler-bundle.js\"></script>\n"
+  b = b + "<script src=\"/build.js\"></script>\n"
+  return Page { path: "build.html", title: "Build a file in the browser: " + NAME + " compiled and downloaded in this tab", desc: "Write " + NAME + " and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs in this tab, the file you download is the one it just built, and the page shows its SHA-256.", body: b }
 }
 
 # ---- the pages for 1.1.0 --------------------------------------------------
@@ -1295,6 +1331,7 @@ fn llms_txt() -> str {
   s = s + "* [for-ai](" + BASE + "/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write " + NAME + ".\n"
   s = s + "* [Install](" + BASE + "/install.html): the Windows setup and what it needs.\n"
   s = s + "* [Built with " + NAME + "](" + BASE + "/built-with.html): what has actually been built in the language, each claim named by file.\n"
+  s = s + "* [Build a file](" + BASE + "/build.html): write a program in the browser and download the page, JavaScript, C source or WebAssembly text it compiles to, with the file's SHA-256 shown.\n"
   s = s + "* [llms-full.txt](" + BASE + "/llms-full.txt): this whole reference as plain text, no HTML.\n\n"
   s = s + "## Download\n\n"
   s = s + "* [The Windows setup](" + BASE + "/download/" + setup_name() + "): the Windows 10/11 x64 installer, " + setup_kb() + " KB."
@@ -1344,6 +1381,7 @@ fn sitemap_xml() -> str {
   s = s + "  <url><loc>" + BASE + "/3d/rig.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/3d/video.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/playground.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/build.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/download.html</loc><priority>0.95</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/changelog.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/spec.html</loc><priority>0.7</priority></url>\n"
@@ -1384,6 +1422,7 @@ fn main() {
   write_page(page_forai())
   write_page(page_builtwith())
   write_page(page_playground())
+  write_page(page_build())
   write_page(page_3d())
   write_page(page_3d_rig())
   write_page(page_3d_video())
