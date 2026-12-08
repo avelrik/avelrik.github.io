@@ -81,7 +81,12 @@
 
 <script>
 (function () {
-  var API = "https://avelrik-lab.netlify.app/lab/api";
+  var HOSTS = [
+    { base: "https://avelrik-lab-api.kodeai.workers.dev/lab/api", label: "" },
+    { base: "https://avelrik-lab.netlify.app/lab/api", label: "backup" }
+  ];
+  var API = HOSTS[0].base;
+  var hostLabel = "";
   var KEY = "avelrik-lab-token";
   var token = null;
   var cursor = 0;
@@ -132,7 +137,7 @@
   function setTyping(t) {
     var row = $("typing"), txt = $("typingText");
     var who = [];
-    if (t && t.assistant) who.push("Assistant");
+    if (t && (t.instinct || t.assistant)) who.push("Assistant");
     if (t && t.gemini) who.push("Gemini");
     if (!who.length) { row.hidden = true; return; }
     txt.textContent = who.join(" and ") + (who.length > 1 ? " are typing" : " is typing");
@@ -157,6 +162,7 @@
     lab.hidden = true; lockBox.hidden = false;
     $("pw").value = "";
     $("pw").focus();
+    probe();
   }
 
   function open() {
@@ -166,6 +172,41 @@
     timer = setInterval(function () {
       if (!document.hidden) poll(false);
     }, 2000);
+  }
+
+  // Try each host in turn and keep the first that answers, so a host this
+  // device cannot reach is skipped instead of leaving the page silent.
+  function pickHost() {
+    var i = 0;
+    function next() {
+      if (i >= HOSTS.length) return Promise.resolve({ ok: false });
+      var h = HOSTS[i++];
+      var c = new AbortController();
+      var to = setTimeout(function () { c.abort(); }, 4000);
+      var t0 = Date.now();
+      return fetch(h.base + "/health", { cache: "no-store", signal: c.signal })
+        .then(function (r) {
+          clearTimeout(to);
+          if (!r.ok) throw new Error("http " + r.status);
+          return r.json().then(function () {
+            API = h.base; hostLabel = h.label;
+            return { ok: true, ms: Date.now() - t0, label: h.label };
+          });
+        })
+        .catch(function () { clearTimeout(to); return next(); });
+    }
+    return next();
+  }
+
+  function probe() {
+    var el = $("probe");
+    if (!el) return Promise.resolve({ ok: false });
+    el.textContent = "Checking the lab server...";
+    return pickHost().then(function (res) {
+      if (res.ok) el.textContent = "Lab server reachable, " + res.ms + " ms" + (res.label ? " (" + res.label + " host)" : "") + ".";
+      else el.textContent = "The lab server did not answer from this browser. Open this page in a normal browser (Safari or Chrome) on a computer or phone.";
+      return res;
+    });
   }
 
   function poll(first) {
@@ -189,31 +230,30 @@
         setTyping(d.typing);
       })
       .catch(function (e) {
-        if (String(e.message) !== "locked") setConn(false, "offline, retrying");
+        if (String(e.message) !== "locked") {
+          setConn(false, "offline, retrying");
+          pickHost().then(function (res) { if (res.ok) poll(false); });
+        }
       })
       .then(function () { busy = false; });
   }
 
-  function probe() {
-    var el = $("probe");
-    if (!el) return;
-    el.textContent = "Checking the lab server...";
+  function sendGate(pw) {
     var c = new AbortController();
-    var to = setTimeout(function () { c.abort(); }, 6000);
-    var t0 = Date.now();
-    fetch(API + "/health", { cache: "no-store", signal: c.signal })
-      .then(function (r) {
-        clearTimeout(to);
-        if (!r.ok) throw new Error("http " + r.status);
-        return r.json();
-      })
-      .then(function (d) {
-        el.textContent = "Lab server reachable, " + (Date.now() - t0) + " ms.";
-      })
-      .catch(function () {
-        clearTimeout(to);
-        el.textContent = "The lab server did not answer from this browser. Open this page in a normal browser (Safari or Chrome) on a computer or phone.";
+    var to = setTimeout(function () { c.abort(); }, 12000);
+    return fetch(API + "/gate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: pw }),
+      signal: c.signal
+    }).then(function (r) {
+      clearTimeout(to);
+      return r.text().then(function (t) {
+        var d = {};
+        try { d = JSON.parse(t); } catch (e) { d = {}; }
+        return { status: r.status, d: d };
       });
+    }).catch(function (e) { clearTimeout(to); throw e; });
   }
 
   function unlock() {
@@ -221,20 +261,12 @@
     if (!pw) { say("Type the password first."); return; }
     $("unlock").disabled = true;
     say("Checking...");
-    var c = new AbortController();
-    var to = setTimeout(function () { c.abort(); }, 10000);
-    fetch(API + "/gate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: pw }),
-      signal: c.signal
-    })
-      .then(function (r) {
-        clearTimeout(to);
-        return r.text().then(function (t) {
-          var d = {};
-          try { d = JSON.parse(t); } catch (e) { d = { raw: String(t).slice(0, 60) }; }
-          return { status: r.status, d: d };
+    sendGate(pw)
+      .catch(function () {
+        // The host may be blocked on this device: move to the next one and try once more.
+        return pickHost().then(function (res) {
+          if (!res.ok) return { status: 0, d: {} };
+          return sendGate(pw);
         });
       })
       .then(function (res) {
@@ -247,19 +279,13 @@
           say("Wrong password.");
         } else if (res.status === 429) {
           say("Too many tries. Wait a few minutes.");
-        } else if (res.status === 404 || res.status === 403) {
-          say("The lab server answered " + res.status + ". Tell the assistant this number.");
+        } else if (res.status === 0) {
+          say("The lab server did not answer from this browser. Open this page in a normal browser (Safari or Chrome), then try again.");
         } else {
           say("The lab server answered " + res.status + " instead of opening the room.");
         }
       })
-      .catch(function (e) {
-        clearTimeout(to);
-        var m = String((e && e.name) || e);
-        if (m === "AbortError") say("The lab server did not answer within 10 seconds. Check your connection, then try again.");
-        else say("The request did not go through from this browser. Open this page in a normal browser, then try again.");
-        probe();
-      })
+      .catch(function () { say("The request did not go through. Try again."); })
       .then(function () { $("unlock").disabled = false; });
   }
 
@@ -286,7 +312,7 @@
   $("previewBtn").addEventListener("click", preview);
 
   try { token = localStorage.getItem(KEY); } catch (e) { token = null; }
-  if (token) open(); else { $("pw").focus(); probe(); }
+  if (token) { open(); } else { $("pw").focus(); probe(); }
 })();
 </script>
 </body>
