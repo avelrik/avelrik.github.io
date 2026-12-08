@@ -135,3 +135,27 @@ img{max-width:100%;height:auto}
 code{overflow-wrap:anywhere}
 pre.raw{font-size:12.5px}
 .play-image{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 14px;background:var(--code-bg)}
+
+/* ---- the model library --------------------------------------------------- */
+.famnav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 26px;padding:0;list-style:none}
+.famnav a{display:inline-block;border:1px solid var(--line);border-radius:999px;
+  padding:4px 12px;font-size:13px;background:#fff;color:var(--fg)}
+.famnav a span{color:var(--muted);font-size:12px}
+.famnav a:hover{border-color:var(--accent);text-decoration:none}
+h2.mfam{margin-top:38px;scroll-margin-top:14px}
+p.mcount{margin:-6px 0 10px;color:var(--muted);font-size:13px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));
+  gap:14px;margin:16px 0 30px}
+.mcard{margin:0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.mcard img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line);background:#eaebee}
+.mcard figcaption{padding:8px 9px 10px}
+.mcard figcaption code{font-size:12.5px;font-weight:600;color:var(--fg)}
+.mcall{display:block;margin-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10.5px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.mvar{display:block;margin-top:6px;font-size:11px;color:var(--accent)}
+.mvar code{font-size:11px;color:var(--accent)}
+.mnote{margin-top:5px;font-size:10.5px;color:var(--muted)}
+.mnote summary{cursor:pointer}
+.mnote p{margin:4px 0 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:9.5px;line-height:1.35;overflow-wrap:anywhere}
+.mvarimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:6px 0}
