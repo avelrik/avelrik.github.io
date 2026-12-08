@@ -284,7 +284,7 @@ fn header(cur: str) -> str {
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
   s = s + nav_link("/3d.html", "3D", cur)
   s = s + nav_menu("Learn", ["/playground.html", "/build.html"], ["Playground", "Build a file"], cur)
-  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/3d.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "3D methods", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
+  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/3d.html", "/docs/3d-rig.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "3D methods", "Rigs and animation", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_menu("More", ["/for-ai.html", "/built-with.html"], ["For AI", "Built with"], cur)
@@ -1374,6 +1374,37 @@ fn page_docs_3d() -> Page {
   return Page { path: "docs/3d.html", title: "3D methods in " + NAME + ": parts, colour roles, a model on a page, and the library reference", desc: "How to make a 3D thing in " + NAME + " from nothing: a mesh from five primitives, placing and joining parts, the colour roles in draw_model, getting a model into a page, one worked example end to end, and every library signature.", body: b }
 }
 
+# ---- the rigs and animation page --------------------------------------------
+fn page_docs_3d_rig() -> Page {
+  var b = "<h1>Rigs and animation</h1>\n"
+  b = b + "<p class=\"lede\">A skeleton is joints with parents, and a joint carries everything under it. Bind the parts of a mesh to joints, turn the joints, and the points follow. An animation is that same skeleton with angles keyed over time, saved as a text file a person can read and edit.</p>\n"
+  b = b + md("Both halves come from `use model`. This page is the short path: make a skeleton, bind parts to it, pose it, then key an animation and write the file.\n")
+
+  b = b + md("# The skeleton\n\n`rig_new()` makes an empty rig. `rig_add(r, name, parent, x, y, z)` adds a joint and returns its number; `parent` is another joint's number, or -1 for the root, and the three floats are where the joint sits when nothing is turned. `rig_index(r, name)` finds a joint by name, `rig_set(r, j, rx, ry, rz)` turns it by degrees, `rig_clear(r)` puts every joint back to rest, and `rig_solve(r)` walks the parents and gives every joint its world matrix as a `Skeleton`.\n")
+  b = b + md("Because a joint's matrix already includes its parent's, a shoulder carries the forearm and the hand, and a hip carries the whole leg. Nothing else in the library knows about hierarchy: it is all in the solve.\n")
+
+  b = b + md("# Binding parts to joints\n\n`bind_parts(parts, joints)` takes one joint number per part and returns the binding, and `deform(mesh, bind, sk)` returns the mesh with every point moved by the joint that owns its part. Build the model the same way as any other, in parts, and give each part the joint it belongs to.\n")
+
+  b = b + md("# Posing\n\nA pose is angles and a solve: `rig_set` the joints you want to turn, `rig_solve` once, `deform` the mesh. There is no state to keep and nothing to undo, so a program can solve the same rig a hundred times for a hundred poses.\n")
+
+  b = b + md("# The animation file\n\n`anim_new(name, fps, frames)` starts one. `anim_add_joint(a, name, parent, x, y, z)` adds the skeleton in the same shape as `rig_add`, and `anim_from_rig(a, r)` copies a rig's joints in one call. `anim_key(a, frame, joint, rx, ry, rz)` keys an angle, `anim_joint_at(a, joint, frame)` reads a joint at a fractional frame with the keys interpolated, `anim_pose(a, frame)` gives a `Skeleton` for that moment, `anim_text(a)` writes the file and `anim_parse(text)` reads one back.\n\nThe file is plain text with a signature on the first line:\n")
+  b = b + "<pre><code>avelrik-anim 1\nname walk\nfps 30\nframes 24\njoint 0 root -1 0.0000 0.7900 0.0000\njoint 1 spine 0 0.0000 0.9600 0.0000</code></pre>\n"
+  b = b + "<p>That is the top of <a href=\"/models/walk.anim\">walk.anim</a> (" + served_bytes("site/out/models/walk.anim") + " bytes): a name, an fps, a frame count, one <code>joint</code> line per joint, then <code>key</code> lines of frame, joint and three angles. A person can open it in an editor and change a key by hand.\n"
+
+  b = b + md("# One example\n\nThree joints, the spine turned twelve degrees, one frustum bound to the arm joint, and the posed mesh printed. This is `site/snippets/rig.avk`, and it runs as it stands:\n")
+  b = b + snippet("site/snippets/rig.avk")
+  b = b + md("Run with `" + CMD + " run rig.avk`, it prints the check it made of the mesh and the count of points after the pose:\n")
+  b = b + "<pre><code>check: bad indices 0 | bad face sizes 0 | repeated indices 0 | zero area faces 0 | duplicate faces 0\nvalidation: PASS\n42 points, posed</code></pre>\n"
+
+  b = b + md("# What a rigged model looks like\n\nThe figure on the 3D pages is this library end to end: fourteen joints, parts bound to them, and the same mesh solved into a standing pose and a mid-stride pose. Both frames were written by `models/human.avk` in the release.\n")
+  b = b + shot("human-stand.png", "A rigged figure standing, drawn by the program from a solved skeleton", "`models/human_stand.png`, written by `models/human.avk`.")
+  b = b + shot("human-walk.png", "The same figure mid-stride, the same mesh with the joints turned", "`models/human_walk.png`, the same program, one pose later.")
+
+  b = b + md("# Reference\n\nEvery rig and animation function in the library, taken from `lib/model.avk` when this page is built.\n")
+  b = b + raw_block("site/model-rig-api.txt")
+  return Page { path: "docs/3d-rig.html", title: "Rigs and animation in " + NAME + ": joints, binding, poses, and the animation file", desc: "How a rig works in " + NAME + ": a skeleton of joints with parents, parts bound to joints, poses by solving angles, an animation file a person can read, one worked example, and every rig function.", body: b }
+}
+
 fn page_limits() -> Page {
   var b = "<h1>Limits</h1>\n"
   b = b + "<div class=\"note\"><strong>One limit measured after this release shipped:</strong> reading a big <code>.obj</code> back in is slow. <code>obj_parse</code> on an 8.8 MB file of 138,444 faces had not finished after 100 seconds. A small file is fine. A faster read path is coming; until then, import small meshes and build the big ones with the library's own primitives.</div>\n"
@@ -1395,6 +1426,7 @@ fn llms_txt() -> str {
   s = s + "Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int \{ ... }`; strings interpolate with `\"text \{expr}\"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: page, source, native, module, web, windows and android. Commands: run, build, test, check, pack.\n\n"
   s = s + "## Reference\n\n"
   s = s + "* [The language](" + BASE + "/docs/language.html): the full language reference in one page.\n"
+  s = s + "* [Rigs and animation](" + BASE + "/docs/3d-rig.html): joints with parents, binding parts, poses, and the animation file format.\n"
   s = s + "* [3D methods](" + BASE + "/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.\n"
   s = s + "* [Built-ins](" + BASE + "/docs/builtins.html): all " + str(distinct_count(builtin_rows())) + " built-in names with signatures.\n"
   s = s + "* [Command line](" + BASE + "/docs/cli.html): the five commands, the five targets, and the flags.\n"
@@ -1459,6 +1491,7 @@ fn sitemap_xml() -> str {
   s = s + "  <url><loc>" + BASE + "/docs/limits.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/language.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/3d.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/3d-rig.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/builtins.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/cli.html</loc><priority>0.7</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/built-with.html</loc><priority>0.8</priority></url>\n"
@@ -1502,6 +1535,7 @@ fn main() {
   write_page(page_spec())
   write_page(page_features())
   write_page(page_docs_3d())
+  write_page(page_docs_3d_rig())
   write_page(page_limits())
   write_page(page_language())
   write_page(page_builtins(rows))

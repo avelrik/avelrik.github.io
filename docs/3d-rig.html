@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rigs and animation in Avelrik: joints, binding, poses, and the animation file</title>
+<meta name="description" content="How a rig works in Avelrik: a skeleton of joints with parents, parts bound to joints, poses by solving angles, an animation file a person can read, one worked example, and every rig function.">
+<link rel="canonical" href="https://avelrik.github.io/docs/3d-rig.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Rigs and animation in Avelrik: joints, binding, poses, and the animation file">
+<meta property="og:description" content="How a rig works in Avelrik: a skeleton of joints with parents, parts bound to joints, poses by solving angles, an animation file a person can read, one worked example, and every rig function.">
+<meta property="og:url" content="https://avelrik.github.io/docs/3d-rig.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rigs and animation in Avelrik: joints, binding, poses, and the animation file">
+<meta name="twitter:description" content="How a rig works in Avelrik: a skeleton of joints with parents, parts bound to joints, poses by solving angles, an animation file a person can read, one worked example, and every rig function.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=d92df2bdf74b">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details class="here"><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html" aria-current="page">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>Rigs and animation</h1>
+<p class="lede">A skeleton is joints with parents, and a joint carries everything under it. Bind the parts of a mesh to joints, turn the joints, and the points follow. An animation is that same skeleton with angles keyed over time, saved as a text file a person can read and edit.</p>
+<p>Both halves come from <code>use model</code>. This page is the short path: make a skeleton, bind parts to it, pose it, then key an animation and write the file.</p>
+<h2>The skeleton</h2>
+<p><code>rig_new()</code> makes an empty rig. <code>rig_add(r, name, parent, x, y, z)</code> adds a joint and returns its number; <code>parent</code> is another joint's number, or -1 for the root, and the three floats are where the joint sits when nothing is turned. <code>rig_index(r, name)</code> finds a joint by name, <code>rig_set(r, j, rx, ry, rz)</code> turns it by degrees, <code>rig_clear(r)</code> puts every joint back to rest, and <code>rig_solve(r)</code> walks the parents and gives every joint its world matrix as a <code>Skeleton</code>.</p>
+<p>Because a joint's matrix already includes its parent's, a shoulder carries the forearm and the hand, and a hip carries the whole leg. Nothing else in the library knows about hierarchy: it is all in the solve.</p>
+<h2>Binding parts to joints</h2>
+<p><code>bind_parts(parts, joints)</code> takes one joint number per part and returns the binding, and <code>deform(mesh, bind, sk)</code> returns the mesh with every point moved by the joint that owns its part. Build the model the same way as any other, in parts, and give each part the joint it belongs to.</p>
+<h2>Posing</h2>
+<p>A pose is angles and a solve: <code>rig_set</code> the joints you want to turn, <code>rig_solve</code> once, <code>deform</code> the mesh. There is no state to keep and nothing to undo, so a program can solve the same rig a hundred times for a hundred poses.</p>
+<h2>The animation file</h2>
+<p><code>anim_new(name, fps, frames)</code> starts one. <code>anim_add_joint(a, name, parent, x, y, z)</code> adds the skeleton in the same shape as <code>rig_add</code>, and <code>anim_from_rig(a, r)</code> copies a rig's joints in one call. <code>anim_key(a, frame, joint, rx, ry, rz)</code> keys an angle, <code>anim_joint_at(a, joint, frame)</code> reads a joint at a fractional frame with the keys interpolated, <code>anim_pose(a, frame)</code> gives a <code>Skeleton</code> for that moment, <code>anim_text(a)</code> writes the file and <code>anim_parse(text)</code> reads one back.</p>
+<p>The file is plain text with a signature on the first line:</p>
+<pre><code>avelrik-anim 1
+name walk
+fps 30
+frames 24
+joint 0 root -1 0.0000 0.7900 0.0000
+joint 1 spine 0 0.0000 0.9600 0.0000</code></pre>
+<p>That is the top of <a href="/models/walk.anim">walk.anim</a> (1853 bytes): a name, an fps, a frame count, one <code>joint</code> line per joint, then <code>key</code> lines of frame, joint and three angles. A person can open it in an editor and change a key by hand.
+<h2>One example</h2>
+<p>Three joints, the spine turned twelve degrees, one frustum bound to the arm joint, and the posed mesh printed. This is <code>site/snippets/rig.avk</code>, and it runs as it stands:</p>
+<pre><code>use model
+
+let r: Rig = rig_new()
+rig_add(r, &quot;root&quot;, -1, 0.0, 0.79, 0.0)
+rig_add(r, &quot;spine&quot;, 0, 0.0, 0.96, 0.0)
+rig_add(r, &quot;arm_l&quot;, 1, -0.118, 1.185, 0.0)
+rig_set(r, 1, 0.0, 0.0, 12.0)              # the spine turns twelve degrees
+
+let sk: Skeleton = rig_solve(r)
+let arm: Part = frustum(0.045, 0.030, 0.0, 0.24, 10, 3)
+let body: Mesh = export_and_check(assemble([arm]), &quot;models/rig_pose.obj&quot;)
+let bind: [int] = bind_parts([arm], [2])   # this part rides joint 2
+let posed: Mesh = deform(body, bind, sk)
+print(len(posed.verts), &quot;points, posed&quot;)
+</code></pre>
+<p>Run with <code>avelrik run rig.avk</code>, it prints the check it made of the mesh and the count of points after the pose:</p>
+<pre><code>check: bad indices 0 | bad face sizes 0 | repeated indices 0 | zero area faces 0 | duplicate faces 0
+validation: PASS
+42 points, posed</code></pre>
+<h2>What a rigged model looks like</h2>
+<p>The figure on the 3D pages is this library end to end: fourteen joints, parts bound to them, and the same mesh solved into a standing pose and a mid-stride pose. Both frames were written by <code>models/human.avk</code> in the release.</p>
+<img class="shot" src="/media/human-stand.png" alt="A rigged figure standing, drawn by the program from a solved skeleton" loading="lazy">
+<p class="cap">`models/human_stand.png`, written by `models/human.avk`.</p>
+<img class="shot" src="/media/human-walk.png" alt="The same figure mid-stride, the same mesh with the joints turned" loading="lazy">
+<p class="cap">`models/human_walk.png`, the same program, one pose later.</p>
+<h2>Reference</h2>
+<p>Every rig and animation function in the library, taken from <code>lib/model.avk</code> when this page is built.</p>
+<pre class="raw"><code>fn rig_new() -&gt; Rig
+fn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -&gt; int
+fn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float)
+fn rig_clear(r: Rig)
+fn rig_index(r: Rig, name: str) -&gt; int
+fn rig_solve(r: Rig) -&gt; Skeleton
+fn bind_parts(parts: [Part], joints: [int]) -&gt; [int]
+fn deform(m: Mesh, bind: [int], sk: Skeleton) -&gt; Mesh
+fn anim_new(name: str, fps: int, frames: int) -&gt; Anim
+fn anim_add_joint(a: Anim, name: str, parent: int, x: float, y: float, z: float) -&gt; int
+fn anim_from_rig(a: Anim, r: Rig)
+fn anim_key(a: Anim, frame: int, joint: int, rx: float, ry: float, rz: float)
+fn anim_joint_at(a: Anim, joint: int, frame: float) -&gt; [float]
+fn anim_pose(a: Anim, frame: float) -&gt; Skeleton
+fn anim_text(a: Anim) -&gt; str
+fn anim_parse(text: str) -&gt; Anim
+</code></pre>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
