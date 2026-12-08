@@ -9,6 +9,8 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [The language](https://avelrik.github.io/docs/language.html): the full language reference in one page.
 * [Rigs and animation](https://avelrik.github.io/docs/3d-rig.html): joints with parents, binding parts, poses, and the animation file format.
 * [3D methods](https://avelrik.github.io/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.
+* [The model library](https://avelrik.github.io/models.html): 507 builders in eight families, the call for each, and the variants.
+* [The model gallery](https://avelrik.github.io/gallery.html): 507 pictures, one for every builder, each a PNG the library's own renderer wrote from that builder's mesh.
 * [Built-ins](https://avelrik.github.io/docs/builtins.html): all 110 built-in names with signatures.
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
 * [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.

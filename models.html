@@ -30,7 +30,7 @@
 <main>
 <h1>The model library</h1>
 <p class="lede">507 builders in eight families: 500 shapes, and the 7 declared variants listed under the shape they belong to. Each builder returns a <code>Kit</code>: a list of parts, each with a material. Every builder has a picture rendered from its own mesh by the library's own renderer; the pictures are in the gallery, and this page gives each family, its count and the line that calls it.</p>
-<p><a class="btn" href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">See all 507 models, with pictures</a></p>
+<p><a class="btn" href="/gallery.html">See all 507 models, with pictures</a></p>
 <pre><code>use model
 # build, render, export
 let k: Kit = gf_anchovy(1.0, &quot;stand&quot;, 1.0)
@@ -42,42 +42,42 @@ export_k(k, &quot;anchovy.obj&quot;)             # the mesh as an .obj file</cod
 <p class="mcount">119 shapes, plus 3 declared variants</p>
 <p>One body plan for every quadruped here: a spine, four legs, a head on a neck. The builder takes the proportions, so a hare and a rhinoceros are the same code with different numbers. Two arguments: the size and the pose.</p>
 <pre><code>let k: Kit = g_aardvark(1.0, &quot;stand&quot;)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 119 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 119 in the gallery</a></p>
 <h2 class="mfam" id="fam-birds">Birds</h2>
 <p class="mcount">111 shapes, plus 2 declared variants</p>
 <p>A spindle body, a neck that folds into an S, a head with a beak, two wings of feather plates layered over an arm, two legs with toes, and a tail fan. The same six pieces cover a sparrow and an eagle; what changes is the proportion of each and how the wing is held. The third argument is <code>spread</code>.</p>
 <pre><code>let k: Kit = gb_albatross(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 111 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 111 in the gallery</a></p>
 <h2 class="mfam" id="fam-fish">Fish</h2>
 <p class="mcount">77 shapes</p>
 <p>A spindle that swells behind the head and draws to a wrist at the tail, fins as thin plates with a ridge down the middle, gills as slits in the cheek, and a tail that is the animal's engine. The third argument is <code>fin</code>, the fin scale.</p>
 <pre><code>let k: Kit = gf_anchovy(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 77 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 77 in the gallery</a></p>
 <h2 class="mfam" id="fam-reptiles">Reptiles</h2>
 <p class="mcount">71 shapes</p>
 <p>A snake is one tube along a path with no limbs at all; a crocodile is a low quadruped with a tail longer than its body; a turtle is a shell with a head and four legs poking out of it. The third argument is <code>spread</code>.</p>
 <pre><code>let k: Kit = gr_agama(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 71 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 71 in the gallery</a></p>
 <h2 class="mfam" id="fam-insects">Insects</h2>
 <p class="mcount">91 shapes, plus 1 declared variant</p>
 <p>Three body segments on one axis, six legs hung off the middle segment in three pairs, two antennae, and usually wings. The segments are ellipsoids, the legs are bent tubes, the wings are plates. The third argument is <code>spread</code>.</p>
 <pre><code>let k: Kit = gi_alderfly(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 91 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 91 in the gallery</a></p>
 <h2 class="mfam" id="fam-arachnids">Arachnids</h2>
 <p class="mcount">11 shapes</p>
 <p>Two masses joined by a waist you can see through, eight legs rooted on the front mass in four pairs, chelicerae and pedipalps in front of them, and no antennae and no wings at all. The third argument is <code>spread</code>.</p>
 <pre><code>let k: Kit = gh_amblypygid(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 11 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 11 in the gallery</a></p>
 <h2 class="mfam" id="fam-amphibians">Amphibians</h2>
 <p class="mcount">16 shapes, plus 1 declared variant</p>
 <p>Salamanders and newts on one plan, frogs on another: a frog is a squat body with the eyes on top and the hind legs folded up over the back, not a lizard with shorter legs. The third argument is <code>fs</code>.</p>
 <pre><code>let k: Kit = ga_american_toad(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 16 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 16 in the gallery</a></p>
 <h2 class="mfam" id="fam-crustaceans">Crustaceans</h2>
 <p class="mcount">4 shapes</p>
 <p>A shell swept through six stations, legs that bend at a knee, and a claw that is two fingers on one arm. The third argument is <code>fs</code>.</p>
 <pre><code>let k: Kit = gc_crab(1.0, &quot;stand&quot;, 1.0)</code></pre>
-<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 4 in the gallery</a></p>
+<p><a href="/gallery.html">Pictures of all 4 in the gallery</a></p>
 <h2>How this page is made</h2>
 <p>Every picture in the gallery is a 160 by 160 PNG rendered by <code>render_ref</code> from the mesh the builder returns, by a program written in the language, so a picture cannot show a model the library does not build. This page carries no pictures of its own: it lists the families and the call for each, and links to the gallery for the rest. The list of names, families, arguments and variants is <code>models.txt</code>, written from <code>families.txt</code> and <code>variants.txt</code> and checked against the builders: 507 names in the taxonomy, 507 builder functions, 7 of them declared variants of another name.</p>
 
