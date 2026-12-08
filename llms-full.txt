@@ -1,6 +1,6 @@
-AVELRIK 1.2.3: COMPLETE LANGUAGE REFERENCE
-Rebuilt on 8 December 2026 from the 1.2.3 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was run against the 1.2.3 compiler; the descriptions are the ones the site carries.
-Release commit 1f2db4f0. Site: https://avelrik.github.io/
+AVELRIK 1.2.4: COMPLETE LANGUAGE REFERENCE
+Rebuilt on 8 December 2026 from the 1.2.4 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was run against the 1.2.3 compiler; the descriptions are the ones the site carries.
+Release commit b6ab26b0. Site: https://avelrik.github.io/
 
 The model-facing document is https://avelrik.github.io/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.
 
@@ -204,7 +204,7 @@ A compile error gives a line number and a sentence: what was expected, what was 
 
 # What is not there yet
 
-Avelrik 1.2.3 is a working language with sharp edges, and these are the ones that matter:
+Avelrik 1.2.4 is a working language with sharp edges, and these are the ones that matter:
 
 * No modules of your own and no imports: one file is one program. The six standard modules a program splices with `use` are `model`, `nativefile`, `shape`, `sky`, `film` and `str`, plus the `models` catalog.
 * No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.
@@ -285,7 +285,7 @@ Every backend accepts these unless the note says otherwise.
     ceil(x: float) -> float
       The smallest whole number not below x, as a float.
     round(x: float) -> float
-      The nearest whole number, as a float. On a tie the targets differ: js rounds -1.5 to -1 and native rounds it to -2.
+      The nearest whole number, as a float. A half goes away from zero on every target: -1.5 is -2 and 2.5 is 3.
     exp(x: float) -> float
       e to the power x.
     log(x: float) -> float
