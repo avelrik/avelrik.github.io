@@ -4,6 +4,16 @@
 
 Newest first. Each entry says what changed, where, and the reason.
 
+## 1.2.5, 1.3.1 and 1.3.2 (releases e8232ea to 80262a7)
+
+- Every release after 1.2.4 was published by hand the same way, and the same things had to be touched each time: `site-version.txt`, every page footer, page titles and JSON-LD, the release links on index/download/install, the tarball row's byte count and sha256, the installer row's KB, byte count and sha256, the bundle the playground asks for, a changelog entry, and the llms-full.txt header. `check-version.sh` catches a missed footer or link, and nothing catches a missed size or hash, so those are read from the shipped files every time.
+- The installer row carried the 1.2.3 filename, size and sha for two releases because only the link was bumped in the first pass. It is now updated together with the tarball row, from `stat` and `sha256sum` on the shipped file.
+- The playground bundle is rebuilt from the release tarball with the tarball's own `scripts/bundle-compiler.js`, never hand-edited, and its hash is checked against the bundle the compiler agent ships. For 1.3.2 that rebuild reproduced the shipped bundle byte for byte. At 1.3.2 the first commit bumped the `?v=` query but not the file itself; the live check caught it and a second commit replaced the bundle. The rule is to verify the served file, not the working copy.
+- Colour was documented for 1.3.1 with the signatures read out of `lib/model.avk` and `lib/shape.avk`: `part_new(name, verts, faces)` as the constructor, `part_empty(name)`, `mesh_new(verts, faces)`, `paint(p, m)`, `paint_rgb(p, r, g, b)`, `paint_face(m, index, mat)`, `mat_new`, `mat_rgb`, `default_mat`. They are on docs/3d.html, for-ai.txt and llms-full.txt.
+- 1.3.2 added `split`, `chars`, `bytes_of`, `chr` and `ord` to docs/builtins.html, for-ai.txt and llms-full.txt, with the U+FFFD rule and the no-trimming rule for split; float literals `.5` and `1.5e3`; `rot_part`, `rot_part_about` and `Quat`; `export_and_check` now described as returning the assembled mesh; `sheet()`; and the `lib_version()` banner. llms.txt's built-in count is computed from docs/builtins.html (132 rows, 124 distinct names) rather than typed.
+- Every claim added to a page was checked against the compiler first: `.5` and `1.5e3` by building and running a program that prints them, and `use model.sub` by compiling one and reading the error ("line 1: unexpected '.'"), which is why the pages say plainly that a dotted module path is not in this release.
+
+
 ## 1.2.4 release (e8232ea)
 
 - Version 1.2.3 to 1.2.4 in every footer, page title, JSON-LD block, download link and release path (index.html, download.html, install.html, llms.txt, 24 footers, `site-version.txt`). Reason: a new release shipped, and a page that names an old version is a wrong fact. `site-version.txt` holds the number and `check-version.sh` fails the build if any page disagrees.
