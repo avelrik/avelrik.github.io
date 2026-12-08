@@ -57,7 +57,7 @@ if (!tgz || !exe || !tgzSha || !exeSha || tgzSha === '-' || exeSha === '-') {
   console.error('stamp: the ' + version + ' line is missing a name, a size or a hash');
   process.exit(2);
 }
-const kb = String(Math.round(Number(exeBytes) / 1024));
+const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = (Number(tgzBytes) / 1e6).toFixed(1);
 
 // [pattern, replacement, files it applies to (null = every listed file)]
@@ -72,12 +72,12 @@ const RULES = [
 
   // the sizes, each in the sentence that carries it
   [/(Download\s+\d+\.\d+\.\d+<small>)\d+\.\d+ MB tarball/g, '$1' + mb + ' MB tarball', ['index.html']],
-  [/(Windows setup<small>)\d+ KB/g, '$1' + kb + ' KB', ['index.html']],
-  [/(Download the setup<small>)\d+ KB/g, '$1' + kb + ' KB', ['install.html']],
-  [/(It is )\d+ KB(, because it downloads)/g, '$1' + kb + ' KB$2', ['download.html']],
-  [/(It is )\d+ KB( because it downloads)/g, '$1' + kb + ' KB$2', ['install.html']],
-  [/(The setup file is )\d+ KB(,)/g, '$1' + kb + ' KB$2', ['install.html']],
-  [/(installer, )\d+ KB/g, '$1' + kb + ' KB', ['llms.txt']],
+  [/(Windows setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['index.html']],
+  [/(Download the setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['install.html']],
+  [/(It is )\d+\.\d+ MB(, because it brings)/g, '$1' + exeMb + ' MB$2', ['download.html']],
+  [/(<small>)\d+\.\d+ MB(, Windows)/g, '$1' + exeMb + ' MB$2', ['install.html']],
+  
+  [/(installer, )\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['llms.txt']],
 
   // the byte counts and hashes in the rows and sentences that carry a name
   [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,

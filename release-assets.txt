@@ -14,3 +14,4 @@
 1.3.3 avelrik-1.3.3-53546cd8.tgz 2664099 - AvelrikSetup-1.3.3-ee2c5712.exe 504127 - compiler-bundle-7b6271dc.js 396742
 1.3.4 avelrik-1.3.4-a406e7bf.tgz 2666338 - AvelrikSetup-1.3.4-784b07f0.exe 505947 - compiler-bundle-5668a65a.js 399317
 1.3.5 avelrik-1.3.5-ec1c7e0b.tgz 2670896 d7c0741ca13e266585724927f4a28b4c56b644576ffa25310258f8a7363b173e AvelrikSetup-1.3.5-5478c048.exe 508084 f3d4f41b40943e0dcd2e7b70386e75ea58a6df578c6b9a2de07c12de2bd1e0d9 compiler-bundle-5e6d971d.js 399900
+1.3.7 avelrik-1.3.7-9fb53066.tgz 2682478 9fb53066f20dcc79fdb5aa914c31176303be2d79bc4b9a583bb26553521f5d0a AvelrikSetup-1.3.7-580a5ab3.exe 19845594 580a5ab3d75af5b0df4c39625b98641d78b2cb1fbc375d5ea2696c2ada1be08d compiler-bundle-ff97d704.js 402023 402023 note=the setup now bundles node.exe v20.18.1 win-x64, so a Windows machine needs no Node installed; that is why it is 19.8 MB and not 508 KB
