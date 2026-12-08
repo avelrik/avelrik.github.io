@@ -34,6 +34,8 @@
 <h2>Core</h2>
 <p>Every backend accepts these unless the note says otherwise.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">download_text(name: str, text: str) -&gt; bool</td><td>Hands a text file to the user under that name. On the native and Node builds it writes the file and returns true; in a browser build it offers it as a download.</td></tr>
+<tr><td class="sig">download_bytes(name: str, bytes: [int]) -&gt; bool</td><td>The same for bytes, which is how a program in the playground saves the model it just built.</td></tr>
 <tr><td class="sig">print(values...) -&gt; void</td><td>Writes its arguments to the console, separated by a space, then a newline.</td></tr>
 <tr><td class="sig">len(x) -&gt; int</td><td>Length of a string, an array or a map. On a string it counts code points, the same on every target: a five-letter Arabic word is 5, and an emoji that is one code point counts once. A code point is not a grapheme cluster, so a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one.</td></tr>
 <tr><td class="sig">push(a: [T], v: T) -&gt; void</td><td>Appends one value to the end of an array.</td></tr>
@@ -79,7 +81,6 @@
 <tr><td class="sig">random() -&gt; float</td><td>A pseudo-random number from 0 up to 1.</td></tr>
 <tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. Browser targets only.</td></tr>
 <tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. Browser targets only.</td></tr>
-<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
 <tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target. Not on wasm.</td></tr>
 <tr><td class="sig">exit(code: int) -&gt; void</td><td>Stops the program with that exit code.</td></tr>
 <tr><td class="sig">assert(cond: bool, msg: str) -&gt; void</td><td>Stops the program with that message when cond is false.</td></tr>
@@ -89,6 +90,7 @@
 <p>The text field is real: one line of text with an insertion point. <code>text_input()</code> reads the buffer, <code>text_set(s)</code> replaces it and puts the insertion point at the end, <code>text_clear()</code> empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with <code>text_width</code>. <code>text_height()</code> on this target is the font size in pixels, not the height of a line of text. <code>len()</code> of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.</p>
 <p><code>font(url)</code> loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
 <tr><td class="sig">canvas(num, num) -&gt; void</td><td>Sets the canvas size in pixels and opens it. Every drawing call after this draws into it.</td></tr>
 <tr><td class="sig">clear() -&gt; void</td><td>Clears the whole canvas.</td></tr>
 <tr><td class="sig">fill(str) -&gt; void</td><td>Sets the colour for the drawing calls that follow, as any CSS colour: fill("red"), fill("#0f0"), fill("rgb(20,40,90)").</td></tr>

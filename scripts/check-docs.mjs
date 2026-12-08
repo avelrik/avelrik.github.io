@@ -1,36 +1,42 @@
-// check-docs.mjs - the site's spec page must not disagree with the tarball's SPEC.md.
+// check-docs.mjs - the three lists of built-ins must name the same built-ins.
 //
-//   node scripts/check-docs.mjs <path to avelrik-<version>/docs/SPEC.md> docs/spec.html
+//   node scripts/check-docs.mjs <path to avelrik-<version>/docs/SPEC.md> docs/spec.html docs/builtins.html
 //
-// Two directions, because a page can be behind or ahead:
-//   - a name the page's built-in list carries that SPEC.md never mentions at all
-//   - a name in SPEC.md's own built-in list that the page does not carry
+// The lists live in three documents: SPEC.md in the release tarball, the site's
+// condensed spec page, and the site's built-in reference. Any name in one and not
+// another is a failure, in both directions, and the message says which two
+// documents disagree.
 //
-// Library functions (paint, sheet, ...) live in SPEC.md's 3D section, not in its
-// built-in list, so they are not compared here; the page documents them elsewhere.
+// Scope: each document's list of built-ins that every target has - SPEC.md's
+// "Built-ins (both backends)" section, the same section of the site's spec page,
+// and the Core table of the built-in reference. Target-specific names (canvas,
+// native window, media) are listed differently in each document and are not
+// compared here.
+//
+//   a name documented but missing from the compiler is a user who calls it and
+//   loses an hour; a built-in that exists but is undocumented is one a model
+//   reading the reference will never use. Same bug, two directions.
 //
 // Exit 0 agree, 1 drift, 2 could not compare.
 
 import fs from 'node:fs';
 
-const [specPath, pagePath] = process.argv.slice(2);
-if (!specPath || !pagePath) {
-  console.error('usage: node scripts/check-docs.mjs <SPEC.md> <docs/spec.html>');
-  process.exit(2);
-}
-let spec, page;
-try {
-  spec = stripBlocks(fs.readFileSync(specPath, 'utf8'));
-  page = stripBlocks(fs.readFileSync(pagePath, 'utf8'));
-} catch (e) {
-  console.error('doc check NOT run: ' + e.message);
+const [specPath, specPagePath, builtinsPath] = process.argv.slice(2);
+if (!specPath || !specPagePath || !builtinsPath) {
+  console.error('usage: node scripts/check-docs.mjs <SPEC.md> <docs/spec.html> <docs/builtins.html>');
   process.exit(2);
 }
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 
+// Language keywords turn up inside backticked examples on the same lines as the
+// lists; they are not built-ins and are never compared.
+const KEYWORDS = new Set(['fn', 'let', 'var', 'if', 'else', 'while', 'for', 'in', 'match',
+  'struct', 'return', 'break', 'continue', 'true', 'false', 'null', 'use', 'async',
+  'await', 'test', 'impl', 'self', 'f', 'n', 'x', 'y', 'z', 'v', 'a', 'b']);
+
 // Fenced blocks and <pre> blocks are samples, not the lists being compared. Their
-// backticks and tags would pair up with the inline ones and swallow whole pages.
+// backticks and tags would pair up with the inline ones and swallow whole sections.
 function stripBlocks(text) {
   return text.replace(/```[\s\S]*?```/g, ' ').replace(/<pre[\s\S]*?<\/pre>/gi, ' ');
 }
@@ -41,19 +47,49 @@ function namesIn(text) {
   for (const span of text.matchAll(/`([^`]+)`/g)) {
     const body = span[1];
     const call = /^([a-z_][a-z0-9_]*)\(/.exec(body);
-    if (call) { out.add(call[1]); continue; }
-    if (/^[a-z_][a-z0-9_]*( [a-z_][a-z0-9_]*)*$/.test(body)) {
-      for (const w of body.split(' ')) if (NAME.test(w)) out.add(w);
+    if (call && !KEYWORDS.has(call[1])) { out.add(call[1]); continue; }
+    if (/^[a-z_][a-z0-9_]*( [a-z_][a-z0-9_]*)+$/.test(body)) {
+      for (const w of body.split(' ')) if (NAME.test(w) && !KEYWORDS.has(w)) out.add(w);
     }
   }
   for (const span of text.matchAll(/<code>([\s\S]*?)<\/code>/g)) {
     const body = span[1].replace(/<[^>]+>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').trim();
     const call = /^([a-z_][a-z0-9_]*)\(/.exec(body);
-    if (call) { out.add(call[1]); continue; }
-    if (/^[a-z_][a-z0-9_]*( [a-z_][a-z0-9_]*)*$/.test(body)) {
-      for (const w of body.split(' ')) if (NAME.test(w)) out.add(w);
+    if (call && !KEYWORDS.has(call[1])) { out.add(call[1]); continue; }
+    if (/^[a-z_][a-z0-9_]*( [a-z_][a-z0-9_]*)+$/.test(body)) {
+      for (const w of body.split(' ')) if (NAME.test(w) && !KEYWORDS.has(w)) out.add(w);
     }
   }
+  return out;
+}
+
+// The built-in reference lists one row per signature.
+function namesFromSigCells(text) {
+  const out = new Set();
+  for (const cell of text.matchAll(/<td class="sig">([\s\S]*?)<\/td>/g)) {
+    const body = cell[1].replace(/<[^>]+>/g, '').replace(/&gt;/g, '>').trim();
+    const call = /^([a-z_][a-z0-9_]*)\(/.exec(body);
+    if (call) out.add(call[1]);
+  }
+  return out;
+}
+
+// The built-ins section of SPEC.md: its un-indented lines that carry code, which
+// is the list itself and the rounding rule under it, not the samples beside them.
+function specSectionLines(text) {
+  const sec = section(text, '## Built-ins (both backends)', '\n## ');
+  return sec.split('\n').filter((l) => l.trim() && !l.startsWith('    ') && l.includes('`')).join('\n');
+}
+
+// The paragraphs under the built-ins heading of the site's spec page.
+function pageListParagraphs(text) {
+  const sec = section(text, '<h3>Built-ins (both backends)</h3>', '<h3>');
+  return [...sec.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join('\n');
+}
+
+function union(a, b) {
+  const out = new Set(a);
+  for (const n of b) out.add(n);
   return out;
 }
 
@@ -64,28 +100,44 @@ function section(text, start, end) {
   return j < 0 ? text.slice(i) : text.slice(i, j);
 }
 
-const specBuiltins = section(spec, '## Built-ins (both backends)', '\n## ');
-const pageBuiltins = section(page, '<h3>Built-ins (both backends)</h3>', '<h3>');
-if (!specBuiltins.trim() || !pageBuiltins.trim()) {
-  console.error('doc check NOT run: could not find the built-ins section in ' + (specBuiltins.trim() ? pagePath : specPath));
+let spec, specPage, builtins;
+try {
+  spec = stripBlocks(fs.readFileSync(specPath, 'utf8'));
+  specPage = stripBlocks(fs.readFileSync(specPagePath, 'utf8'));
+  builtins = stripBlocks(fs.readFileSync(builtinsPath, 'utf8'));
+} catch (e) {
+  console.error('doc check NOT run: ' + e.message);
   process.exit(2);
 }
 
-const specList = namesIn(specBuiltins);
-const specAll = namesIn(spec);
-const pageList = namesIn(pageBuiltins);
+// Each document's own list of built-ins, then a name counts as documented in the
+// other document if that document names it anywhere: a page may put `sleep` under
+// the canvas rules and `download_text` under saving files, and that is documented.
+const specList = namesIn(specSectionLines(spec));
+const pageList = namesIn(pageListParagraphs(specPage));
+const refList = namesFromSigCells(section(builtins, '<h2>Core</h2>', '<h2>'));
 
-const pageOnly = [...pageList].filter((n) => !specAll.has(n)).sort();
-const specOnly = [...specList].filter((n) => !pageList.has(n)).sort();
+const docs = [
+  { label: 'SPEC.md (tarball)', list: specList, all: namesIn(spec) },
+  { label: specPagePath, list: pageList, all: namesIn(specPage) },
+  { label: builtinsPath, list: refList, all: union(namesIn(builtins), namesFromSigCells(builtins)) },
+];
+for (const d of docs) {
+  if (d.list.size < 20) {
+    console.error('doc check NOT run: only ' + d.list.size + ' built-in names found in ' + d.label);
+    process.exit(2);
+  }
+}
 
 let bad = 0;
-if (pageOnly.length) {
-  console.log('doc drift: ' + pagePath + ' names built-ins SPEC.md never mentions: ' + pageOnly.join(', '));
-  bad = 1;
+for (let i = 0; i < docs.length; i++) {
+  for (let j = i + 1; j < docs.length; j++) {
+    const a = docs[i], b = docs[j];
+    const onlyA = [...a.list].filter((n) => !b.all.has(n)).sort();
+    const onlyB = [...b.list].filter((n) => !a.all.has(n)).sort();
+    if (onlyA.length) { console.log('doc drift: ' + a.label + ' names built-ins ' + b.label + ' does not: ' + onlyA.join(', ')); bad = 1; }
+    if (onlyB.length) { console.log('doc drift: ' + b.label + ' names built-ins ' + a.label + ' does not: ' + onlyB.join(', ')); bad = 1; }
+  }
 }
-if (specOnly.length) {
-  console.log('doc drift: SPEC.md\'s built-in list has names ' + pagePath + ' does not: ' + specOnly.join(', '));
-  bad = 1;
-}
-if (bad) { console.log('doc check FAILED: ' + (pageOnly.length + specOnly.length) + ' differing name(s)'); process.exit(1); }
-console.log('doc check passed: ' + specList.size + ' built-in names agree between ' + pagePath + ' and the tarball\'s SPEC.md');
+if (bad) { console.log('doc check FAILED: the three built-in lists disagree'); process.exit(1); }
+console.log('doc check passed: ' + docs[0].names.size + ' built-in names agree across SPEC.md, ' + specPagePath + ' and ' + builtinsPath);

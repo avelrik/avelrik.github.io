@@ -55,7 +55,7 @@ node "$src/scripts/bundle-compiler.js" -o "$tmp/bundle.js" >/dev/null 2>&1 \
 # language the artifact does not have. Reported on its own line, so a doc drift
 # is visibly a different fault from a wrong binary.
 docbad=0
-node scripts/check-docs.mjs "$src/docs/SPEC.md" docs/spec.html || docbad=$?
+node scripts/check-docs.mjs "$src/docs/SPEC.md" docs/spec.html docs/builtins.html || docbad=$?
 case "$docbad" in
   0) ;;
   1) echo "doc check FAILED for $v"; docfail=1 ;;
