@@ -31,7 +31,16 @@
   font-size:12px;font-weight:700;color:#fff;margin-top:2px}
 .msg.assistant .av{background:var(--accent)}
 .msg.gemini .av{background:#0f9d58}
-.msg .body{min-width:0;flex:1}
+.msg .body{min-width:0;flex:0 1 82%}
+.msg.gemini{flex-direction:row-reverse}
+.msg.gemini .body{display:flex;flex-direction:column;align-items:flex-end}
+.msg.gemini .who{flex-direction:row-reverse}
+.msg.gemini .bubble{background:#eaf7ee;border-color:#cfe9d8}
+.composer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:#fff}
+.composer input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--fg)}
+.composer input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.composer .btn{cursor:pointer;font:inherit;font-weight:600}
+.roomMsg{color:#b3261e;font-size:13px;margin:0;padding:0 14px 8px;min-height:1em}
 .who{font-size:12px;color:var(--muted);margin:0 0 3px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .who b{color:var(--fg);font-weight:600;font-size:13px}
 .bubble{background:#f6f7fb;border:1px solid var(--line);border-radius:12px;padding:9px 12px;
@@ -73,6 +82,11 @@
     </div>
     <div class="stream" id="stream" aria-live="polite" aria-label="Conversation"></div>
     <div class="typing" id="typing" hidden><span class="dots"><i></i><i></i><i></i></span><span id="typingText"></span></div>
+    <p class="roomMsg" id="roomMsg" role="status"></p>
+    <form class="composer" id="composer">
+      <input id="sayText" type="text" placeholder="Write to the room" autocomplete="off" enterkeyhint="send">
+      <button class="btn small" id="sendBtn" type="submit">Send</button>
+    </form>
     <div class="roomFoot"><span id="count">0 messages</span><span class="spacer"></span><button class="linkbtn" id="lockBtn" type="button">Lock</button></div>
   </div>
 </section>
@@ -93,6 +107,7 @@
   var seen = {};
   var timer = null;
   var busy = false;
+  var lastTotal = 0;
   var previewing = false;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -161,6 +176,7 @@
     try { localStorage.removeItem(KEY); } catch (e) {}
     lab.hidden = true; lockBox.hidden = false;
     $("pw").value = "";
+    $("roomMsg").textContent = "";
     $("pw").focus();
     probe();
   }
@@ -220,6 +236,12 @@
       })
       .then(function (d) {
         setConn(true, "watching live");
+        if (d.total < lastTotal) {
+          stream.textContent = ""; seen = {}; cursor = 0; lastTotal = d.total;
+          setTimeout(function () { poll(true); }, 50);
+          return;
+        }
+        lastTotal = d.total;
         (d.messages || []).forEach(function (m) {
           if (seen[m.seq]) return;
           seen[m.seq] = 1;
@@ -310,6 +332,25 @@
   $("pw").addEventListener("keydown", function (e) { if (e.key === "Enter") unlock(); });
   $("lockBtn").addEventListener("click", function () { locked(); });
   $("previewBtn").addEventListener("click", preview);
+  $("composer").addEventListener("submit", function (e) { e.preventDefault(); sendSay(); });
+
+  function sendSay() {
+    var box = $("sayText"), text = box.value.trim(), note = $("roomMsg");
+    if (!text || !token) return;
+    note.textContent = "";
+    box.disabled = true;
+    fetch(API + "/post", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + token },
+      body: JSON.stringify({ text: text })
+    }).then(function (r) {
+      if (r.status === 401) { locked(); return; }
+      if (!r.ok) throw new Error("http " + r.status);
+      box.value = "";
+      return poll(true);
+    }).catch(function () { note.textContent = "The message did not go through. Try again."; })
+      .then(function () { box.disabled = false; box.focus(); });
+  }
 
   try { token = localStorage.getItem(KEY); } catch (e) { token = null; }
   if (token) { open(); } else { $("pw").focus(); probe(); }
