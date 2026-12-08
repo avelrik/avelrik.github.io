@@ -140,4 +140,4 @@ for (let i = 0; i < docs.length; i++) {
   }
 }
 if (bad) { console.log('doc check FAILED: the three built-in lists disagree'); process.exit(1); }
-console.log('doc check passed: ' + docs[0].names.size + ' built-in names agree across SPEC.md, ' + specPagePath + ' and ' + builtinsPath);
+console.log('doc check passed: ' + docs[0].list.size + ' built-in names agree across SPEC.md, ' + specPagePath + ' and ' + builtinsPath);
