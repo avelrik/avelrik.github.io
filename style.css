@@ -49,6 +49,7 @@ p{margin:0 0 14px}
 .btn small{display:block;font-weight:400;opacity:.85;font-size:12px}
 pre{background:var(--code-bg);color:var(--code-fg);padding:16px 18px;border-radius:10px;
   overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;
+pre.nowrap{white-space:pre;overflow-wrap:normal}
   font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 18px}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
 p code,li code,td code{background:var(--accent-soft);padding:1px 5px;border-radius:4px}
