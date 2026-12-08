@@ -30,6 +30,7 @@
 <main>
 <h1>3D methods</h1>
 <p class="lede">A mesh is points and faces, and everything in the library is a way of putting points somewhere and colouring what they enclose. This page is the short path: build a mesh from parts, place and join them, colour it, draw it, get it into a page, and then the reference for all 89 functions.</p>
+<p>First time with 3D here? <a href="/docs/3d-export.html">Build a model and export an .obj</a> is the walkthrough: one model, one run, one exported file. This page is the reference for everything that exists.</p>
 <p>Everything here comes from one line at the top of a program: <code>use model</code> splices the compiler's own library into the file. No package, no import list, nothing to keep in step with the compiler.</p>
 <h2>A mesh is points and faces</h2>
 <p><code>V3</code> is a struct of three floats and <code>v3(x, y, z)</code> makes one. A <code>Part</code> is a name, the points it owns and the faces that join them, and a face is three or four point numbers indexing that part's own array, so a part can be moved or copied without touching another part. <code>assemble</code> flattens a list of parts into an <code>Assembly</code>, and <code>export_and_check</code> turns that into a <code>Mesh</code> and writes the .obj.</p>
