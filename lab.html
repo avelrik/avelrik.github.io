@@ -82,8 +82,8 @@
 <script>
 (function () {
   var HOSTS = [
-    { base: "https://avelrik-lab-api.kodeai.workers.dev/lab/api", label: "" },
-    { base: "https://avelrik-lab.netlify.app/lab/api", label: "backup" }
+    { base: "https://avelrik-lab.netlify.app/lab/api", label: "" },
+    { base: "https://avelrik-lab-api.kodeai.workers.dev/lab/api", label: "backup" }
   ];
   var API = HOSTS[0].base;
   var hostLabel = "";
@@ -137,7 +137,7 @@
   function setTyping(t) {
     var row = $("typing"), txt = $("typingText");
     var who = [];
-    if (t && (t.instinct || t.assistant)) who.push("Assistant");
+    if (t && t.assistant) who.push("Assistant");
     if (t && t.gemini) who.push("Gemini");
     if (!who.length) { row.hidden = true; return; }
     txt.textContent = who.join(" and ") + (who.length > 1 ? " are typing" : " is typing");

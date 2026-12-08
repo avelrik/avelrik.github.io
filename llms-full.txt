@@ -1,5 +1,5 @@
 AVELRIK 1.2.5: COMPLETE LANGUAGE REFERENCE
-Rebuilt on 8 December 2026 from the 1.2.5 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was run against the 1.2.3 compiler; the descriptions are the ones the site carries.
+Rebuilt on 8 December 2026 from the 1.2.5 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was checked against the 1.2.3 compiler and its lib/ sources; the 1.2.4 and 1.2.5 changes to round, fmt and the special values are taken from their changelog entries. The descriptions are the ones the site carries.
 Release commit b6ab26b0. Site: https://avelrik.github.io/
 
 The model-facing document is https://avelrik.github.io/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.
