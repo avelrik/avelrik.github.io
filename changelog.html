@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik changelog: what 1.1.0 adds</title>
-<meta name="description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<title>Avelrik changelog: what 1.2.0 adds</title>
+<meta name="description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <link rel="canonical" href="https://avelrik.github.io/changelog.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik changelog: what 1.1.0 adds">
-<meta property="og:description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<meta property="og:title" content="Avelrik changelog: what 1.2.0 adds">
+<meta property="og:description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <meta property="og:url" content="https://avelrik.github.io/changelog.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -17,19 +17,28 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Avelrik changelog: what 1.1.0 adds">
-<meta name="twitter:description" content="The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.">
+<meta name="twitter:title" content="Avelrik changelog: what 1.2.0 adds">
+<meta name="twitter:description" content="The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=e844fcdb507c">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what 1.1.0 adds","description":"The 1.1.0 changelog: 3D models, rigs and animation, the model library, the polygon budget, and what changed in the compiler.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what 1.2.0 adds","description":"The 1.2.0 changelog: shape, sky, film and str, the model catalog, and the 1.1.0 notes below.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a></div></details><a href="/download.html">Download</a><a href="/changelog.html" aria-current="page">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Changelog</h1>
-<p class="lede">What 1.1.0 adds, in the release's own words.</p>
+<p class="lede">What 1.2.0 adds, in the release's own words. The 1.1.0 notes are below.</p>
+<h3>v1.2.0 - shapes, a sky, and a film</h3>
+<p>This release is about making a picture and a clip from numbers, and about the language fixes that stood in the way of it.</p>
+<p><strong>New modules.</strong> <code>use shape</code>, <code>use sky</code>, <code>use film</code> and <code>use str</code>, each with its own tests: <code>shape</code> builds a part from a formula (curves, noise, lathe, loft, sweep, extrude, a height field, bends and twists); <code>sky</code> is the plate a model stands in, one ray per pixel, sun, cloud, ridges and fog by depth; <code>film</code> is a frame sequence and the video that comes out of it, with <code>film_encode</code> running ffmpeg through the language's own builtin; <code>str</code> is the string work every program was writing by hand (find, split, join, trim, case, pad, replace).</p>
+<p><strong>The model catalog.</strong> <code>use models(name, ...)</code> splices only the builders a program asks for, with the anatomy, palettes and audit spine they need. The library's 507 builders are reachable by name and <code>model_kit</code> returns the parts, the materials and the tag.</p>
+<p><strong>New builtins.</strong> <code>tan</code>, <code>atan2</code>, <code>asin</code>, <code>acos</code>, <code>ceil</code>, <code>round</code> (checker and all three backends); <code>file_size</code>, <code>dir_make</code>, <code>dir_list</code> on the native target.</p>
+<p><strong>A sheet is not a blade.</strong> <code>sheet(chord, span, thick, curl, tip, waves, segs, across)</code> is a broad surface with a camber and a scalloped edge. A blade always ends in a point, which is right for a feather and wrong for a fin, and that was the whole class of defect behind fins drawn as rays and wings drawn as spars.</p>
+<p><strong>Compiler and backend fixes.</strong> A struct literal of a type another module declares now parses. <code>use models</code> no longer splices the model runtime twice. <code>model_kit</code> returns the animal for every catalog name, not only the ones that start with <code>g_</code> (every bird, fish, reptile, insect and crustacean name used to return an empty kit in silence). An int literal beyond 2^53-1 is refused at compile time on the JS target instead of losing precision at run time. Inlined functions that return a struct literal no longer emit undeclared variables in C. A triangle whose projected box runs off the frame is cut to the frame before it is walked, which is the difference between a ground plane that renders in 10 ms and one that never finishes. In wasm, a match arm body is now a scope of its own, so a <code>var</code> in an arm cannot write into a same-named binder of another type (that one stopped a recursive enum module from instantiating at all). In C, an enum variant carrying a map payload compiles, because the variant's types are registered and the map typedef is written before the enum that names it.</p>
+<p><strong>Tests.</strong> 88 to 92, plus the wasm suite from 33 to 35. The new cases are the recursive enum with array and map payloads on all three backends, and the same-name binder case that broke wasm.</p>
+<p><strong>The demonstration.</strong> <code>films/summit.avk</code>: a height field, a ram from the catalog, a dusk plate and a camera move, 96 frames at 24 fps, encoded to a 62 KB mp4 by the language itself, plus the OBJ of the whole scene.</p>
 <h3>v1.1.0 - 3D models, rigs and animation</h3>
 <p>The language can now build a 3D model, pose it, animate it and hand the file</p>
 <p>over, and the whole factory is one line at the top of a program: <code>use model</code>.</p>
