@@ -19,9 +19,9 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](https://avelrik.github.io/download/AvelrikSetup-1.1.0.exe): the Windows 10/11 x64 installer, 324 KB.
+* [The Windows setup](https://github.com/avelrik/avelrik.github.io/releases/download/v1.2.3/AvelrikSetup-1.2.3.exe): the Windows 10/11 x64 installer, 475 KB.
 
-# 3D models, rigs and animation (v1.1.0)
+# 3D models, rigs and animation
 
 `use model` at the top of a program splices the compiler's own model library into
 the file: points, faces, five primitives, the .obj writer and reader, the mesh

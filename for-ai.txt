@@ -186,7 +186,7 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
 4. Loops use `frame(update)` for anything animated, not your own infinite loop.
 5. No `if` used as a value. There are no if-expressions: declare the variable with `var` and assign inside the branches.
 
-# 3D models, rigs and animation (v1.1.0)
+# 3D models, rigs and animation
 
 `use model` at the top of a program splices the compiler's own model library into
 the file: points, faces, five primitives, the .obj writer and reader, the mesh
