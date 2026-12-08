@@ -54,6 +54,23 @@ node "$src/scripts/bundle-compiler.js" -o "$tmp/bundle.js" >/dev/null 2>&1 \
 # lists, is the same class of failure as a stale bundle: the site describes a
 # language the artifact does not have. Reported on its own line, so a doc drift
 # is visibly a different fault from a wrong binary.
+# ---- the pages must carry this release's names and numbers
+#
+# site-version.txt and release-assets.txt hold the version and the release's
+# filenames and sizes; scripts/stamp-pages.mjs writes them into the pages. A page
+# that disagrees is a page the stamping never reached, which is how 1.3.5 shipped
+# with a home page offering "Download 1.2.4" over a 1.3.5 link.
+stampfail=0
+stampbad=0
+node scripts/stamp-pages.mjs --check > "$tmp/stamp.log" 2>&1 || stampbad=$?
+case "$stampbad" in
+  0) echo "pages carry $v's filenames and numbers" ;;
+  1) echo "stamp check FAILED for $v: a page does not carry this release's filenames"
+     sed 's/^/  /' "$tmp/stamp.log" | head -20; stampfail=1 ;;
+  *) echo "stamp check FAILED for $v: cannot read site-version.txt or release-assets.txt (exit $stampbad)"
+     sed 's/^/  /' "$tmp/stamp.log" | head -20; stampfail=1 ;;
+esac
+
 docbad=0
 node scripts/check-docs.mjs "$src/docs/SPEC.md" docs/spec.html docs/builtins.html || docbad=$?
 case "$docbad" in
@@ -78,6 +95,7 @@ get() {
 
 bad=0
 neterr=0
+if [ "$stampfail" = "1" ]; then bad=1; fi
 want=$(sum "$tmp/bundle.js")
 tb_sum=$(sum "$tb")
 tb_size=$(size "$tb")
@@ -164,6 +182,65 @@ elif [ "$arc" = "1" ]; then
   echo "the v$v release page is not there (404)"; bad=1
 else
   echo "could not fetch the v$v release asset list"; neterr=1
+fi
+
+# ---- the release's own record of its sizes
+#
+# release-assets.txt is where the pages get their filenames and sizes from, so
+# the live assets must match that line, and a size that jumps between releases
+# without a note is how a stray file ends up shipped inside an installer.
+ras=release-assets.txt
+if [ ! -f "$ras" ]; then
+  echo "release-assets.txt is missing"; bad=1
+else
+  cur=$(awk -v v="$v" 'BEGIN{p=""} /^#/{next} NF==0{next} $1==v{print; exit}' "$ras")
+  pre=$(awk -v v="$v" 'BEGIN{p=""} /^#/{next} NF==0{next} $1==v{print p; exit} {p=$0}' "$ras")
+  if [ -z "$cur" ]; then
+    echo "release-assets.txt has no line for $v"; bad=1
+  else
+    set -- $cur
+    r_tgz=$2; r_tgz_b=$3; r_exe=$5; r_exe_b=$6; r_bun=$8; r_bun_b=$9
+    if [ "$r_tgz" != "$tgz_name" ]; then echo "release-assets.txt names $r_tgz, download.html names $tgz_name"; bad=1; fi
+    if [ "$r_exe" != "$exe_name" ]; then echo "release-assets.txt names $r_exe, download.html names $exe_name"; bad=1; fi
+    if [ -f "$tmp/$tgz_name" ] && [ "$(size "$tmp/$tgz_name")" != "$r_tgz_b" ]; then
+      echo "release-assets.txt says $r_tgz is $r_tgz_b bytes, the release serves $(size "$tmp/$tgz_name")"; bad=1
+    fi
+    if [ -f "$tmp/$exe_name" ] && [ "$(size "$tmp/$exe_name")" != "$r_exe_b" ]; then
+      echo "release-assets.txt says $r_exe is $r_exe_b bytes, the release serves $(size "$tmp/$exe_name")"; bad=1
+    fi
+    # the hashes the pages carry come from this line, so the line's hashes are
+    # checked against the bytes the release actually serves
+    r_tgz_s=$(echo "$cur" | awk '{print $4}')
+    r_exe_s=$(echo "$cur" | awk '{print $7}')
+    if [ -f "$tmp/$tgz_name" ] && [ -n "$r_tgz_s" ] && [ "$r_tgz_s" != "-" ]; then
+      if [ "$(sum "$tmp/$tgz_name")" != "$r_tgz_s" ]; then echo "release-assets.txt has the wrong SHA-256 for $r_tgz"; bad=1; fi
+    fi
+    if [ -f "$tmp/$exe_name" ] && [ -n "$r_exe_s" ] && [ "$r_exe_s" != "-" ]; then
+      if [ "$(sum "$tmp/$exe_name")" != "$r_exe_s" ]; then echo "release-assets.txt has the wrong SHA-256 for $r_exe"; bad=1; fi
+    fi
+    if [ -n "${bundle_name:-}" ] && [ -f "$tmp/$bundle_name" ] && [ -n "$r_bun_b" ] && [ "$r_bun_b" != "-" ]; then
+      if [ "$(size "$tmp/$bundle_name")" != "$r_bun_b" ]; then
+        echo "release-assets.txt says $r_bun is $r_bun_b bytes, the release serves $(size "$tmp/$bundle_name")"; bad=1
+      fi
+    fi
+    pv=$(echo "$pre" | awk '{print $1}')
+    p_exe_b=$(echo "$pre" | awk '{print $6}')
+    p_tgz_b=$(echo "$pre" | awk '{print $3}')
+    noted=0
+    case "$cur" in *note=*) noted=1 ;; esac
+    if [ -n "$p_exe_b" ] && [ "$noted" = "0" ]; then
+      if awk -v a="$p_exe_b" -v b="$r_exe_b" 'BEGIN{d=(b-a)/a; exit (d>0.05 || d<-0.05) ? 1 : 0}'; then :; else
+        echo "the setup is $r_exe_b bytes, $(awk -v a="$p_exe_b" -v b="$r_exe_b" 'BEGIN{printf "%.1f%%", (b-a)/a*100}') off $pv's $p_exe_b: if that is intended, add note= to its line in release-assets.txt"
+        bad=1
+      fi
+    fi
+    if [ -n "$p_tgz_b" ] && [ "$noted" = "0" ]; then
+      if awk -v a="$p_tgz_b" -v b="$r_tgz_b" 'BEGIN{d=(b-a)/a; exit (d>0.10 || d<-0.10) ? 1 : 0}'; then :; else
+        echo "the tarball is $r_tgz_b bytes, $(awk -v a="$p_tgz_b" -v b="$r_tgz_b" 'BEGIN{printf "%.1f%%", (b-a)/a*100}') off $pv's $p_tgz_b: if that is intended, add note= to its line in release-assets.txt"
+        bad=1
+      fi
+    fi
+  fi
 fi
 
 # The release result is printed before any doc verdict, so a doc failure never

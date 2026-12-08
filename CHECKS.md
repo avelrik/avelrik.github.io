@@ -1,8 +1,11 @@
 # Checks in this tree
 
-Two programs assert anything here: `check-version.sh` (footers, release links, and
-the published bytes) and `scripts/check-docs.mjs` (the three lists of built-ins).
-Everything else is a page script or the built compiler.
+Two programs assert anything here: `check-version.sh` (footers, release links, the
+stamped filenames and sizes, the published bytes, and the release record) and
+`scripts/check-docs.mjs` (the three lists of built-ins). `scripts/stamp-pages.mjs`
+does not assert: it writes the version and the release's filenames into the pages,
+and its `--check` mode is what check-version.sh runs. Everything else is a page
+script or the built compiler.
 
 A check whose green path has never run is not yet a check: the doc check crashed
 the first time it was handed a passing tree. So every branch below was made to run
@@ -60,7 +63,48 @@ The red paths above are not only injected breakage. The same check run against
 the 1.2.3 tree finds that release's real fault: its built-in reference was missing
 `download_bytes` and `download_text`, which SPEC.md and the spec page both had.
 
+## scripts/stamp-pages.mjs
+
+The version, the two asset filenames and their sizes are typed once, in
+`site-version.txt` and `release-assets.txt`; this program writes them into the
+pages and `--check` reports a page that does not carry them.
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| stamp, every page current | no page carries another release's filename, size or version | yes | yes, one install command set back to 1.2.3 exits 1 | 2026-12-09 |
+| the record cannot be read | a missing `release-assets.txt` is not agreement | n/a | yes, exits 2 with the file named, and the run exits 1 | 2026-12-09 |
+| no line for the current version | the record must describe the version in `site-version.txt` | n/a | yes, exits 2 naming the version | 2026-12-09 |
+
+## The release record, in check-version.sh
+
+`release-assets.txt` is the line the pages are stamped from, so the live assets
+must match it.
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| recorded bytes vs the live asset | the tarball, setup and bundle served are the ones the record describes | yes | yes, one byte count changed in the record, exits 1 | 2026-12-09 |
+| recorded names vs the page | the record and download.html name the same files | yes | yes, record given a different tarball name, exits 1 | 2026-12-09 |
+| size step between releases | a payload that jumps is noticed instead of shipped | yes, 1.3.4 to 1.3.5 is +0.4% on the setup | yes, 1.3.4's recorded setup shrunk to 350000, the setup reads 45.2% over and exits 1 | 2026-12-09 |
+| the same step, with note= | an intended jump is written down and passes | yes | n/a, it is the pass path of the row above | 2026-12-09 |
+| the record is missing | no record is a fault, not a skip | n/a | yes, exits 1 naming the missing file | 2026-12-09 |
+| recorded hashes vs the served bytes | the SHA-256 the pages print is the served file's | yes | yes, the setup's recorded hash replaced with 1.2.3's, exits 1 | 2026-12-09 |
+
+The step gate is 5% on the setup, 10% on the tarball, and `note=` on the release's
+own line is how an intended jump gets written down. Every step from 1.2.3 to
+1.3.5 was under 2%, so the gate has room without being loose.
+
 ## What the sweep found and fixed
+
+0. The same audit found something worse than any check bug, and it was live: the
+   version-bearing strings were typed into the pages by hand and had gone stale.
+   index.html offered "Download 1.2.4" over a 1.3.5 link; download.html printed
+   `sh install.sh avelrik-1.2.3.tgz` and `sha256sum avelrik-1.2.3.tgz`; install.html
+   named `AvelrikSetup-1.2.3.exe` with that file's 485487 bytes and its SHA-256;
+   docs/language.html and llms.txt said "Version 1.2.3"; llms.txt gave the setup as
+   475 KB. check-version.sh saw none of it, because it only matched footers and
+   release links. All of it is corrected, and the cure is not the check but the
+   generation: `scripts/stamp-pages.mjs` writes those strings from
+   `site-version.txt` and `release-assets.txt`, and the check proves it ran.
 
 1. `check-version.sh` printed "release check passed" after printing
    "release check FAILED", because a failed byte check fell through to the pass

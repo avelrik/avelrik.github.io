@@ -1,0 +1,127 @@
+// stamp-pages.mjs - the version, the release's filenames and their sizes are
+// typed once, in site-version.txt and release-assets.txt, and written into the
+// pages here.
+//
+//   node scripts/stamp-pages.mjs            rewrite the pages in place
+//   node scripts/stamp-pages.mjs --check    change nothing, exit 1 if a page is stale
+//
+// Why this exists: those strings were typed into the pages by hand, and 1.3.5
+// shipped with a home page offering "Download 1.2.4" over a 1.3.5 link, a
+// download page printing "sh install.sh avelrik-1.2.3.tgz", and an install page
+// naming AvelrikSetup-1.2.3.exe with that file's size and hash. check-version.sh
+// could not see any of it: it only matched footers and release links. Now the
+// strings come from one place and the check proves the stamping ran.
+//
+// What is stamped: the two asset filenames, their byte counts, their hashes,
+// the sizes in KB and MB, the install command, and the "Version X" claim a page
+// makes about itself. Sizes are computed, never typed: KB is bytes/1024 rounded
+// to a whole number, MB is bytes/1,000,000 to one decimal.
+//
+// Historical text is not touched: changelog.html keeps every release it names,
+// llms-full.txt keeps its provenance note, and a copy under /download/ keeps its
+// own name.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const checkOnly = process.argv.includes('--check');
+
+let version;
+try {
+  version = fs.readFileSync(path.join(root, 'site-version.txt'), 'utf8').trim();
+} catch (e) {
+  console.error('stamp: cannot read site-version.txt: ' + e.message);
+  process.exit(2);
+}
+
+let assetLines;
+try {
+  assetLines = fs.readFileSync(path.join(root, 'release-assets.txt'), 'utf8');
+} catch (e) {
+  console.error('stamp: cannot read release-assets.txt: ' + e.message);
+  process.exit(2);
+}
+const line = assetLines
+  .split('\n')
+  .filter((l) => l.trim() && !l.trim().startsWith('#'))
+  .map((l) => l.trim().split(/\s+/))
+  .find((cols) => cols[0] === version);
+if (!line) {
+  console.error('stamp: release-assets.txt has no line for ' + version);
+  process.exit(2);
+}
+const [, tgz, tgzBytes, tgzSha, exe, exeBytes, exeSha] = line;
+if (!tgz || !exe || !tgzSha || !exeSha || tgzSha === '-' || exeSha === '-') {
+  console.error('stamp: the ' + version + ' line is missing a name, a size or a hash');
+  process.exit(2);
+}
+const kb = String(Math.round(Number(exeBytes) / 1024));
+const mb = (Number(tgzBytes) / 1e6).toFixed(1);
+
+// [pattern, replacement, files it applies to (null = every listed file)]
+const RULES = [
+  // names, wherever a command, a link text or a sentence carries them
+  [/(?<!\/download\/)avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz/g, tgz, null],
+  [/(?<!\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
+  // the page saying which version it documents: "Version 1.3.5." and "Version 1.3.5:"
+  [/(Version\s+)\d+\.\d+\.\d+(?=[.:<])/g, '$1' + version, null],
+  // the button that says what it downloads
+  [/(Download\s+)\d+\.\d+\.\d+(<small>)/g, '$1' + version + '$2', ['index.html']],
+
+  // the sizes, each in the sentence that carries it
+  [/(Download\s+\d+\.\d+\.\d+<small>)\d+\.\d+ MB tarball/g, '$1' + mb + ' MB tarball', ['index.html']],
+  [/(Windows setup<small>)\d+ KB/g, '$1' + kb + ' KB', ['index.html']],
+  [/(Download the setup<small>)\d+ KB/g, '$1' + kb + ' KB', ['install.html']],
+  [/(It is )\d+ KB(, because it downloads)/g, '$1' + kb + ' KB$2', ['download.html']],
+  [/(It is )\d+ KB( because it downloads)/g, '$1' + kb + ' KB$2', ['install.html']],
+  [/(The setup file is )\d+ KB(,)/g, '$1' + kb + ' KB$2', ['install.html']],
+  [/(installer, )\d+ KB/g, '$1' + kb + ' KB', ['llms.txt']],
+
+  // the byte counts and hashes in the rows and sentences that carry a name
+  [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
+    '<td>' + tgz + '</td><td>' + tgzBytes + ' bytes</td><td class="sig">' + tgzSha + '</td>', ['download.html']],
+  [/<td>(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
+    '<td>' + exe + '</td><td>' + exeBytes + ' bytes</td><td class="sig">' + exeSha + '</td>', ['download.html']],
+  [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,
+    '$1' + exeBytes + ' bytes, SHA-256 <code>' + exeSha + '</code>', ['download.html']],
+  [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
+    'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
+];
+
+const FILES = [
+  'index.html', 'download.html', 'install.html', 'build.html', 'play.html',
+  'docs/language.html', 'docs/cli.html', 'docs/features.html', 'docs/limits.html',
+  'docs/roadmap.html', 'llms.txt', 'for-ai.txt',
+];
+
+let stale = 0;
+for (const rel of FILES) {
+  const p = path.join(root, rel);
+  if (!fs.existsSync(p)) continue;
+  const before = fs.readFileSync(p, 'utf8');
+  let after = before;
+  for (const [re, to, scope] of RULES) {
+    if (scope && !scope.includes(rel)) continue;
+    after = after.replace(re, to);
+  }
+  if (after === before) continue;
+  stale++;
+  const a = before.split('\n'), b = after.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      console.log('  ' + rel + ':' + (i + 1) +
+        '\n    was: ' + (a[i] || '').trim().slice(0, 200) +
+        '\n    now: ' + (b[i] || '').trim().slice(0, 200));
+    }
+  }
+  if (!checkOnly) fs.writeFileSync(p, after);
+}
+
+if (checkOnly) {
+  if (stale) { console.log('stamp check FAILED: ' + stale + ' page(s) do not carry ' + version + "'s filenames and numbers"); process.exit(1); }
+  console.log("stamp check passed: every page carries " + version + "'s filenames and numbers");
+  process.exit(0);
+}
+console.log(stale ? 'stamped ' + stale + ' page(s) for ' + version : 'nothing to stamp: the pages already carry ' + version);
