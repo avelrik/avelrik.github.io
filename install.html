@@ -36,6 +36,7 @@
 <div class="note">Version 1.3.7: the compiler, the model library, the examples and the Node runtime it runs on, in one setup. There is nothing to install first.</div>
 <p>The setup brings its own Node runtime (<code>node.exe</code> v20.18.1, win-x64) and an <code>avelrik.cmd</code> that calls it, so the machine needs nothing installed before it runs. That is why it is 19.8 MB and not half a megabyte.</p>
 <div class="note">The installer has not been run on a real Windows machine. What was checked is the payload inside it: the setup was opened, the <code>bin/avelrik.js</code> in it compared with the release tree's, and that copy run with <code>--flags</code>, <code>--version</code> and an example program. The installer itself is unrun.</div>
+<div class="note"><b>Known issue in 1.3.7: the Windows GUI target does not compile.</b> Building a program with <code>--target windows --gui</code> fails in the C compiler ("too many arguments to function call, expected 1, have 2") and produces no <code>.exe</code>. Console programs are not affected. A fix is coming in 1.3.8.</div>
 <h2>What setup does</h2>
 <ul>
 <li>Installs into <code>%LOCALAPPDATA%\Avelrik</code>, in your own user folder.</li>
