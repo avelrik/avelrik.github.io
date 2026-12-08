@@ -284,7 +284,7 @@ fn header(cur: str) -> str {
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
   s = s + nav_link("/3d.html", "3D", cur)
   s = s + nav_menu("Learn", ["/playground.html", "/build.html"], ["Playground", "Build a file"], cur)
-  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
+  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/3d.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "3D methods", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_menu("More", ["/for-ai.html", "/built-with.html"], ["For AI", "Built with"], cur)
@@ -1328,6 +1328,52 @@ fn page_features() -> Page {
   return Page { path: "docs/features.html", title: NAME + " features, each one next to the test that proves it", desc: "Every built feature of " + NAME + " with an honest label and the test that proves it, republished verbatim from the release.", body: b }
 }
 
+# ---- the 3D methods page ----------------------------------------------------
+# The library had no page a stranger could follow: the 3D pages show what it
+# makes, this one says how to make your own, and ends with the library's own
+# signature list, generated from lib/model.avk at build time so it cannot drift.
+fn page_docs_3d() -> Page {
+  var b = "<h1>3D methods</h1>\n"
+  b = b + "<p class=\"lede\">A mesh is points and faces, and everything in the library is a way of putting points somewhere and colouring what they enclose. This page is the short path: build a mesh from parts, place and join them, colour it, draw it, get it into a page, and then the reference for all 89 functions.</p>\n"
+  b = b + md("Everything here comes from one line at the top of a program: `use model` splices the compiler's own library into the file. No package, no import list, nothing to keep in step with the compiler.\n")
+
+  b = b + md("# A mesh is points and faces\n\n`V3` is a struct of three floats and `v3(x, y, z)` makes one. A `Part` is a name, the points it owns and the faces that join them, and a face is three or four point numbers indexing that part's own array, so a part can be moved or copied without touching another part. `assemble` flattens a list of parts into an `Assembly`, and `export_and_check` turns that into a `Mesh` and writes the .obj.\n\nFive primitives build every part the release uses:\n")
+  b = b + "<table><tr><th>Call</th><th>What it makes</th></tr>\n"
+  b = b + "<tr><td class=\"sig\">blade(wide, narrow, length, thick)</td><td>A tapered, ridged blade: wide at the guard, narrow at the point.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">box(hx, hy, hz)</td><td>A box, given its half sizes.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">cylinder(radius, y_top, y_bot, seg)</td><td>A tube between two heights.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">frustum(r_bot, r_top, y_bot, y_top, seg, loops)</td><td>A tapered tube with rings, so a bend does not pinch.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">sphere(radius, cy, seg, rings)</td><td>A sphere centred at that height.</td></tr>\n"
+  b = b + "</table>\n"
+
+  b = b + md("# Placing and joining parts\n\n`move_part`, `spin_x`, `spin_y`, `spin_z` and `scale_part` each return the part moved, so they read as a chain. `join` puts one part inside another and `assemble` takes the list. `export_and_check(asm, path)` writes the .obj and then checks the mesh, refusing to call it good unless every count is zero: bad point numbers, faces that are not three or four points, repeated points in a face, zero-area faces, duplicate faces. It prints the check, so a program that exports says what it verified.\n")
+
+  b = b + md("# Colour: the roles\n\nThere is no material system and no texture. A surface colour is five numbers and two lights, all arguments to `draw_model`:\n")
+  b = b + "<table><tr><th>Role</th><th>Where it comes from</th></tr>\n"
+  b = b + "<tr><td class=\"sig\">backdrop</td><td><code>paint_studio(w, h)</code> for a dark studio gradient, <code>paint_dusk(w, h)</code> for a night sky with stars, or <code>clear_frame(w, h, r, g, b)</code> for one flat colour.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">key light</td><td>A direction as a <code>V3</code>, the light that does the modelling.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">fill light</td><td>A second direction, weaker in effect, that keeps the shadow side from going black.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">base colour</td><td>Three ints, 0 to 255: what the surface is when the light is on it.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">tint</td><td>Three ints added flat to the channels after the light, so they show up in the dark areas as a colour cast.</td></tr>\n"
+  b = b + "<tr><td class=\"sig\">shine</td><td>The strength of the specular highlight; 0 gives a matte surface.</td></tr>\n"
+  b = b + "</table>\n"
+  b = b + md("`ground_shadow(cam, focal, cx, cz, rx, ry, strength)` puts an elliptical shadow on the floor and `vignette(strength)` darkens the edges of the frame. Both are optional and both are one call.\n")
+
+  b = b + md("# Getting a model into a page\n\nThe frame buffer is the page: `paint_studio` or `paint_dusk` sets its size, `make_cam(eye, target, up)` and `focal_for(height, fov_deg)` place the camera, `draw_model` fills it, and `frame_png(path)` or `save_frame(path)` encodes the pixels to a PNG and hands the file over. The PNG encoder is written in the language, so nothing else touches a pixel.\n\nIn a browser the same program calls `canvas(w, h)` first, because a canvas is a web built-in, and `download_bytes(name, data)` offers the file instead of writing it. A native build writes it to disk. The one line that differs is the first one.\n")
+
+  b = b + md("# One example, end to end\n\nA plinth, a column and a dome, joined, checked, coloured and drawn. This is the whole program, and it is `site/snippets/first3d.avk` in the repository:\n")
+  b = b + snippet("site/snippets/first3d.avk")
+  b = b + md("Run it with `" + CMD + " run first3d.avk` and it prints the check, writes the mesh and writes the frame. This is what it printed here, and the two files it wrote:\n")
+  b = b + "<pre><code>check: bad indices 0 | bad face sizes 0 | repeated indices 0 | zero area faces 0 | duplicate faces 0\nvalidation: PASS\nfaces: 198  verts: 172</code></pre>\n"
+  b = b + "<p>The mesh it wrote is <a href=\"/models/first3d.obj\">first3d.obj</a> (" + served_bytes("site/out/models/first3d.obj") + " bytes, 172 points and 198 faces), and this is the frame it drew:</p>\n"
+  b = b + shot("first3d-frame.png", "A plinth, a column and a dome in grey, lit from one side on a night sky with a soft shadow on the floor", "first3d.png, written by the program above, scaled down for this page.")
+  b = b + md("Change one number and the same program makes a different thing: the five primitives and the arguments to `draw_model` are the whole vocabulary.\n")
+
+  b = b + md("# Reference\n\nEvery function in the library, in the order it is defined, taken from `lib/model.avk` when this page is built. It cannot fall behind the library because it is not typed in.\n")
+  b = b + raw_block("site/model-api.txt")
+  return Page { path: "docs/3d.html", title: "3D methods in " + NAME + ": parts, colour roles, a model on a page, and the library reference", desc: "How to make a 3D thing in " + NAME + " from nothing: a mesh from five primitives, placing and joining parts, the colour roles in draw_model, getting a model into a page, one worked example end to end, and every library signature.", body: b }
+}
+
 fn page_limits() -> Page {
   var b = "<h1>Limits</h1>\n"
   b = b + "<div class=\"note\"><strong>One limit measured after this release shipped:</strong> reading a big <code>.obj</code> back in is slow. <code>obj_parse</code> on an 8.8 MB file of 138,444 faces had not finished after 100 seconds. A small file is fine. A faster read path is coming; until then, import small meshes and build the big ones with the library's own primitives.</div>\n"
@@ -1349,6 +1395,7 @@ fn llms_txt() -> str {
   s = s + "Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int \{ ... }`; strings interpolate with `\"text \{expr}\"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: page, source, native, module, web, windows and android. Commands: run, build, test, check, pack.\n\n"
   s = s + "## Reference\n\n"
   s = s + "* [The language](" + BASE + "/docs/language.html): the full language reference in one page.\n"
+  s = s + "* [3D methods](" + BASE + "/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.\n"
   s = s + "* [Built-ins](" + BASE + "/docs/builtins.html): all " + str(distinct_count(builtin_rows())) + " built-in names with signatures.\n"
   s = s + "* [Command line](" + BASE + "/docs/cli.html): the five commands, the five targets, and the flags.\n"
   s = s + "* [for-ai](" + BASE + "/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write " + NAME + ".\n"
@@ -1411,6 +1458,7 @@ fn sitemap_xml() -> str {
   s = s + "  <url><loc>" + BASE + "/docs/features.html</loc><priority>0.7</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/limits.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/language.html</loc><priority>0.9</priority></url>\n"
+  s = s + "  <url><loc>" + BASE + "/docs/3d.html</loc><priority>0.9</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/builtins.html</loc><priority>0.8</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/docs/cli.html</loc><priority>0.7</priority></url>\n"
   s = s + "  <url><loc>" + BASE + "/built-with.html</loc><priority>0.8</priority></url>\n"
@@ -1453,6 +1501,7 @@ fn main() {
   write_page(page_changelog())
   write_page(page_spec())
   write_page(page_features())
+  write_page(page_docs_3d())
   write_page(page_limits())
   write_page(page_language())
   write_page(page_builtins(rows))

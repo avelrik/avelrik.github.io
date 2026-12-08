@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D methods in Avelrik: parts, colour roles, a model on a page, and the library reference</title>
+<meta name="description" content="How to make a 3D thing in Avelrik from nothing: a mesh from five primitives, placing and joining parts, the colour roles in draw_model, getting a model into a page, one worked example end to end, and every library signature.">
+<link rel="canonical" href="https://avelrik.github.io/docs/3d.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="3D methods in Avelrik: parts, colour roles, a model on a page, and the library reference">
+<meta property="og:description" content="How to make a 3D thing in Avelrik from nothing: a mesh from five primitives, placing and joining parts, the colour roles in draw_model, getting a model into a page, one worked example end to end, and every library signature.">
+<meta property="og:url" content="https://avelrik.github.io/docs/3d.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="3D methods in Avelrik: parts, colour roles, a model on a page, and the library reference">
+<meta name="twitter:description" content="How to make a 3D thing in Avelrik from nothing: a mesh from five primitives, placing and joining parts, the colour roles in draw_model, getting a model into a page, one worked example end to end, and every library signature.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=d92df2bdf74b">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details class="here"><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html" aria-current="page">3D methods</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>3D methods</h1>
+<p class="lede">A mesh is points and faces, and everything in the library is a way of putting points somewhere and colouring what they enclose. This page is the short path: build a mesh from parts, place and join them, colour it, draw it, get it into a page, and then the reference for all 89 functions.</p>
+<p>Everything here comes from one line at the top of a program: <code>use model</code> splices the compiler's own library into the file. No package, no import list, nothing to keep in step with the compiler.</p>
+<h2>A mesh is points and faces</h2>
+<p><code>V3</code> is a struct of three floats and <code>v3(x, y, z)</code> makes one. A <code>Part</code> is a name, the points it owns and the faces that join them, and a face is three or four point numbers indexing that part's own array, so a part can be moved or copied without touching another part. <code>assemble</code> flattens a list of parts into an <code>Assembly</code>, and <code>export_and_check</code> turns that into a <code>Mesh</code> and writes the .obj.</p>
+<p>Five primitives build every part the release uses:</p>
+<table><tr><th>Call</th><th>What it makes</th></tr>
+<tr><td class="sig">blade(wide, narrow, length, thick)</td><td>A tapered, ridged blade: wide at the guard, narrow at the point.</td></tr>
+<tr><td class="sig">box(hx, hy, hz)</td><td>A box, given its half sizes.</td></tr>
+<tr><td class="sig">cylinder(radius, y_top, y_bot, seg)</td><td>A tube between two heights.</td></tr>
+<tr><td class="sig">frustum(r_bot, r_top, y_bot, y_top, seg, loops)</td><td>A tapered tube with rings, so a bend does not pinch.</td></tr>
+<tr><td class="sig">sphere(radius, cy, seg, rings)</td><td>A sphere centred at that height.</td></tr>
+</table>
+<h2>Placing and joining parts</h2>
+<p><code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code> and <code>scale_part</code> each return the part moved, so they read as a chain. <code>join</code> puts one part inside another and <code>assemble</code> takes the list. <code>export_and_check(asm, path)</code> writes the .obj and then checks the mesh, refusing to call it good unless every count is zero: bad point numbers, faces that are not three or four points, repeated points in a face, zero-area faces, duplicate faces. It prints the check, so a program that exports says what it verified.</p>
+<h2>Colour: the roles</h2>
+<p>There is no material system and no texture. A surface colour is five numbers and two lights, all arguments to <code>draw_model</code>:</p>
+<table><tr><th>Role</th><th>Where it comes from</th></tr>
+<tr><td class="sig">backdrop</td><td><code>paint_studio(w, h)</code> for a dark studio gradient, <code>paint_dusk(w, h)</code> for a night sky with stars, or <code>clear_frame(w, h, r, g, b)</code> for one flat colour.</td></tr>
+<tr><td class="sig">key light</td><td>A direction as a <code>V3</code>, the light that does the modelling.</td></tr>
+<tr><td class="sig">fill light</td><td>A second direction, weaker in effect, that keeps the shadow side from going black.</td></tr>
+<tr><td class="sig">base colour</td><td>Three ints, 0 to 255: what the surface is when the light is on it.</td></tr>
+<tr><td class="sig">tint</td><td>Three ints added flat to the channels after the light, so they show up in the dark areas as a colour cast.</td></tr>
+<tr><td class="sig">shine</td><td>The strength of the specular highlight; 0 gives a matte surface.</td></tr>
+</table>
+<p><code>ground_shadow(cam, focal, cx, cz, rx, ry, strength)</code> puts an elliptical shadow on the floor and <code>vignette(strength)</code> darkens the edges of the frame. Both are optional and both are one call.</p>
+<h2>Getting a model into a page</h2>
+<p>The frame buffer is the page: <code>paint_studio</code> or <code>paint_dusk</code> sets its size, <code>make_cam(eye, target, up)</code> and <code>focal_for(height, fov_deg)</code> place the camera, <code>draw_model</code> fills it, and <code>frame_png(path)</code> or <code>save_frame(path)</code> encodes the pixels to a PNG and hands the file over. The PNG encoder is written in the language, so nothing else touches a pixel.</p>
+<p>In a browser the same program calls <code>canvas(w, h)</code> first, because a canvas is a web built-in, and <code>download_bytes(name, data)</code> offers the file instead of writing it. A native build writes it to disk. The one line that differs is the first one.</p>
+<h2>One example, end to end</h2>
+<p>A plinth, a column and a dome, joined, checked, coloured and drawn. This is the whole program, and it is <code>site/snippets/first3d.avk</code> in the repository:</p>
+<pre><code>use model
+
+# a plinth, a column and a dome, joined into one mesh
+let plinth: Part = box(1.2, 0.15, 1.2)
+let column: Part = cylinder(0.35, 1.5, 0.15, 16)
+let dome: Part = sphere(0.5, 1.6, 16, 8)
+let parts: [Part] = [plinth, move_part(column, 0.0, 0.0, 0.0), move_part(dome, 0.0, 0.0, 0.0)]
+let asm: Assembly = assemble(parts)
+let mesh: Mesh = export_and_check(asm, &quot;first3d.obj&quot;)
+print(&quot;faces: {len(mesh.faces)}  verts: {len(mesh.verts)}&quot;)
+
+# colour: a backdrop, a key light, a fill light, a base colour, a tint and shine
+paint_dusk(W, H)
+let cam: Cam = make_cam(v3(2.6, 2.2, 3.4), v3(0.0, 0.9, 0.0), v3(0.0, 1.0, 0.0))
+let focal: float = focal_for(H, 40.0)
+draw_model(mesh, cam, focal, v3(-0.4, 0.9, 0.5), v3(0.5, 0.2, -0.6), 92, 96, 110, [3, 6, 9], 0.35)
+ground_shadow(cam, focal, 0.0, 0.0, 150, 40, 0.55)
+vignette(0.35)
+frame_png(&quot;first3d.png&quot;)
+print(&quot;done&quot;)
+</code></pre>
+<p>Run it with <code>avelrik run first3d.avk</code> and it prints the check, writes the mesh and writes the frame. This is what it printed here, and the two files it wrote:</p>
+<pre><code>check: bad indices 0 | bad face sizes 0 | repeated indices 0 | zero area faces 0 | duplicate faces 0
+validation: PASS
+faces: 198  verts: 172</code></pre>
+<p>The mesh it wrote is <a href="/models/first3d.obj">first3d.obj</a> (8018 bytes, 172 points and 198 faces), and this is the frame it drew:</p>
+<img class="shot" src="/media/first3d-frame.png" alt="A plinth, a column and a dome in grey, lit from one side on a night sky with a soft shadow on the floor" loading="lazy">
+<p class="cap">first3d.png, written by the program above, scaled down for this page.</p>
+<p>Change one number and the same program makes a different thing: the five primitives and the arguments to <code>draw_model</code> are the whole vocabulary.</p>
+<h2>Reference</h2>
+<p>Every function in the library, in the order it is defined, taken from <code>lib/model.avk</code> when this page is built. It cannot fall behind the library because it is not typed in.</p>
+<pre class="raw"><code>fn v3(x: float, y: float, z: float) -&gt; V3
+fn clamp255(v: int) -&gt; int
+fn clampf(v: float, lo: float, hi: float) -&gt; float
+fn mix(a: int, b: int, t: float) -&gt; int
+fn hash2(x: float, y: float) -&gt; float
+fn norm3(x: float, y: float, z: float) -&gt; V3
+fn obj_vertex_line(p: V3) -&gt; str
+fn obj_face_line(f: [int]) -&gt; str
+fn obj_text(m: Mesh) -&gt; str
+fn obj_write(path: str, m: Mesh) -&gt; bool
+fn blade(wide: float, narrow: float, length: float, thick: float) -&gt; Part
+fn box(hx: float, hy: float, hz: float) -&gt; Part
+fn cylinder(radius: float, y_top: float, y_bot: float, seg: int) -&gt; Part
+fn frustum(r_bot: float, r_top: float, y_bot: float, y_top: float, seg: int, loops: int) -&gt; Part
+fn scale_part(p: Part, sx: float, sy: float, sz: float) -&gt; Part
+fn sphere(radius: float, cy: float, seg: int, rings: int) -&gt; Part
+fn move_part(p: Part, dx: float, dy: float, dz: float) -&gt; Part
+fn spin_y(p: Part, deg: float) -&gt; Part
+fn assemble(parts: [Part]) -&gt; Assembly
+fn digit_of(ch: str) -&gt; int
+fn next_num(s: str, c: Cursor) -&gt; float
+fn obj_parse(text: str) -&gt; Mesh
+fn face_normal(m: Mesh, f: [int]) -&gt; V3
+fn face_centre(m: Mesh, f: [int]) -&gt; V3
+fn mesh_centre(m: Mesh) -&gt; V3
+fn face_key(f: [int]) -&gt; str
+fn check_mesh(m: Mesh) -&gt; Check
+fn check_passes(c: Check) -&gt; bool
+fn export_and_check(asm: Assembly, path: str) -&gt; Mesh
+fn make_cam(eye: V3, target: V3, up: V3) -&gt; Cam
+fn project(p: V3, cam: Cam, w: int, h: int, focal: float) -&gt; P2
+fn focal_for(h: int, fov_deg: float) -&gt; float
+fn put_g(x: int, y: int, r: int, g: int, b: int)
+fn getc(x: int, y: int, c: int) -&gt; int
+fn shade(x: int, y: int, k: float)
+fn clear_frame(w: int, h: int, r: int, g: int, b: int)
+fn tri(a: P2, b: P2, cc: P2, r: int, g: int, bcol: int)
+fn draw_model(m: Mesh, cam: Cam, focal: float, key: V3, fill: V3,
+fn frame_png(path: str) -&gt; bool
+fn paint_studio(w: int, h: int)
+fn paint_dusk(w: int, h: int)
+fn ground_shadow(cam: Cam, focal: float, cx: float, cz: float, rx: int, ry: int, strength: float)
+fn vignette(strength: float)
+fn join(a: Part, b: Part) -&gt; Part
+fn spin_x(p: Part, deg: float) -&gt; Part
+fn spin_z(p: Part, deg: float) -&gt; Part
+fn draw_part(p: Part, cam: Cam, focal: float, key: V3, fill: V3,
+fn rig_new() -&gt; Rig
+fn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -&gt; int
+fn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float)
+fn rig_clear(r: Rig)
+fn rig_index(r: Rig, name: str) -&gt; int
+fn euler_mat(rx: float, ry: float, rz: float) -&gt; [float]
+fn mat_mul(a: [float], b: [float]) -&gt; [float]
+fn rig_solve(r: Rig) -&gt; Skeleton
+fn bind_parts(parts: [Part], joints: [int]) -&gt; [int]
+fn deform(m: Mesh, bind: [int], sk: Skeleton) -&gt; Mesh
+fn crc_table() -&gt; [int]
+fn crc32(data: [int], from: int, to: int) -&gt; int
+fn adler32(data: [int], from: int, to: int) -&gt; int
+fn put_be(out: [int], v: int, n: int)
+fn put_bytes(out: [int], more: [int])
+fn png_chunk(out: [int], kind: [int], data: [int])
+fn png_raw(w: int, h: int, pix: [int]) -&gt; [int]
+fn zlib_store(out: [int], data: [int])
+fn png_bytes(w: int, h: int, pix: [int]) -&gt; [int]
+fn save_model(path: str, m: Mesh) -&gt; bool
+fn save_frame(path: str) -&gt; bool
+fn save_anim(path: str, a: Anim) -&gt; bool
+fn anim_new(name: str, fps: int, frames: int) -&gt; Anim
+fn anim_add_joint(a: Anim, name: str, parent: int, x: float, y: float, z: float) -&gt; int
+fn anim_from_rig(a: Anim, r: Rig)
+fn anim_key(a: Anim, frame: int, joint: int, rx: float, ry: float, rz: float)
+fn anim_joint_at(a: Anim, joint: int, frame: float) -&gt; [float]
+fn anim_pose(a: Anim, frame: float) -&gt; Skeleton
+fn anim_text(a: Anim) -&gt; str
+fn words(s: str) -&gt; [str]
+fn lines(s: str) -&gt; [str]
+fn anim_parse(text: str) -&gt; Anim
+fn spec_box(w: float, h: float, d: float, x: float, y: float, z: float) -&gt; Spec
+fn spec_cyl(r: float, y_top: float, y_bot: float, seg: int, x: float, y: float, z: float) -&gt; Spec
+fn spec_sphere(r: float, seg: int, rings: int, x: float, y: float, z: float) -&gt; Spec
+fn spec_blade(wide: float, narrow: float, length: float, thick: float, x: float, y: float, z: float) -&gt; Spec
+fn level_seg(base: int, level: int) -&gt; int
+fn spec_part(s: Spec, level: int) -&gt; Part
+fn spec_faces(s: Spec, level: int) -&gt; int
+fn model_faces(specs: [Spec], level: int) -&gt; int
+fn build_specs(specs: [Spec], target: int) -&gt; Built
+fn budget_report(b: Built) -&gt; str
+</code></pre>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
