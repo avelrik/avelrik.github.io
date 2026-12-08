@@ -251,16 +251,40 @@ fn nav_link(href: str, label: str, cur: str) -> str {
   return "<a href=\"" + href + "\">" + label + "</a>"
 }
 
+
+# a group of links under one word. <details> is the whole mechanism: it opens on
+# a click and on a keyboard, and it needs no script, which keeps the footer's
+# "No scripts" true. The group is marked when the page inside it is open.
+fn nav_item(href: str, label: str, cur: str) -> str {
+  if href == cur { return "<a href=\"" + href + "\" aria-current=\"page\">" + label + "</a>" }
+  return "<a href=\"" + href + "\">" + label + "</a>"
+}
+
+fn nav_menu(label: str, hrefs: [str], labels: [str], cur: str) -> str {
+  var inside = false
+  var i = 0
+  while i < len(hrefs) {
+    if hrefs[i] == cur { inside = true }
+    i = i + 1
+  }
+  var s = "<details"
+  if inside { s = s + " class=\"here\"" }
+  s = s + "><summary>" + label + "</summary><div class=\"menu\">"
+  i = 0
+  while i < len(hrefs) {
+    s = s + nav_item(hrefs[i], labels[i], cur)
+    i = i + 1
+  }
+  s = s + "</div></details>"
+  return s
+}
+
 fn header(cur: str) -> str {
   var s = "<header><div class=\"bar\">"
   s = s + "<a class=\"brand\" href=\"/\">Avelrik</a><nav>"
   s = s + nav_link("/3d.html", "3D", cur)
-  s = s + nav_link("/playground.html", "Play", cur)
-  s = s + nav_link("/build.html", "Build", cur)
-  s = s + nav_link("/docs/language.html", "Language", cur)
-  s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
-  s = s + nav_link("/docs/spec.html", "Spec", cur)
-  s = s + nav_link("/docs/features.html", "Features", cur)
+  s = s + nav_menu("Learn", ["/playground.html", "/build.html"], ["Playground", "Build a file"], cur)
+  s = s + nav_menu("Docs", ["/docs/language.html", "/docs/builtins.html", "/docs/cli.html", "/docs/spec.html", "/docs/features.html", "/docs/limits.html"], ["Language", "Built-ins", "Command line", "Spec", "Features", "Limits"], cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_link("/for-ai.html", "For AI", cur)

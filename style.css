@@ -17,6 +17,22 @@ header{border-bottom:1px solid var(--line);background:#fff}
 nav{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
 nav a{color:var(--muted)}
 nav a[aria-current="page"]{color:var(--fg);font-weight:600}
+/* eleven links wrapped onto three lines on a phone, so they are grouped: a
+   details element opens on a click or a key and needs no script */
+header{position:relative;z-index:30}
+nav details{position:relative}
+nav summary{cursor:pointer;color:var(--muted);list-style:none}
+nav summary::-webkit-details-marker{display:none}
+nav summary::after{content:"\25BE";font-size:10px;margin-left:4px;opacity:.7}
+nav details.here>summary{color:var(--fg);font-weight:600}
+nav .menu{position:absolute;top:calc(100% + 8px);left:0;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:6px 0;min-width:11rem;display:flex;flex-direction:column;
+  box-shadow:0 10px 26px rgba(15,20,35,.12)}
+nav .menu a{padding:7px 14px;color:var(--fg);white-space:nowrap}
+nav .menu a:hover{background:var(--accent-soft);text-decoration:none}
+nav .menu a[aria-current="page"]{color:var(--accent)}
+@media (max-width:560px){nav .menu{position:static;box-shadow:none;border:0;border-left:2px solid var(--line);
+  border-radius:0;padding:2px 0 2px 10px;min-width:0;margin:4px 0 0}}
 main{max-width:var(--max);margin:0 auto;padding:44px 20px 72px}
 h1{font-size:2rem;line-height:1.2;margin:0 0 12px;letter-spacing:-.02em}
 h2{font-size:1.15rem;margin:38px 0 10px;letter-spacing:-.01em}
