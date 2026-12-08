@@ -80,6 +80,13 @@ const RULES = [
   [/(installer, )\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['llms.txt']],
 
   // the byte counts and hashes in the rows and sentences that carry a name
+  // a table row that links the name: <td><a href="...">name</a></td><td>N bytes</td><td class="sig">hash</td>
+  // the older rules below assume a bare <td>name</td> and stopped matching when the
+  // row grew a link, which is how 1.3.7 shipped a row with the last release's numbers
+  [/(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
+    '$1' + tgzBytes + ' bytes$2' + tgzSha, ['download.html']],
+  [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
+    '$1' + exeBytes + ' bytes$2' + exeSha, ['download.html']],
   [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
     '<td>' + tgz + '</td><td>' + tgzBytes + ' bytes</td><td class="sig">' + tgzSha + '</td>', ['download.html']],
   [/<td>(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
@@ -118,6 +125,36 @@ for (const rel of FILES) {
   }
   if (!checkOnly) fs.writeFileSync(p, after);
 }
+
+// The pages must carry these strings when this finishes. A regex that has
+// stopped matching leaves the page untouched and the before/after diff empty,
+// so this is the only thing that notices a rule going quiet.
+const MUST = [
+  ['download.html', tgz, 'the tarball name'],
+  ['download.html', tgzBytes + ' bytes', 'the tarball size'],
+  ['download.html', tgzSha, 'the tarball SHA-256'],
+  ['download.html', exe, 'the setup name'],
+  ['download.html', exeBytes + ' bytes', 'the setup size'],
+  ['download.html', exeSha, 'the setup SHA-256'],
+  ['install.html', exe, 'the setup name'],
+  ['install.html', exeBytes, 'the setup size'],
+  ['install.html', exeSha, 'the setup SHA-256'],
+  ['release-assets.txt', tgz, 'the tarball name in the release record'],
+];
+let missing = 0;
+for (const [file, needle, what] of MUST) {
+  const p2 = path.join(root, file);
+  if (!fs.existsSync(p2)) continue;
+  if (!fs.readFileSync(p2, 'utf8').includes(needle)) {
+    console.error('stamp: ' + file + ' does not carry ' + what + ' (' + needle.slice(0, 40) + ')');
+    missing++;
+  }
+}
+if (missing) {
+  console.error('stamp: ' + missing + ' string(s) missing: a rule has stopped matching');
+  process.exit(1);
+}
+
 
 if (checkOnly) {
   if (stale) { console.log('stamp check FAILED: ' + stale + ' page(s) do not carry ' + version + "'s filenames and numbers"); process.exit(1); }

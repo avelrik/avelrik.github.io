@@ -31,12 +31,28 @@ echo "every page carries $v"
 
 tb=${AVELRIK_TARBALL:-}
 if [ -z "$tb" ]; then
+  # Only the tarball the release names may be checked. A machine that staged a
+  # release holds several avelrik-$v tarballs - the stock one, a patched one and
+  # the one that was published - and the first one found is not the published one.
+  # Substituting another file silently is how a page and a release stop agreeing.
+  want=$(awk -v ver="$v" '$1 == ver { print $2; exit }' release-assets.txt 2>/dev/null)
+  if [ -n "$want" ]; then
+    for f in /downloads/"$want" /tmp/"$want"; do [ -f "$f" ] && { tb=$f; break; }; done
+    if [ -z "$tb" ]; then
+      echo "release check NOT run: the release names $want and it is not on this machine"
+      echo "  (copy it to /downloads/$want or set AVELRIK_TARBALL=/path/to/$want)"
+      exit 2
+    fi
+  fi
+fi
+if [ -z "$tb" ]; then
   for f in /downloads/avelrik-"$v"-*.tgz; do [ -f "$f" ] && { tb=$f; break; }; done
 fi
 if [ -z "$tb" ] || [ ! -f "$tb" ]; then
   echo "release check NOT run: no tarball for $v (set AVELRIK_TARBALL=/path/to/avelrik-$v.tgz)"
   exit 2
 fi
+echo "tarball: $tb"
 command -v node >/dev/null 2>&1 || { echo "release check NOT run: node not found"; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "release check NOT run: curl not found"; exit 2; }
 
