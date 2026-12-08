@@ -86,6 +86,14 @@ Newest first. Each entry says what changed, where, and the reason.
 - The page loads no script, so its footer's "No scripts" is true of it.
 - `CHECKS.md` is linked from the Docs menu on every page that has one, and `film.html` is in `sitemap.xml` and in `llms.txt`. Reason: a page that says which checks exist, which branch of each has actually run and on what date is worth more to a technical reader than any claim about quality, and it only works if a reader can find it.
 
+## The 1.3.7 release: two checks that had stopped checking (2026-12-09)
+
+- The tarball was re-cut after the first upload: the CHANGELOG changed after the setup and the tarball had been built, so the published pair was superseded. The corrected setup is `AvelrikSetup-1.3.7-580a5ab3.exe` (19,845,594 bytes, sha256 580a5ab3...) and the corrected tarball is `avelrik-1.3.7-9fb53066.tgz` (2,682,478 bytes, sha256 9fb53066...). The superseded pair was deleted from the release before the site moved. The browser bundle did not change, because the CHANGELOG is not one of its inputs: rebuilding it produced the same sha256, `ff97d704...`.
+- The tree is frozen from the build to the upload. Nothing in it changes between the moment `make-release.sh` runs and the moment the assets are published; a documentation edit after the build costs a setup and a tarball.
+- Before naming a tarball, unpack it and diff it against the stock tarball of that version. The first rebuild of 1.3.7 came out 13,903 bytes larger than the tarball before it, and the reason was not the CHANGELOG: two files (`hi.c`, `hi.js`) left behind by example runs had been picked up by the build. The diff is what found them.
+- `stamp-pages.mjs` now asserts that the pages carry this release's name, size and hash, and fails when one is missing. Its row rule had stopped matching when the table row grew a link around the filename, and a stamper check that compares a page before and after its own rules cannot see a rule that has gone quiet. For a short window the live `download.html` named the new tarball with the last release's size and hash beside it.
+- `check-version.sh` now checks only the tarball the release names, and exits 2 when that file is not on the machine. It used to take the first `avelrik-<version>-*.tgz` it found, which on a machine that had staged a release was the stock tarball, and it then reported the page as wrong instead of itself.
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.
@@ -95,4 +103,5 @@ Newest first. Each entry says what changed, where, and the reason.
 - Asset names carry the first 8 characters of the file's own sha256: `avelrik-<version>-<sha8>.tgz`, `AvelrikSetup-<version>-<sha8>.exe`. A name that can be checked against the file it names is worth more than a name that is merely unique. Nothing in this repo generates those names (they were typed at upload), so the rule lives here and in `release-assets.txt`, which records both the name and the hash.
 - Version-bearing strings are stamped, never typed: `site-version.txt` and `release-assets.txt` are the only places a version, an asset filename or an asset size belongs, and `node scripts/stamp-pages.mjs` writes them into the pages. Run it before a push; `check-version.sh` fails if a page disagrees.
 - Run `sh check-version.sh` before every push and put its passing line in the release report verbatim ("release check passed for X: bundle built, served and published, tarball and setup assets match"). It exits 0 when everything matched, 1 on a mismatch with both sides printed, and 2 when it could not run; a missing tarball is never a silent pass.
+- A table row that links its filename still has to be stamped: the rule matches the numbers, not the link, and the guard above is what notices when it stops matching.
 - Historical text stays historical: changelog entries and "republished at tag v1.1.0" pages keep their own versions. Only the site's current version moves.

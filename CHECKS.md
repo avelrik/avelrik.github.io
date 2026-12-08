@@ -10,8 +10,10 @@ script or the built compiler.
 A check whose green path has never run is not yet a check: the doc check crashed
 the first time it was handed a passing tree. So every branch below was made to run
 on purpose, on 2026-12-09, in scratch copies of the tree. Green paths ran on the
-real 1.3.5 tree. Red paths ran on copies with one thing broken. Nothing was
-broken in the live tree to test it.
+real 1.3.5 tree, and the whole run was green again on the 1.3.7 tree the same
+day. Red paths ran on copies with one thing broken. Nothing was broken in the
+live tree to test it, except the two rows marked as found in the 1.3.7 release,
+which were real faults in the check programs themselves.
 
 Run them from the repo root:
 
@@ -44,7 +46,8 @@ Exit 0 everything matched, 1 something did not match, 2 the check could not run.
 | release bundle is not the build | the published bundle is this tarball's bundle | yes | yes, 1.3.4 tarball, exits 1 | 2026-12-09 |
 | release page 404 | a version with no release page is a fault | n/a | yes, version set to 9.9.9, exits 1 | 2026-12-09 |
 | network down | unreachable is not the same as wrong | n/a | yes, dead proxy, exits 2 incomplete | 2026-12-09 |
-| all pass | the whole run is green end to end | yes, 1.3.5 | n/a | 2026-12-09 |
+| the tarball the release names | only the published tarball may be checked, never whichever one is on the machine | yes, 1.3.7 | yes, the named tarball moved off the machine, exits 2 naming it. Found in the 1.3.7 release: the old rule took the first `avelrik-<version>-*.tgz` it found, which was the stock tarball, and compared the page against that | 2026-12-09 |
+| all pass | the whole run is green end to end | yes, 1.3.5, then 1.3.7 | n/a | 2026-12-09 |
 
 ## scripts/check-docs.mjs
 
@@ -74,6 +77,7 @@ pages and `--check` reports a page that does not carry them.
 | stamp, every page current | no page carries another release's filename, size or version | yes | yes, one install command set back to 1.2.3 exits 1 | 2026-12-09 |
 | the record cannot be read | a missing `release-assets.txt` is not agreement | n/a | yes, exits 2 with the file named, and the run exits 1 | 2026-12-09 |
 | no line for the current version | the record must describe the version in `site-version.txt` | n/a | yes, exits 2 naming the version | 2026-12-09 |
+| the page carries this release's numbers | a rule that has stopped matching is a fault, not a page with nothing to say | yes, 1.3.7 | yes, download.html's row set back to 1.3.5's size and hash, exits 1 naming both strings. Found in the 1.3.7 release: the row rule stopped matching when the row grew a link around the filename, and a before/after comparison cannot see a rule go quiet | 2026-12-09 |
 
 ## The release record, in check-version.sh
 
