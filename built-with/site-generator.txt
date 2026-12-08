@@ -258,6 +258,8 @@ fn header(cur: str) -> str {
   s = s + nav_link("/playground.html", "Play", cur)
   s = s + nav_link("/docs/language.html", "Language", cur)
   s = s + nav_link("/docs/builtins.html", "Built-ins", cur)
+  s = s + nav_link("/docs/spec.html", "Spec", cur)
+  s = s + nav_link("/docs/features.html", "Features", cur)
   s = s + nav_link("/download.html", "Download", cur)
   s = s + nav_link("/changelog.html", "Changelog", cur)
   s = s + nav_link("/for-ai.html", "For AI", cur)
@@ -1152,6 +1154,12 @@ fn tarball_sha() -> str { return file_read("site/tarball.sha256") }
 fn setup_bytes() -> str { return file_read("site/setup.bytes") }
 fn setup_sha() -> str { return file_read("site/setup.sha256") }
 
+# the size of a file the site serves, measured from the file itself
+fn served_bytes(path: str) -> str {
+  if not file_exists(path) { return "0" }
+  return str(len(file_read(path)))
+}
+
 fn page_3d() -> Page {
   var b = "<h1>3D models in " + NAME + "</h1>\n"
   b = b + "<p class=\"lede\">A model is points and faces. You build it part by part from five primitives, join the parts, and write a plain .obj file. The model, the shading and the PNG are all computed by the program: no other tool touches a pixel.</p>\n"
@@ -1188,6 +1196,7 @@ fn page_3d() -> Page {
   b = b + snippet("models/tower.avk")
 
   b = b + md("# The polygon budget\n\n`spec_box`, `spec_cyl`, `spec_sphere` and `spec_blade` describe a body without building it. `model_faces` counts it at four detail levels and `build_specs` builds the highest level that fits a target face count, so a model can be held to a budget instead of discovered to be too heavy later.\n\n# What it is not\n\nPoints and flat faces: triangles and quads, no normals, no texture coordinates, no materials. The .obj carries no shading of its own; the shading is computed when the model is drawn. Up close the figure's hair is a flat cap and its hands are blocky, and the release's own `docs/LIMITS.md` says so: [the limits](/docs/limits.html).\n")
+  b = b + md("# The files themselves\n\nEvery model on this page was written by a program in this release, and these are the files those programs wrote, as they came out of them: [sword.obj](/models/sword.obj) (" + served_bytes("site/out/models/sword.obj") + " bytes), [tower.obj](/models/tower.obj) (" + served_bytes("site/out/models/tower.obj") + " bytes), and [walk.anim](/models/walk.anim) (" + served_bytes("site/out/models/walk.anim") + " bytes), the 24-frame walk the animation program writes. They are plain text: open one and the points and faces are numbers you can read.\n")
   return Page { path: "3d.html", title: "3D models in " + NAME + ": points, faces, five primitives, .obj", desc: "How to build a 3D model in " + NAME + ": a point is three numbers, a part is points and faces, five primitives, assemble, and obj_write. The whole sword program, and the frames it renders itself.", body: b }
 }
 
