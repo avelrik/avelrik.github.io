@@ -75,7 +75,7 @@
 <tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. Browser targets only.</td></tr>
 <tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. Browser targets only.</td></tr>
 <tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
-<tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target.</td></tr>
+<tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target. Not on wasm.</td></tr>
 <tr><td class="sig">exit(code: int) -&gt; void</td><td>Stops the program with that exit code.</td></tr>
 <tr><td class="sig">assert(cond: bool, msg: str) -&gt; void</td><td>Stops the program with that message when cond is false.</td></tr>
 </tbody></table>
