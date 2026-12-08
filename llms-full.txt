@@ -1,5 +1,5 @@
-AVELRIK 1.2.4: COMPLETE LANGUAGE REFERENCE
-Rebuilt on 8 December 2026 from the 1.2.4 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was run against the 1.2.3 compiler; the descriptions are the ones the site carries.
+AVELRIK 1.2.5: COMPLETE LANGUAGE REFERENCE
+Rebuilt on 8 December 2026 from the 1.2.5 compiler's own tables and the lib/ sources, not by the site generator. Every signature, target name, module name and limit here was run against the 1.2.3 compiler; the descriptions are the ones the site carries.
 Release commit b6ab26b0. Site: https://avelrik.github.io/
 
 The model-facing document is https://avelrik.github.io/for-ai.txt: one plain-text file with the built-ins grouped by target and four complete programs. This file is the site's own reference, written from the same compiler tables.
@@ -95,7 +95,7 @@ A string interpolates any int, float, bool or string expression inside braces, a
     print("hello, {who}, {1 + 2} times")
     print("pi is " + fmt(3.14159, 2))
 
-Floats print with six decimals; `fmt(x, digits)` gives the number of decimals you want. The escapes are `\n`, `\t`, `\r`, `\0`, `\"`, `\\` and `\{` for a literal brace.
+Floats print with six decimals; `fmt(x, digits)` gives the number of decimals you want. A tie in `fmt` or `round` takes the half away from zero on every target, so `fmt(x, 0)` and `str(round(x))` agree, and `nan`, `inf` and `-inf` are spelled the same on all three. The escapes are `\n`, `\t`, `\r`, `\0`, `\"`, `\\` and `\{` for a literal brace.
 
 # Arrays
 
@@ -204,7 +204,7 @@ A compile error gives a line number and a sentence: what was expected, what was 
 
 # What is not there yet
 
-Avelrik 1.2.4 is a working language with sharp edges, and these are the ones that matter:
+Avelrik 1.2.5 is a working language with sharp edges, and these are the ones that matter:
 
 * No modules of your own and no imports: one file is one program. The six standard modules a program splices with `use` are `model`, `nativefile`, `shape`, `sky`, `film` and `str`, plus the `models` catalog.
 * No map literals, no `m[k]` indexing, no generic structs, no default method bodies on traits.
@@ -303,7 +303,7 @@ Every backend accepts these unless the note says otherwise.
     substr(s: str, a: int, b: int) -> str
       The characters from code point a up to but not including b, counted the same way as len on every target.
     fmt(x: float, digits: int) -> str
-      A float written with a fixed number of decimals.
+      A float written with a fixed number of decimals. A tie takes the half away from zero, the rule round uses, and nan, inf and -inf print the same on every target.
     clock() -> float
       Seconds since the program started, for timing.
     random() -> float
