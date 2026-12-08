@@ -465,17 +465,36 @@ fn check_links() {
   print("  links      " + str(len(LINK_PATH)) + " internal references, every one resolves")
 }
 
+# a generator that cannot write outside its own output directory: every write
+# goes through here, and a path that leaves site/out is a build failure with the
+# path named, not a file quietly written somewhere else
+fn out_write(path: str, text: str) -> bool {
+  var escape = not starts_with(path, "site/out/")
+  var i = 0
+  while i + 1 < len(path) {
+    if substr(path, i, i + 2) == ".." { escape = true }
+    i = i + 1
+  }
+  if escape {
+    print("BUILD FAILED: the generator tried to write " + path + ", which is not under site/out/")
+    exit(1)
+  }
+  let ok = file_write(path, text)
+  if not ok { print("BUILD FAILED: could not write " + path) }
+  return ok
+}
+
 fn write_page(p: Page) {
   let html = branded(layout(p))
   record_links(p.path, html)
-  let ok = file_write("site/out/" + p.path, html)
+  let ok = out_write("site/out/" + p.path, html)
   if not ok { print("FAILED to write site/out/" + p.path) }
   print("  " + p.path + "  " + str(len(html)) + " bytes")
 }
 
 fn write_text(path: str, body: str) {
   let text = branded(body)
-  let ok = file_write(path, text)
+  let ok = out_write(path, text)
   if not ok { print("FAILED to write " + path) }
   print("  " + path + "  " + str(len(text)) + " bytes")
 }
@@ -1622,7 +1641,7 @@ fn main() {
   write_page(page_builtins(rows))
 
   let css = file_read("site/style.css")
-  file_write("site/out/style.css", css)
+  out_write("site/out/style.css", css)
   print("  style.css  " + str(len(css)) + " bytes")
 
   if file_exists(AI_SPEC) {
