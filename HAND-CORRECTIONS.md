@@ -94,6 +94,13 @@ Newest first. Each entry says what changed, where, and the reason.
 - `stamp-pages.mjs` now asserts that the pages carry this release's name, size and hash, and fails when one is missing. Its row rule had stopped matching when the table row grew a link around the filename, and a stamper check that compares a page before and after its own rules cannot see a rule that has gone quiet. For a short window the live `download.html` named the new tarball with the last release's size and hash beside it.
 - `check-version.sh` now checks only the tarball the release names, and exits 2 when that file is not on the machine. It used to take the first `avelrik-<version>-*.tgz` it found, which on a machine that had staged a release was the stock tarball, and it then reported the page as wrong instead of itself.
 
+## The 1.3.8 release (2026-12-09)
+
+- The artifact is `avelrik-1.3.8-29f2a614.tgz`, 2,462,757 bytes, 443 entries, sha256 713c58ed...; the bundle built from it is `compiler-bundle-29355820.js`, 405,960 bytes. Both verified by re-download from the release URL: the served hash, size and entry count are the ones recorded here.
+- Its top-level diff against 1.3.7's published tarball is exactly the intended set: removed `wolf_360.mp4`, `probe.avk`, `films/`, `models/`, `wolf/`, and the two NOTES files that moved to `docs/notes/`. Everything else is an addition. `node_modules` and `node_modules/wabt` stay, because `runtime/wat2wasm.js` needs wabt and a tarball without it fails 32 rows from a clean extract.
+- The setup on the pages is still `AvelrikSetup-1.3.7-580a5ab3.exe`: no 1.3.8 setup exists yet. Both pages say which version it carries, and say that a GUI build needs the 1.3.8 tarball. When the 1.3.8 setup lands, both move together.
+- The artifact's own Tests line says 64 with 3 skipped for the gui suite. The verified run from a clean extract of this artifact is 77 passed, 0 failed, 0 skipped. The changelog page carries 77 and, under it, a note quoting the artifact's line and saying why the two differ. The artifact's Tests line is to be corrected in 1.3.9; the site is not to render the stale number without that note.
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.

@@ -11,8 +11,19 @@ for f in *.html docs/*.html 3d/*.html; do
   for got in $(grep -o "Avelrik [0-9][0-9.]*[0-9]." "$f" | sed "s/Avelrik //;s/.$//" | sort -u); do
     if [ "$got" != "$v" ] && [ "$got" != "1.1.0" ]; then echo "$f: footer says $got, expected $v"; bad=1; fi
   done
-  for got in $(grep -o "releases/download/v[0-9][0-9.]*/" "$f" | sed "s|releases/download/v||;s|/||" | sort -u); do
-    if [ "$got" != "$v" ] && [ "$got" != "1.1.0" ]; then echo "$f: links release v$got, expected v$v"; bad=1; fi
+  # A link to an older release is not drift when the file it names is that
+  # release's own recorded asset: the Windows setup still carries 1.3.7 and
+  # lives in the v1.3.7 release, so the pages link there on purpose.
+  for pair in $(grep -o "releases/download/v[0-9][0-9.]*/[A-Za-z0-9._-]*" "$f" | sed "s|releases/download/v||" | sort -u); do
+    got=${pair%%/*}
+    name=${pair#*/}
+    [ "$got" = "$v" ] && continue
+    [ "$got" = "1.1.0" ] && continue
+    if awk -v ver="$got" -v n="$name" '$1 == ver { for (i = 1; i <= NF; i++) if ($i == n) found = 1 } END { exit found ? 0 : 1 }' release-assets.txt; then
+      continue
+    fi
+    echo "$f: links release v$got for $name, expected v$v"
+    bad=1
   done
 done
 if [ "$bad" = "1" ]; then echo "version drift found; expected $v"; exit 1; fi
@@ -152,10 +163,18 @@ fi
 tgz_name=$(grep -o 'avelrik-[0-9][0-9.]*-[0-9a-f]*\.tgz' download.html | head -1)
 exe_name=$(grep -o 'AvelrikSetup-[0-9][0-9.]*-[0-9a-f]*\.exe' download.html | head -1)
 rel="https://github.com/avelrik/avelrik.github.io/releases/download/v$v"
+# An asset can belong to an earlier release: while the 1.3.7 setup is the only
+# setup there is, the pages keep offering it and it lives in the v1.3.7 release.
+# Resolve every name to the version whose record line carries it.
+asset_rel() {
+  ver=$(awk -v n="$1" '{ for (i = 1; i <= NF; i++) if ($i == n) { print $1; exit } }' release-assets.txt)
+  [ -n "$ver" ] || ver="$v"
+  echo "https://github.com/avelrik/avelrik.github.io/releases/download/v$ver"
+}
 for pair in "$tgz_name:$tb_sum" "$exe_name:$page_exe_sum"; do
   name=${pair%%:*}; want_sum=${pair##*:}
   [ -n "$name" ] || continue
-  rrc=0; get "$rel/$name" "$tmp/$name" || rrc=$?
+  rrc=0; get "$(asset_rel "$name")/$name" "$tmp/$name" || rrc=$?
   if [ "$rrc" = "0" ]; then
     got=$(sum "$tmp/$name")
     if [ "$got" != "$want_sum" ]; then
@@ -164,7 +183,7 @@ for pair in "$tgz_name:$tb_sum" "$exe_name:$page_exe_sum"; do
   elif [ "$rrc" = "1" ]; then
     echo "the v$v release does not serve $name (404), though download.html links it"; bad=1
   else
-    echo "could not fetch $rel/$name"; neterr=1
+    echo "could not fetch $(asset_rel "$name")/$name"; neterr=1
   fi
 done
 if [ -n "$exe_name" ] && [ -f "$tmp/$exe_name" ] && [ "$(size "$tmp/$exe_name")" != "$page_exe_size" ]; then
@@ -178,7 +197,14 @@ if [ "$arc" = "0" ]; then
   listed=$(grep -o '[A-Za-z0-9._-]*\.\(tgz\|exe\|js\)' "$tmp/assets.html" | sort -u | tr '\n' ' ')
   for want_name in "$tgz_name" "$exe_name"; do
     [ -z "$want_name" ] && continue
-    case " $listed " in *" $want_name "*) ;; *) echo "the v$v release does not list $want_name, which download.html links"; bad=1;; esac
+    case " $listed " in *" $want_name "*) continue;; esac
+    # it may be listed in the release that owns it rather than this one
+    owner=$(echo "$(asset_rel "$want_name")" | sed 's|.*/download/v||')
+    if [ "$owner" != "$v" ]; then
+      orc=0; get "https://github.com/avelrik/avelrik.github.io/releases/expanded_assets/v$owner" "$tmp/assets-$owner.html" || orc=$?
+      if [ "$orc" = "0" ] && grep -q "$want_name" "$tmp/assets-$owner.html"; then continue; fi
+    fi
+    echo "the v$v release does not list $want_name, which download.html links"; bad=1
   done
   if [ -z "$bundle_name" ]; then
     echo "the v$v release lists no compiler-bundle asset"; bad=1
