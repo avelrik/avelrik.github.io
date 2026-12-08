@@ -1,7 +1,7 @@
 # avelrik: every page is public and every crawler may read it
 User-agent: *
 Allow: /
-Disallow: /googled
+Allow: /googled
 
 User-agent: Googlebot
 Allow: /
