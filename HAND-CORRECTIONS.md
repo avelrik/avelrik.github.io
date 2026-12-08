@@ -80,6 +80,12 @@ Newest first. Each entry says what changed, where, and the reason.
 - `check-version.sh` grew two passes so this cannot recur quietly: it runs `stamp-pages.mjs --check` and fails if any page disagrees, and it compares the live tarball, setup and bundle against the record's byte counts, failing if the setup jumps more than 5% or the tarball more than 10% over the previous release unless that release's line carries `note=` with the reason. The sizes from 1.2.3 to 1.3.5 step by under 2% each, so the gate is tight enough to catch a stray payload.
 - index.html's release line now reads "Version 1.3.5. The syntax and the built-in names in v1.3.5 are what these pages document." It previously read "Version 1.2.3. The syntax and the built-in names in v1.2.3 are stable: anything added later comes in v1.3 or later", which was both stale and a compatibility promise the project has not made.
 
+## The film page, and the checks in the nav (2026-12-09)
+
+- New page `film.html`: the film on its own, with the player, the 720p cut, the 1080p master, how it was made, and where the measurements live. It carries no numbers of its own on purpose. The frame count, the resolution, the render time and the sound caveat stay on `docs/limits.html` and `built-with.html`, next to how each was measured, because a number copied onto a second page is a number that goes stale on its own schedule. That is also what makes the page fillable: when a new film lands it is a copy of `media/promo-720.mp4`, `media/promo-1080.mp4` and `media/promo-poster.png` under the same names, and a publish. No text on the page describes this film in particular.
+- The page loads no script, so its footer's "No scripts" is true of it.
+- `CHECKS.md` is linked from the Docs menu on every page that has one, and `film.html` is in `sitemap.xml` and in `llms.txt`. Reason: a page that says which checks exist, which branch of each has actually run and on what date is worth more to a technical reader than any claim about quality, and it only works if a reader can find it.
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.

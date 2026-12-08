@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Avelrik film</title>
+<meta name="description" content="A short film about the language, made with the language: every frame rendered by a program written in it, with ffmpeg only joining and encoding the frames.">
+<link rel="canonical" href="https://avelrik.github.io/film.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="The Avelrik film">
+<meta property="og:description" content="Every frame rendered by a program written in the language; ffmpeg only joins and encodes them.">
+<meta property="og:url" content="https://avelrik.github.io/film.html">
+<meta property="og:image" content="https://avelrik.github.io/media/promo-poster.png">
+<meta property="og:image:type" content="image/png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Avelrik film">
+<meta name="twitter:description" content="Every frame rendered by a program written in the language; ffmpeg only joins and encodes them.">
+<meta name="twitter:image" content="https://avelrik.github.io/media/promo-poster.png">
+<link rel="stylesheet" href="/style.css">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"The Avelrik film","description":"A short film about the language, made with the language: every frame rendered by a program written in it.","url":"https://avelrik.github.io/film.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+</script>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>The film</h1>
+<p class="lede">A short film about the language, made with the language. The <a href="/">home page</a> plays the same film; this page is where it lives on its own.</p>
+<section class="promo" id="film">
+<video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo-poster.png" aria-label="Avelrik promo film, starts muted, unmute it in the player">
+<source src="/media/promo-720.mp4" type="video/mp4">
+Your browser does not play video. <a href="/media/promo-1080.mp4">Open the film</a>.
+</video>
+<p class="cap">Two cuts of one film: the player is the 720p cut, and the <a href="/media/promo-1080.mp4" download>1080p master</a> is the same film at full size. The player starts muted, because browsers do not autoplay sound: unmute it in the player to hear it.</p>
+</section>
+<h2>How it was made</h2>
+<p>Every frame is rendered by a program written in the language itself, and ffmpeg only joins the frames and encodes them. The models in it are the model library's own, built from its primitives and posed by its rig. The score is synthesized sample by sample by a second program through the language's own <code>wav_write</code>, so the picture and the sound both come out of the language.</p>
+<p>The pipeline is written down with its file names on <a href="/built-with.html">built with Avelrik</a>: the program that renders the frames, the one that draws the body parts, and the one that solves the rig. <a href="/docs/3d-rig.html">Rigs and animation</a> is the format those programs use, and <a href="/3d/video.html">render it to video</a> is how a frame sequence becomes a file.</p>
+<h2>What it cost, and what was measured</h2>
+<p>The frame count, the resolution, the render time and the fact that the sound has never been heard through a sound card are on <a href="/docs/limits.html">the limits page</a> and <a href="/built-with.html">built with Avelrik</a>, next to how each was measured. This page deliberately carries no numbers of its own: a number here would be a second copy of a measurement, and the copy is what goes stale.</p>
+<h2>Watch something you built</h2>
+<p>The same path is open to you: <a href="/playground.html">the playground</a> compiles and runs a program in the page, <a href="/3d.html">the 3D page</a> starts a model from primitives, and <a href="/3d/video.html">render it to video</a> takes a frame sequence to a file. The <a href="/models.html">model library</a> is 507 builders you can pose and film.</p>
+</main>
+<footer><div class="bar"><p>Avelrik 1.3.5. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
