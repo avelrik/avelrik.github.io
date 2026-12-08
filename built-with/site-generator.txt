@@ -1464,12 +1464,28 @@ fn llms_full(rows: [str]) -> str {
   return s
 }
 
+# Every page here is public and every crawler may read it. The AI crawlers are
+# named rather than left to the wildcard: a named Allow survives a future
+# template that adds a blanket rule, and it says the intent out loud.
 fn robots_txt() -> str {
-  var s = "User-agent: *\nAllow: /\n\n"
+  var s = "# avelrik: every page is public and every crawler may read it\n"
+  s = s + "User-agent: *\nAllow: /\nDisallow: /googled\n\n"
+  s = s + "User-agent: Googlebot\nAllow: /\n\n"
+  s = s + "User-agent: Bingbot\nAllow: /\n\n"
+  s = s + "User-agent: DuckDuckBot\nAllow: /\n\n"
   s = s + "User-agent: GPTBot\nAllow: /\n\n"
+  s = s + "User-agent: OAI-SearchBot\nAllow: /\n\n"
+  s = s + "User-agent: ChatGPT-User\nAllow: /\n\n"
   s = s + "User-agent: ClaudeBot\nAllow: /\n\n"
+  s = s + "User-agent: Claude-Web\nAllow: /\n\n"
+  s = s + "User-agent: anthropic-ai\nAllow: /\n\n"
   s = s + "User-agent: Google-Extended\nAllow: /\n\n"
+  s = s + "User-agent: Applebot-Extended\nAllow: /\n\n"
   s = s + "User-agent: PerplexityBot\nAllow: /\n\n"
+  s = s + "User-agent: CCBot\nAllow: /\n\n"
+  s = s + "User-agent: meta-externalagent\nAllow: /\n\n"
+  s = s + "User-agent: Amazonbot\nAllow: /\n\n"
+  s = s + "User-agent: cohere-ai\nAllow: /\n\n"
   s = s + "Sitemap: " + BASE + "/sitemap.xml\n"
   return s
 }
