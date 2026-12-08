@@ -48,6 +48,20 @@ src=$(ls -d "$tmp"/avelrik-*/ 2>/dev/null | head -1)
 node "$src/scripts/bundle-compiler.js" -o "$tmp/bundle.js" >/dev/null 2>&1 \
   || { echo "release check NOT run: the bundle build from $tb failed"; exit 2; }
 
+# ---- docs drift: the site's spec page against the tarball's SPEC.md
+#
+# A page that names a built-in the spec never mentions, or misses one the spec
+# lists, is the same class of failure as a stale bundle: the site describes a
+# language the artifact does not have. Reported on its own line, so a doc drift
+# is visibly a different fault from a wrong binary.
+docbad=0
+node scripts/check-docs.mjs "$src/docs/SPEC.md" docs/spec.html || docbad=$?
+case "$docbad" in
+  0) ;;
+  1) echo "doc check FAILED for $v"; docfail=1 ;;
+  *) echo "doc check NOT run for $v (exit $docbad)" ;;
+esac
+
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 size() { wc -c < "$1" | tr -d ' '; }
 get() { curl -fsSL --max-time 180 -o "$2" "$1"; }
@@ -128,6 +142,7 @@ else
   echo "could not fetch the v$v release asset list"; neterr=1
 fi
 
+if [ "${docfail:-0}" = "1" ]; then exit 1; fi
 if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
 echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
