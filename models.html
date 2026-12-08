@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avelrik model library: 507 builders in eight families</title>
+<meta name="description" content="Every model Avelrik can build: 507 builders in eight families, the line of code that calls each, and a gallery of pictures rendered from their own meshes.">
+<link rel="canonical" href="https://avelrik.github.io/models.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Avelrik model library: 507 builders in eight families">
+<meta property="og:description" content="Every model Avelrik can build: 507 builders in eight families, the line of code that calls each, and a gallery of pictures rendered from their own meshes.">
+<meta property="og:url" content="https://avelrik.github.io/models.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Avelrik model library: 507 builders in eight families">
+<meta name="twitter:description" content="Every model Avelrik can build: 507 builders in eight families, the line of code that calls each, and a gallery of pictures rendered from their own meshes.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik model library: 507 builders in eight families","description":"Every model Avelrik can build: 507 builders in eight families, the line of code that calls each, and a gallery of pictures rendered from their own meshes.","url":"https://avelrik.github.io/models.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+</script>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><a href="/models.html" aria-current="page">Models</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>The model library</h1>
+<p class="lede">507 builders in eight families: 500 shapes, and the 7 declared variants listed under the shape they belong to. Each builder returns a <code>Kit</code>: a list of parts, each with a material. Every builder has a picture rendered from its own mesh by the library's own renderer; the pictures are in the gallery, and this page gives each family, its count and the line that calls it.</p>
+<p><a class="btn" href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">See all 507 models, with pictures</a></p>
+<pre><code>use model
+# build, render, export
+let k: Kit = gf_anchovy(1.0, &quot;stand&quot;, 1.0)
+render_ref(k, &quot;anchovy.png&quot;, 512)      # a PNG of the mesh, from the language
+export_k(k, &quot;anchovy.obj&quot;)             # the mesh as an .obj file</code></pre>
+<p>The families below follow the taxonomy in the library's own <code>families.txt</code>. A declared variant is one shape distinguished by colour, size or ornament, measured at two scales and written down in <code>variants.txt</code>, so it counts inside the family of the model it belongs to rather than getting a line of its own.</p>
+<ul class="famnav"><li><a href="#fam-mammals">Mammals <span>119</span></a></li><li><a href="#fam-birds">Birds <span>111</span></a></li><li><a href="#fam-fish">Fish <span>77</span></a></li><li><a href="#fam-reptiles">Reptiles <span>71</span></a></li><li><a href="#fam-insects">Insects <span>91</span></a></li><li><a href="#fam-arachnids">Arachnids <span>11</span></a></li><li><a href="#fam-amphibians">Amphibians <span>16</span></a></li><li><a href="#fam-crustaceans">Crustaceans <span>4</span></a></li></ul>
+<h2 class="mfam" id="fam-mammals">Mammals</h2>
+<p class="mcount">119 shapes, plus 3 declared variants</p>
+<p>One body plan for every quadruped here: a spine, four legs, a head on a neck. The builder takes the proportions, so a hare and a rhinoceros are the same code with different numbers. Two arguments: the size and the pose.</p>
+<pre><code>let k: Kit = g_aardvark(1.0, &quot;stand&quot;)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 119 in the gallery</a></p>
+<h2 class="mfam" id="fam-birds">Birds</h2>
+<p class="mcount">111 shapes, plus 2 declared variants</p>
+<p>A spindle body, a neck that folds into an S, a head with a beak, two wings of feather plates layered over an arm, two legs with toes, and a tail fan. The same six pieces cover a sparrow and an eagle; what changes is the proportion of each and how the wing is held. The third argument is <code>spread</code>.</p>
+<pre><code>let k: Kit = gb_albatross(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 111 in the gallery</a></p>
+<h2 class="mfam" id="fam-fish">Fish</h2>
+<p class="mcount">77 shapes</p>
+<p>A spindle that swells behind the head and draws to a wrist at the tail, fins as thin plates with a ridge down the middle, gills as slits in the cheek, and a tail that is the animal's engine. The third argument is <code>fin</code>, the fin scale.</p>
+<pre><code>let k: Kit = gf_anchovy(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 77 in the gallery</a></p>
+<h2 class="mfam" id="fam-reptiles">Reptiles</h2>
+<p class="mcount">71 shapes</p>
+<p>A snake is one tube along a path with no limbs at all; a crocodile is a low quadruped with a tail longer than its body; a turtle is a shell with a head and four legs poking out of it. The third argument is <code>spread</code>.</p>
+<pre><code>let k: Kit = gr_agama(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 71 in the gallery</a></p>
+<h2 class="mfam" id="fam-insects">Insects</h2>
+<p class="mcount">91 shapes, plus 1 declared variant</p>
+<p>Three body segments on one axis, six legs hung off the middle segment in three pairs, two antennae, and usually wings. The segments are ellipsoids, the legs are bent tubes, the wings are plates. The third argument is <code>spread</code>.</p>
+<pre><code>let k: Kit = gi_alderfly(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 91 in the gallery</a></p>
+<h2 class="mfam" id="fam-arachnids">Arachnids</h2>
+<p class="mcount">11 shapes</p>
+<p>Two masses joined by a waist you can see through, eight legs rooted on the front mass in four pairs, chelicerae and pedipalps in front of them, and no antennae and no wings at all. The third argument is <code>spread</code>.</p>
+<pre><code>let k: Kit = gh_amblypygid(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 11 in the gallery</a></p>
+<h2 class="mfam" id="fam-amphibians">Amphibians</h2>
+<p class="mcount">16 shapes, plus 1 declared variant</p>
+<p>Salamanders and newts on one plan, frogs on another: a frog is a squat body with the eyes on top and the hind legs folded up over the back, not a lizard with shorter legs. The third argument is <code>fs</code>.</p>
+<pre><code>let k: Kit = ga_american_toad(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 16 in the gallery</a></p>
+<h2 class="mfam" id="fam-crustaceans">Crustaceans</h2>
+<p class="mcount">4 shapes</p>
+<p>A shell swept through six stations, legs that bend at a knee, and a claw that is two fingers on one arm. The third argument is <code>fs</code>.</p>
+<pre><code>let k: Kit = gc_crab(1.0, &quot;stand&quot;, 1.0)</code></pre>
+<p><a href="https://files.instinct.com/ager8trya7x5-avelrik-model-gallery">Pictures of all 4 in the gallery</a></p>
+<h2>How this page is made</h2>
+<p>Every picture in the gallery is a 320 by 320 PNG rendered by <code>render_ref</code> from the mesh the builder returns, by a program written in the language, so a picture cannot show a model the library does not build. This page carries no pictures of its own: it lists the families and the call for each, and links to the gallery for the rest. The list of names, families, arguments and variants is <code>models.txt</code>, written from <code>families.txt</code> and <code>variants.txt</code> and checked against the builders: 507 names in the taxonomy, 507 builder functions, 7 of them declared variants of another name.</p>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.1.0, built from commit e4d2be85. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
+</body>
+</html>
