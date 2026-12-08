@@ -79,6 +79,25 @@ pages and `--check` reports a page that does not carry them.
 | no line for the current version | the record must describe the version in `site-version.txt` | n/a | yes, exits 2 naming the version | 2026-12-09 |
 | the page carries this release's numbers | a rule that has stopped matching is a fault, not a page with nothing to say | yes, 1.3.7 | yes, download.html's row set back to 1.3.5's size and hash, exits 1 naming both strings. Found in the 1.3.7 release: the row rule stopped matching when the row grew a link around the filename, and a before/after comparison cannot see a rule go quiet | 2026-12-09 |
 
+## The rule this release added
+
+**A stamper check that compares the page before and after its own rules cannot
+see a rule that has gone quiet.** It is the same family as a check that passes
+because of a different error: it still runs, it still exits green, and the only
+thing wrong is that it has stopped looking at anything. So the stamper does not
+only compare: it asserts the strings the page must carry, and fails naming the
+one that is missing.
+
+The case, from the 1.3.7 release. `download.html`'s table row links the tarball
+name, `<td><a href="...">avelrik-...tgz</a></td><td>N bytes</td>`, and the rule
+that stamped the size and the hash beside it had been written for a bare
+`<td>name</td>`. When the row grew the link the rule stopped matching, the page
+kept the last release's byte count and hash, and `--check` reported nothing
+because before and after were identical. The release check caught it by
+comparing the page against the tarball as a second opinion. The red path is now
+exercised: the row set back to 1.3.5's numbers exits 1 with "a rule has stopped
+matching".
+
 ## The release record, in check-version.sh
 
 `release-assets.txt` is the line the pages are stamped from, so the live assets
