@@ -64,4 +64,5 @@ Newest first. Each entry says what changed, where, and the reason.
 - Never state that anything was tested on Windows. It has not been.
 - No company or product name of ours appears on any page, in any string, at any line.
 - Every number on a page (sizes, hashes, counts, test counts) is measured from a file that exists, and the method is named next to it.
+- Run `sh check-version.sh` before every push and put its passing line in the release report verbatim ("release check passed for X: bundle built, served and published, tarball and setup assets match"). It exits 0 when everything matched, 1 on a mismatch with both sides printed, and 2 when it could not run; a missing tarball is never a silent pass.
 - Historical text stays historical: changelog entries and "republished at tag v1.1.0" pages keep their own versions. Only the site's current version moves.
