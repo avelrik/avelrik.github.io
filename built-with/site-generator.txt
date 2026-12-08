@@ -148,8 +148,10 @@ fn inline(s: str) -> str {
     if ch == "`" {
       if incode { out = out + "</code>"; incode = false } else { out = out + "<code>"; incode = true }
     } else if ch == "[" {
+      # a link is a link only outside a code span: `ops[0](3)` is prose about
+      # code, not a link to /3, and it shipped as a dead link once
       let close = find_char(s, i + 1, "]")
-      if close > 0 and close + 1 < len(s) and substr(s, close + 1, close + 2) == "(" {
+      if not incode and close > 0 and close + 1 < len(s) and substr(s, close + 1, close + 2) == "(" {
         let endp = find_char(s, close + 2, ")")
         if endp > 0 {
           out = out + "<a href=\"" + esc(substr(s, close + 2, endp)) + "\">" + esc(substr(s, i + 1, close)) + "</a>"
@@ -326,8 +328,69 @@ fn layout(p: Page) -> str {
   return s
 }
 
+# ---- the site must serve everything it links to -------------------------
+# Every internal href and src in the pages written above is recorded here and
+# checked against site/out once the whole site is on disk. A download button
+# pointed at /download/setup.exe, which was never served, and shipped that way
+# because nothing checked. Now the build fails instead.
+var LINK_PAGE: [str] = []
+var LINK_PATH: [str] = []
+
+fn record_links(page: str, html: str) {
+  var i = 0
+  let n = len(html)
+  while i < n {
+    var at = 0 - 1
+    if substr(html, i, i + 6) == "href=\"" { at = i + 6 }
+    else if substr(html, i, i + 5) == "src=\"" { at = i + 5 }
+    if at >= 0 and at < n {
+      let j = find_char(html, at, "\"")
+      if j > at {
+        let raw = substr(html, at, j)
+        # only the site's own paths: external URLs, mailto:, #fragments and
+        # protocol-relative //host links are not files here
+        if len(raw) > 0 and substr(raw, 0, 1) == "/" and not starts_with(raw, "//") {
+          var path = substr(raw, 1, len(raw))
+          let h = find_char(path, 0, "#")
+          if h >= 0 { path = substr(path, 0, h) }
+          let q = find_char(path, 0, "?")
+          if q >= 0 { path = substr(path, 0, q) }
+          if len(path) > 0 {
+            push(LINK_PAGE, page)
+            push(LINK_PATH, path)
+          }
+        }
+        i = j
+      }
+    }
+    i = i + 1
+  }
+}
+
+fn check_links() {
+  var bad = 0
+  var k = 0
+  while k < len(LINK_PATH) {
+    let p = LINK_PATH[k]
+    var ok = file_exists("site/out/" + p)
+    if not ok and file_exists("site/out/" + p + "/index.html") { ok = true }
+    if not ok and file_exists("site/out/" + p + ".html") { ok = true }
+    if not ok {
+      print("BUILD FAILED: " + LINK_PAGE[k] + " links to /" + p + ", and no such file is served")
+      bad = bad + 1
+    }
+    k = k + 1
+  }
+  if bad > 0 {
+    print("BUILD FAILED: " + str(bad) + " internal link(s) point at nothing")
+    exit(1)
+  }
+  print("  links      " + str(len(LINK_PATH)) + " internal references, every one resolves")
+}
+
 fn write_page(p: Page) {
   let html = branded(layout(p))
+  record_links(p.path, html)
   let ok = file_write("site/out/" + p.path, html)
   if not ok { print("FAILED to write site/out/" + p.path) }
   print("  " + p.path + "  " + str(len(html)) + " bytes")
@@ -1330,6 +1393,8 @@ fn main() {
   write_text("site/out/llms-full.txt", llms_full(rows))
   write_text("site/out/robots.txt", robots_txt())
   write_text("site/out/sitemap.xml", sitemap_xml())
+
+  check_links()
 }
 
 main()

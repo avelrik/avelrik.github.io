@@ -74,7 +74,7 @@ let add5 = adder(5)
 print(add5(3))              # 8</code></pre>
 <p>Limits, stated rather than implied:</p>
 <ul>
-<li>A value can only be called through a plain variable: <code>f(3)</code> works, <code>ops<a href="3">0</a></code> and <code>m.step(3)</code> do not, so assign to a <code>let</code> first.</li>
+<li>A value can only be called through a plain variable: <code>f(3)</code> works, <code>ops[0](3)</code> and <code>m.step(3)</code> do not, so assign to a <code>let</code> first.</li>
 <li>A closure cannot be created inside another closure, and a closure cannot call itself by name.</li>
 <li>No method values taken off a struct (<code>obj.method</code>).</li>
 <li>The AST optimizer walks closure bodies: a name a closure reads counts as used (so a binding only a closure reads is not dropped as dead) and a name a closure writes counts as modified (so it is not hoisted past a capture). The one thing it refuses to do is inline a function that builds a closure, because inlining would move the closure node into a scope where the captured names mean something else.</li>
