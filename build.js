@@ -78,16 +78,20 @@
     var text = msg;
     if (line > 0 && line <= lines.length) {
       var body = lines[line - 1];
+      text = msg + '\n\n' + body;
+      // The compiler reports the line and not the column, so the caret goes
+      // under the token the message quotes only when that token is on the line
+      // exactly once. With two ')' on the line a guessed caret lands on the
+      // wrong one, and a caret that lies is worse than a line number alone.
       var quoted = /'([^']*)'/.exec(msg);
-      var col = 0;
       if (quoted && quoted[1]) {
         var at = body.indexOf(quoted[1]);
-        if (at >= 0) { col = at; }
+        if (at >= 0 && body.indexOf(quoted[1], at + quoted[1].length) < 0) {
+          var pad = '';
+          for (var i = 0; i < at; i++) { pad += body.charAt(i) === '\t' ? '\t' : ' '; }
+          text = text + '\n' + pad + '^';
+        }
       }
-      if (!col) { var lead = /^[ \t]*/.exec(body); col = lead ? lead[0].length : 0; }
-      var pad = '';
-      for (var i = 0; i < col; i++) { pad += body.charAt(i) === '\t' ? '\t' : ' '; }
-      text = msg + '\n\n' + body + '\n' + pad + '^';
     }
     statusEl.textContent = '';
     say(text);
