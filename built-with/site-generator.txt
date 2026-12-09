@@ -1201,7 +1201,6 @@ fn page_playground() -> Page {
   # the only two scripts on this site, both served from this host: the compiler
   # as one bundle, and the script that runs it
   b = b + "<script src=\"/compiler-bundle.js\"></script>\n"
-  b = b + "<script src=\"/play.js\"></script>\n"
 
   return Page { path: "playground.html", title: "Play " + NAME + " in the browser: write, run, download what it makes", desc: "Write " + NAME + " in the browser and run it: the compiler runs in the page, the program runs in a sandboxed frame, and a drawing program hands you a real webm. No upload, no account, no server.", body: b }
 }
@@ -1242,7 +1241,6 @@ fn page_build() -> Page {
   b = b + file_read("site/snippets/example-text.avk")
   b = b + "</script>\n"
   b = b + "<script src=\"/compiler-bundle.js\"></script>\n"
-  b = b + "<script src=\"/build.js\"></script>\n"
   return Page { path: "build.html", title: "Build a file in the browser: " + NAME + " compiled and downloaded in this tab", desc: "Write " + NAME + " and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs in this tab, the file you download is the one it just built, and the page shows its SHA-256.", body: b }
 }
 
