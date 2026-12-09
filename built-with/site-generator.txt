@@ -301,6 +301,10 @@ fn footer(cur: str) -> str {
   # other page here ships none, and no page loads a compiler
   if cur == "playground.html" {
     s = s + "This page has one script of its own: it sends the program you press Run on to the runner and shows what comes back, and there is no other script on the site.</p>"
+  } else if cur == "build.html" {
+    s = s + "This page has one script of its own: it sends the program you press Build on to the runner and hands you the bytes that come back, and there is no other script on the site.</p>"
+  } else if cur == "download.html" {
+    s = s + "This page has one script of its own: it fetches the app so a finished download can be counted, and there is no other script on the site.</p>"
   } else {
     s = s + "No scripts.</p>"
   }

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Build a file in the browser: Avelrik compiled on the server and downloaded</title>
-<meta name="description" content="Write Avelrik and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs on the server, and the file you download is the one it just built, and the page shows its SHA-256.">
+<meta name="description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <link rel="canonical" href="https://avelrik.github.io/build.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
 <meta property="og:title" content="Build a file in the browser: Avelrik compiled on the server and downloaded">
-<meta property="og:description" content="Write Avelrik and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs on the server, and the file you download is the one it just built, and the page shows its SHA-256.">
+<meta property="og:description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <meta property="og:url" content="https://avelrik.github.io/build.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -18,24 +18,23 @@
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Build a file in the browser: Avelrik compiled on the server and downloaded">
-<meta name="twitter:description" content="Write Avelrik and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs on the server, and the file you download is the one it just built, and the page shows its SHA-256.">
+<meta name="twitter:description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=e844fcdb507c">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Build a file in the browser: Avelrik compiled on the server and downloaded","description":"Write Avelrik and download what it compiles to: a page, JavaScript, C source or WebAssembly text. The compiler runs on the server, and the file you download is the one it just built, and the page shows its SHA-256.","url":"https://avelrik.github.io/build.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Build a file in the browser: Avelrik compiled on the server and downloaded","description":"Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.","url":"https://avelrik.github.io/build.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details class="here"><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html" aria-current="page">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Build a file</h1>
-<div class="note"><b>This page is being moved to server-side builds.</b> The compiler no longer runs in your browser: this page does not load it, and nothing of the language is sent to your device. Run and Build here will do nothing until the move is finished, and this note comes off the page when it is. Nothing you type on this page is sent anywhere in the meantime.</div>
-<p class="lede">Write a program, choose what you want out of the compiler, and download it. The compiler is a file from this site and it runs on the server: your source is never sent anywhere, and the file you download is the one this tab just built.</p>
+<div class="note"><b>Build works.</b> The compiler runs on a server: press Build and the file it produced is offered for download, with its size and the SHA-256 the runner computed. Nothing of the language is downloaded to your device. <noscript>Build needs JavaScript: the page has to send the program to the runner and hand you the bytes that come back.</noscript></div>
+<p class="lede">Write a program, choose what you want out of the compiler, and download it. The compiler runs on a server: your program is sent to it once, and the file you download is the bytes it sent back.</p>
 <div class="play">
 <p class="play-row"><label for="build-name">File name</label> <input id="build-name" class="build-name" type="text" value="program" size="16" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="File name"> <span class="play-hint">lowercase letters, digits, hyphen and underscore; the extension comes from what you build</span></p>
 <fieldset class="build-targets"><legend>What to build</legend>
-<label><input type="radio" name="build-target" value="web" checked> A page <small>.html, opens in any browser</small></label>
-<label><input type="radio" name="build-target" value="js"> JavaScript <small>.js, runs under node</small></label>
+<label><input type="radio" name="build-target" value="js" checked> JavaScript <small>.js, runs under node, and in a page with a script tag</small></label>
 <label><input type="radio" name="build-target" value="c"> C source <small>.c, needs a C compiler</small></label>
 <label><input type="radio" name="build-target" value="wasm"> WebAssembly text <small>.wat, needs an assembler</small></label>
 </fieldset>
@@ -47,19 +46,18 @@
 <dl class="kv"><dt>File</dt><dd id="build-file"></dd><dt>Size</dt><dd id="build-size"></dd><dt>SHA-256</dt><dd id="build-hash" class="build-hash"></dd></dl>
 <p><a id="build-download" class="btn" href="#">Download</a></p>
 </div>
-<p class="build-needs" data-needs="web" hidden>One file. Open it in any browser and the program runs. It loads nothing from another host unless your own program calls an AI or image built-in.</p>
 <p class="build-needs" data-needs="js" hidden>One JavaScript file. Run it with <code>node program.js</code> and it prints to stdout; put it in a page with a script tag and the canvas, window and keyboard built-ins work too.</p>
 <p class="build-needs" data-needs="c" hidden>One C file. Compile it with <code>gcc program.c -lm -o program</code>, then run <code>./program</code>. This is the same C the native target compiles.</p>
 <p class="build-needs" data-needs="wasm" hidden>WebAssembly text, not a binary. It needs an assembler and a host, which earlier archives carried as <code>runtime/wat2wasm.js</code> and <code>runtime/wasm_host.js</code>. Earlier archives are withdrawn and the setup is the way in, so those two scripts are no longer published here.</p>
 </div>
 <h2>The same source, the same bytes</h2>
-<p>The compiler is deterministic: the same source and the same target give the same file, byte for byte. Press Build twice and the SHA-256 is identical, so you can compare the hash here with one someone else reports for the same source and know whether you hold the same file. The hash is computed from the exact bytes of the file you download, not from a second build of it.</p>
+<p>The compiler is deterministic: the same source and the same target give the same file, byte for byte. Press Build twice and the SHA-256 is identical, so you can compare the hash here with one someone else reports for the same source and know whether you hold the same file. The runner computes the hash from the same bytes it hands over, not from a second build of them.</p>
 <h2>What this page cannot build</h2>
 <p>A Windows .exe, an Android APK and a native binary need a toolchain on a machine you control, so a tab cannot produce them. That is what <a href="/install.html">the Windows setup</a> is: the same compiler, on your disk, with a C compiler beside it. This page builds what the compiler emits by itself.</p>
-<h2>Nothing leaves the tab</h2>
-<p>The page loads no script while it is being moved to server-side builds. There is no analytics and no error reporting, and the starting program is in the page itself. When the move is finished a build is one request to this site's own server, and nothing is uploaded anywhere else.</p>
+<h2>What leaves this page</h2>
+<p>One request: your program, the target you chose, and one random id this page keeps in your browser so the runner can count a build once. No account, no cookie, and the starting program is in the page itself. This page has one script of its own and nothing else on the site has any.</p>
 <h2>Just want to run it?</h2>
-<p><a href="/playground.html">The playground</a> is being moved to server-side builds; until it is finished it does not run programs.</p>
+<p><a href="/playground.html">The playground</a> runs a program and hands you the frame it drew, with nothing to install.</p>
 <script type="text/plain" id="build-starter">
 # Prints three lines.
 let parts: [str] = ["no server", "no upload", "no account"]
@@ -70,7 +68,137 @@ while i < len(parts) {
 }
 </script>
 
+<script>
+(function () {
+  var RUNNER = "https://avelrik-run.vercel.app";
+  var KEY = "avelrik-visitor";
+  var box = document.getElementById("build-code");
+  var nameField = document.getElementById("build-name");
+  var goBtn = document.getElementById("build-go");
+  var statusEl = document.getElementById("build-status");
+  var errBox = document.getElementById("build-error");
+  var card = document.getElementById("build-card");
+  var fileEl = document.getElementById("build-file");
+  var sizeEl = document.getElementById("build-size");
+  var hashEl = document.getElementById("build-hash");
+  var link = document.getElementById("build-download");
+  var needs = document.querySelectorAll(".build-needs");
+  var busy = false;
+  var lastUrl = null;
+
+  var EXT = { js: "js", c: "c", wasm: "wat" };
+
+  function visitor() {
+    var v = null;
+    try { v = window.localStorage.getItem(KEY); } catch (e) {}
+    if (!v) {
+      v = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID()
+        : "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      try { window.localStorage.setItem(KEY, v); } catch (e) {}
+    }
+    return v;
+  }
+
+  function target() {
+    var r = document.querySelector('input[name="build-target"]:checked');
+    return r ? r.value : "js";
+  }
+
+  function say(text, kind) {
+    statusEl.className = "play-status" + (kind ? " " + kind : "");
+    statusEl.textContent = text;
+  }
+
+  function baseName() {
+    var n = (nameField.value || "program").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    return n || "program";
+  }
+
+  function showNeeds() {
+    var t = target();
+    for (var i = 0; i < needs.length; i++) {
+      needs[i].hidden = needs[i].getAttribute("data-needs") !== t;
+    }
+  }
+
+  function reset() {
+    card.hidden = true;
+    errBox.hidden = true;
+    errBox.textContent = "";
+    if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+  }
+
+  function build() {
+    if (busy) { return; }
+    busy = true;
+    goBtn.disabled = true;
+    goBtn.textContent = "Building\u2026";
+    say("building\u2026", "busy");
+    reset();
+    var t = target();
+    fetch(RUNNER + "/compile", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: box.value, target: t, v: visitor() })
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        var d = null;
+        try { d = JSON.parse(text); } catch (e) {}
+        return { status: r.status, body: d };
+      });
+    }).then(function (res) {
+      var d = res.body;
+      if (res.status === 429) {
+        say("rate limited", "bad");
+        errBox.hidden = false;
+        errBox.textContent = "The runner is busy: " + ((d && d.error) || "too many builds from this address in a minute") + "\n\nWait a minute, then press Build once.";
+        return;
+      }
+      if (!d) {
+        say("no answer", "bad");
+        errBox.hidden = false;
+        errBox.textContent = "The runner answered " + res.status + " and not with JSON. It may be down; no file was built.";
+        return;
+      }
+      if (!d.ok) {
+        say("the program did not build", "bad");
+        errBox.hidden = false;
+        errBox.textContent = d.error || "the runner did not say what went wrong";
+        return;
+      }
+      var blob = new Blob([d.output], { type: "text/plain;charset=utf-8" });
+      var file = baseName() + "." + (EXT[t] || "txt");
+      lastUrl = URL.createObjectURL(blob);
+      link.href = lastUrl;
+      link.download = file;
+      fileEl.textContent = file;
+      sizeEl.textContent = blob.size + " bytes";
+      hashEl.textContent = d.sha256 || "the runner did not send one";
+      card.hidden = false;
+      say("built in " + (typeof d.compile_ms === "number" ? d.compile_ms + " ms" : "one pass"), "");
+    }).catch(function (e) {
+      say("runner unreachable", "bad");
+      errBox.hidden = false;
+      errBox.textContent = "The runner could not be reached: " + e.message + "\n\nNo file was built.";
+    }).then(function () {
+      busy = false;
+      goBtn.disabled = false;
+      goBtn.textContent = "Build";
+    });
+  }
+
+  var radios = document.querySelectorAll('input[name="build-target"]');
+  for (var i = 0; i < radios.length; i++) {
+    radios[i].addEventListener("change", function () { showNeeds(); reset(); say(""); });
+  }
+
+  var starter = document.getElementById("build-starter");
+  if (starter) { box.value = starter.textContent.replace(/^\n/, ""); }
+  showNeeds();
+  goBtn.addEventListener("click", build);
+})();
+</script>
 </main>
-<footer><div class="bar"><p>Avelrik 1.3.9. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.9. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. This page has one script of its own: it sends the program you press Build on to the runner and hands you the bytes that come back, and there is no other script on the site.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>
