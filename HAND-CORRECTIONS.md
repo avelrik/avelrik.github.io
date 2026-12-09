@@ -273,7 +273,7 @@ The turn was checked here rather than taken on the word of the message that sent
 
 One thing the page cannot do with this file, and it is not the file's fault. The run service's page target compiles to wasm, and V8 refuses the module: `WebAssembly.instantiate(): Compiling function #129 failed: global.set[0] expected type i32, found f64.mul of type f64`. It reproduces with horse28 exactly as the factory delivered it, before any edit here, and `/compile` with `target: wasm` answers ok, so the compiler emits a module the engine will not instantiate: a defect in the wasm backend, not in the program. The C and JS targets compile, and running the JS output under node prints `verts 330 faces 354` and writes the `.obj` at sha256 12775da2..., which is how the output hash was checked. Reported; not fixed here.
 
-## 9 December 2026 - where the Windows setup is built: nobody knows, and that is now written down
+## 9 December 2026 - where the Windows setup is built, and why it is worth writing down
 
 The setup is the one artifact on this site whose builder is not in the tree it ships. Found out the hard way when 1.3.20 was cut and there was a tarball and no installer: the language line says it has no setup builder, and this side had been assuming theirs did.
 
@@ -282,4 +282,4 @@ What was checked, so the next person starts where this stopped rather than at th
 - the shipped tree does carry `scripts/make-release.sh`, and it does not build the setup: grepping it for setup, nsis, makensis and .exe returns nothing, and there is no `.nsi` recipe anywhere in the tree. It builds the tarball and the runner bundle.
 - the 1.3.19 setup is an NSIS installer - the Nullsoft marker is in the file - and this machine has no makensis, no NSIS package and no NSIS share directory. p7zip is installed, so a 7z self-extractor could be assembled by hand, which would be the right payload under the wrong wrapper and is not something to ship.
 
-So the installer comes from a Windows build machine that is not on this side. Until that machine is documented - what it is, what it needs, and how the setup is produced from a tree - the site can only publish a setup someone else built. That is a single point of failure with no record, which is why this entry exists rather than a sentence in a message.
+So the installer comes from a Windows build machine that is not on this side. It is the 3D model factory's: it built the 1.3.9 setup at 13:58 on 9 December from the frozen tarball, and the ones before that, and it was building 1.3.20 the same evening. That answer came from the owner, not from anything on this machine, which is the point of the entry: the builder is outside the shipped tree and outside this one, so a release with no installer waiting on it stops here until somebody remembers to ask. Written down so the next person starts by asking the factory instead of repeating the search that found nothing.
