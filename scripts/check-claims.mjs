@@ -1,0 +1,139 @@
+#!/usr/bin/env node
+// Guards the sentences on this site that no stamp touches.
+// Four parts, cheapest first. Exits non-zero if any part fails.
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))
+  .map((f) => f).concat(fs.existsSync(path.join(ROOT, "docs"))
+    ? fs.readdirSync(path.join(ROOT, "docs")).filter((f) => f.endsWith(".html")).map((f) => "docs/" + f) : []);
+
+const siteVersion = read("site-version.txt").trim();
+// versions that are honestly different from the site's own: the language file's
+// and the Android app's, each read from the manifest that describes it rather
+// than typed here
+const manifestVersions = new Set();
+try { manifestVersions.add(JSON.parse(read("download/lang-manifest.json")).version); } catch {}
+try { manifestVersions.add(JSON.parse(read("download/app-manifest.json")).versionName); } catch {}
+const record = read("release-assets.txt").split("\n").filter((l) => l && !l.startsWith("#")).pop().split(/\s+/);
+const recordVersion = record[0];
+
+const problems = [];
+const fail = (part, where, what) => problems.push(`${part}\t${where}\t${what}`);
+
+// ---- 1. every internal link and download path resolves to a file in the repo
+const mapToFile = (u) => {
+  let p = u.split("#")[0].split("?")[0];
+  if (!p.startsWith("/")) return null;
+  p = p.slice(1);
+  if (p === "" || p.endsWith("/")) p += "index.html";
+  return p;
+};
+for (const page of pages) {
+  const html = read(page);
+  const urls = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  for (const u of urls) {
+    const target = mapToFile(u);
+    if (!target) continue;
+    if (!fs.existsSync(path.join(ROOT, target))) fail("link", page, `${u} -> ${target} is not in the repo`);
+  }
+}
+
+// ---- 2. versions, sizes and counts written in prose must match the record
+// A version in prose is allowed only if it is the site version, the release
+// record's version, or one of the historical mentions listed below, which are
+// about an older release on purpose.
+// Pages that name an older release on purpose, with the reason. Each entry is
+// narrow: the page and the exact versions it may name. Adding one is a decision
+// somebody has to write down here.
+// changelog.html is exempt as a page: it lists every version on purpose. Every
+// other page names an older release only through the per-version list below, so a
+// stale number on a page that is otherwise allowed still fails.
+const HISTORICAL = { "changelog.html": "every version it lists" };
+const ALLOWED = {
+  "download.html": {
+    "1.3.7": "the --target windows --gui failure note",
+    "1.3.8": "the Windows GUI target fix note",
+  },
+  "install.html": {
+    "1.3.7": "the --target windows --gui failure note",
+    "1.3.8": "the Windows GUI target fix note",
+  },
+  "built-with.html": { "1.3.8": "the release the film was rendered on" },
+  "index.html": { "1.2.0": "says what 1.2.0 added to the language" },
+  "shelf.html": { "1.3.8": "the release the builder counts were taken from" },
+  "docs/limits.html": { "1.1.0": "the release the limits were measured on" },
+  "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
+};
+// Only the pages that quote a size of something this site serves. Other pages
+// measure things that are not files here (a frame, an .obj a visitor holds).
+const SIZE_PAGES = ["download.html", "install.html", "index.html"];
+const versionsOn = (page) => [...read(page).matchAll(/\b\d+\.\d+\.\d+\b/g)].map((m) => m[0]);
+for (const page of pages) {
+  if (HISTORICAL[page]) continue;
+  for (const v of new Set(versionsOn(page))) {
+    if (v === siteVersion || v === recordVersion || manifestVersions.has(v)) continue;
+    if (ALLOWED[page] && ALLOWED[page][v]) continue;
+    fail("version", page, `${v} is neither the site version (${siteVersion}) nor the release record (${recordVersion}) and is not a declared exception`);
+  }
+}
+// the record's own line must agree with site-version.txt
+if (recordVersion !== siteVersion) fail("version", "release-assets.txt", `record says ${recordVersion}, site-version.txt says ${siteVersion}`);
+
+// sizes: a "N.N MB" in prose must be a size we can point at
+const sizes = [];
+for (const line of read("release-assets.txt").split("\n")) {
+  if (!line || line.startsWith("#")) continue;
+  const f = line.split(/\s+/);
+  for (let i = 0; i < f.length; i++) if (/^\d+$/.test(f[i]) && Number(f[i]) > 100000) sizes.push(Number(f[i]));
+}
+for (const f of fs.readdirSync(path.join(ROOT, "download"))) {
+  const s = fs.statSync(path.join(ROOT, "download", f));
+  if (s.isFile() && s.size > 100000) sizes.push(s.size);
+}
+const knownMb = new Set(sizes.map((b) => (b / (1000 * 1000)).toFixed(1)));
+for (const page of SIZE_PAGES) {
+  for (const m of read(page).matchAll(/\b(\d+\.\d) MB\b/g)) {
+    if (!knownMb.has(m[1])) fail("size", page, `${m[1]} MB is not the size of any file this site serves (${[...knownMb].join(", ")} MB)`);
+  }
+}
+
+// ---- 3. a quoted description of a control must name the controls the page has
+const controlValues = (html, name) => new Set([...html.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map((m) => m[1]));
+const pageBuild = read("build.html");
+const quote = read("built-with/site-generator.txt");
+const qStart = quote.indexOf("fn page_build()");
+const qEnd = quote.indexOf("\n}\n", qStart);
+const quotedBuild = quote.slice(qStart, qEnd);
+const realTargets = controlValues(pageBuild, "build-target");
+const quotedTargets = new Set([...quotedBuild.matchAll(/name=\\"build-target\\" value=\\"([^"\\]+)\\"/g)].map((m) => m[1]));
+for (const t of realTargets) if (!quotedTargets.has(t)) fail("control", "built-with/site-generator.txt", `the build page offers "${t}" and the quoted page_build() does not`);
+for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-with/site-generator.txt", `the quoted page_build() offers "${t}" and the page does not`);
+
+// ---- 4. sentences that assert behaviour with nothing to point at, for judgement
+const PATTERNS = [
+  /is being moved/i, /does not run/i, /not running/i, /has not been tested/i,
+  /is tested/i, /not supported/i, /cannot\b/i, /withdrawn/i, /no longer/i,
+];
+const judgement = [];
+for (const page of pages) {
+  const text = read(page).replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const s of text.split(/(?<=[.!?])\s+/)) {
+    if (PATTERNS.some((p) => p.test(s))) judgement.push(`${page}: ${s.trim().slice(0, 160)}`);
+  }
+}
+
+console.log(`pages checked: ${pages.length}`);
+console.log(`versions allowed: site ${siteVersion}, record ${recordVersion}; sizes known: ${[...knownMb].sort().join(", ")} MB`);
+if (problems.length) {
+  console.log(`\nFAIL (${problems.length})`);
+  for (const p of problems) console.log("  " + p);
+} else {
+  console.log("\nPASS: links resolve, versions and sizes match the record, quoted controls match the page");
+}
+console.log(`\nfor judgement (${judgement.length} sentences assert behaviour with nothing to check against):`);
+for (const j of judgement.slice(0, 40)) console.log("  " + j);
+if (judgement.length > 40) console.log(`  ... and ${judgement.length - 40} more`);
+process.exit(problems.length ? 1 : 0);

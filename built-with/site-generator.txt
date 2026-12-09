@@ -35,7 +35,9 @@ let COMMIT = "e4d2be85"
 let PROMO = "promo"
 let PROMO_SECS = "13.5"
 let PROMO_FRAMES = "405"
-let PROMO_SRC = "models/film3d.avk"
+# the film the site serves is drawn by its own rig, not by models/film3d.avk, so no
+# source is named in the caption until a 3D master replaces it
+let PROMO_SRC = ""
 let PROMO_COMMIT = ""
 # where the audio track came from, in one sentence, and empty until the compiler
 # agent confirms it: the page must not guess about the sound
@@ -1051,10 +1053,10 @@ fn promo_block() -> str {
   b = b + "<source src=\"/media/promo-1080.mp4\" type=\"video/mp4\">\n"
   b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
   b = b + "</video>\n"
-  var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in " + NAME + " itself"
+  var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames at 1920x1080 and 24 fps, rendered frame by frame by a program written in " + NAME + " itself"
   if len(PROMO_SRC) > 0 { cap = cap + ": the frames come from <code>" + PROMO_SRC + "</code>" }
   if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
-  cap = cap + ", and ffmpeg only joins and encodes them. The figure in it is the model library's own: built from the primitives, rigged with fourteen joints and posed with its walk."
+  cap = cap + ", and ffmpeg only joins and encodes them. The figure in it is drawn by the film's own rig, from capsules the film shades itself, and posed by that rig."
   if len(PROMO_AUDIO) > 0 { cap = cap + " " + PROMO_AUDIO }
   cap = cap + " The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href=\"/media/promo-1080.mp4\" download>same film</a> can be downloaded at full size.</p>\n"
   b = b + cap
