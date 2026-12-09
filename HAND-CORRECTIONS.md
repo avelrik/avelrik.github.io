@@ -218,3 +218,11 @@ Three checks changed rather than being satisfied by hand:
 - `check-claims.mjs` needed 1.3.9 declared as a legal mention in four places where it is a true statement about the withdrawn archive or the model library's own banner, not a stale version. The first attempt at this added a second `download.html` key to the exception map, which silently dropped the 1.3.7 and 1.3.8 exceptions the same map already carried; the keys were merged instead.
 
 The download page's meta description also advertised "the source tarball with install.sh and its SHA-256", which the site stopped publishing. It now describes what the page actually offers.
+
+## 9 December 2026 - the Windows setup is 1.3.19, and 1.3.18 stays beside it
+
+1.3.18 was live for a few minutes and was superseded by 1.3.19 before anyone was told to install it. The new setup is at `/download/AvelrikSetup-1.3.19-c0ea5505.exe`, named with the first eight characters of its own SHA-256 rather than the eight the build machine chose, because a name that disagrees with the file is worse than a name with no suffix. The 1.3.18 file is still there: a page that swapped paths must not leave a link in someone's hand pointing at a 404.
+
+Same order as the last one: file committed and pushed alone (2b882c8), fetched back until the site served 19,711,800 bytes hashing to c0ea5505..., then the record, the stamping and the links.
+
+The title tag, the four social descriptions and the JSON-LD description were typed by hand and went stale on this bump, which is the third time a number on this page has been typed where it could be derived. They are under `scripts/stamp-pages.mjs` now.
