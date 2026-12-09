@@ -112,6 +112,24 @@ const quotedTargets = new Set([...quotedBuild.matchAll(/name=\\"build-target\\" 
 for (const t of realTargets) if (!quotedTargets.has(t)) fail("control", "built-with/site-generator.txt", `the build page offers "${t}" and the quoted page_build() does not`);
 for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-with/site-generator.txt", `the quoted page_build() offers "${t}" and the page does not`);
 
+// ---- 4. the withdrawn archive stays withdrawn
+// Two pages say the tarball earlier releases carried is gone and one says the
+// 1.3.9 archive is no longer published. That is checkable without a network: no
+// page may link an archive, and no archive may sit in the repo.
+for (const page of pages) {
+  const html = read(page);
+  for (const m of html.matchAll(/(?:href|src)="([^"]+\.(?:tgz|tar\.gz|zip))"/g)) {
+    fail("archive", page, `links an archive (${m[1]}) that the site says is withdrawn`);
+  }
+}
+for (const dir of [".", "download"]) {
+  const base = path.join(ROOT, dir);
+  if (!fs.existsSync(base)) continue;
+  for (const f of fs.readdirSync(base)) {
+    if (/\.(tgz|tar\.gz|zip)$/.test(f)) fail("archive", dir, `${f} is an archive in the repo, and the site says archives are withdrawn`);
+  }
+}
+
 // ---- 4. sentences that assert behaviour with nothing to point at, for judgement
 // Only sentences that make a claim about behaviour a visitor would act on.
 // "cannot" and "no longer" were in the first draft and turned the list into
