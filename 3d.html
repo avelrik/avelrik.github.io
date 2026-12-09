@@ -186,7 +186,7 @@ print(&quot;frame:&quot;, FRAME, frame_png(FRAME))
 <h2>The polygon budget</h2>
 <p><code>spec_box</code>, <code>spec_cyl</code>, <code>spec_sphere</code> and <code>spec_blade</code> describe a body without building it. <code>model_faces</code> counts it at four detail levels and <code>build_specs</code> builds the highest level that fits a target face count, so a model can be held to a budget instead of discovered to be too heavy later.</p>
 <h2>What it is not</h2>
-<p>Points and flat faces: triangles and quads, no normals, no texture coordinates, no materials. The .obj carries no shading of its own; the shading is computed when the model is drawn. Up close the figure's hair is a flat cap and its hands are blocky, and the release's own <code>docs/LIMITS.md</code> says so: <a href="/docs/limits.html">the limits</a>.</p>
+<p>Points and flat faces: triangles and quads, no normals, no texture coordinates, and no material in the .obj. The .obj carries no shading of its own; the shading is computed when the model is drawn. Up close the figure's hair is a flat cap and its hands are blocky, and the release's own <code>docs/LIMITS.md</code> says so: <a href="/docs/limits.html">the limits</a>.</p>
 <h2>The files themselves</h2>
 <p>Every model on this page was written by a program in this release, and these are the files those programs wrote, as they came out of them: <a href="/models/sword.obj">sword.obj</a> (6597 bytes), <a href="/models/tower.obj">tower.obj</a> (7190 bytes), and <a href="/models/walk.anim">walk.anim</a> (1853 bytes), the 24-frame walk the animation program writes. They are plain text: open one and the points and faces are numbers you can read.</p>
 

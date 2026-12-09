@@ -527,7 +527,7 @@ One call each. The typed ones re-ask up to three times until the answer parses.
 
 # Installing
 
-Windows 10/11 x64: run the setup (19.8 MB). It installs into %LOCALAPPDATA%\Avelrik with no administrator rights, appends that folder to the user PATH, and installs an uninstaller that takes the entry out again. It brings its own Node runtime (node.exe v20.18.1, win-x64) and an avelrik.cmd that calls it, so nothing has to be installed first. Uninstall an earlier Avelrik setup before this one. The installer itself has not been run on a Windows machine; the payload inside it was extracted, compared with the release tree and run.
+Windows 10/11 x64: run the setup (19.7 MB). It installs into %LOCALAPPDATA%\Avelrik with no administrator rights, appends that folder to the user PATH, and installs an uninstaller that takes the entry out again. It brings its own Node runtime (node.exe v20.18.1, win-x64) and an avelrik.cmd that calls it, so nothing has to be installed first. Uninstall an earlier Avelrik setup before this one. The installer itself has not been run on a Windows machine; the payload inside it was extracted, compared with the release tree and run.
 
 Without a system compiler, the js, wasm, web and c targets work. The native target needs one; the windows target needs a mingw-w64 cross compiler: `scripts/fetch-windows-toolchain.ps1` (Windows) or `.sh` (Linux) fetches it into `~/.avelrik/toolchains` on its own. Android needs the NDK, and the media built-ins need ffmpeg.
 
