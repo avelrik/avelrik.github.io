@@ -541,6 +541,13 @@ of memory, 120 frames, a canvas of 1600x1600 and 2,000,000 pixels, a 4 MB image,
 256 KB request body. 30 POST and 120 GET a minute per IP address, 240 a minute per
 instance.
 
+Memory is the ceiling a drawing program meets. A run gets 384 MB; a 1350-square frame
+is 5.5 MB of pixels before anything is drawn into it. The run that drew two of those and
+eight 176-square frames ended with ok:false and "out of memory: the program asked for
+more than 384 MB" and no printed output. Files the program had already written are still
+returned, so a program that writes a file and then draws keeps the file. On a machine
+there is no such ceiling; this one belongs to the service.
+
 Rules that save a failed run: faces count from 1. save_frame returns the first picture
 the program saved, and a drawing comes back as an image either way.
 video_from_frames needs a %d pattern in the name and does not work through this route.

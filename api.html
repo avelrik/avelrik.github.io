@@ -61,6 +61,8 @@
 <li>30 POST and 120 GET a minute from one IP address, 240 a minute per instance.</li>
 <li>No network inside the program, no files that outlive the run, no clock you can wait on.</li>
 </ul>
+<p><b>The memory ceiling is the one that catches a drawing program.</b> A run gets 384 MB. A 1350-square frame is 5.5 MB of pixels before anything is drawn into it, and the run that stopped here drew two of those and eight 176-square frames. It ended with <code>ok: false</code> and <code>out of memory: the program asked for more than 384 MB</code>, and no printed output came back. Files the program had already written are still returned: that run wrote its <code>.obj</code> before it drew, and the <code>.obj</code> came back with the hash it should have. The same program on a machine has no such ceiling - this one is the service's, not the language's.</p>
+
 <p>These are the service's own settings, not a promise from this page. They are what it enforced on 9 December 2026; they can change without notice, and this page does not poll them. Treat them as the shape of the limits, not a contract.</p>
 
 <h2>Four rules that save a failed run</h2>
