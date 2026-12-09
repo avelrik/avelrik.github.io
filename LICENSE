@@ -1,0 +1,29 @@
+Avelrik is proprietary software. Copyright (c) 2026 kode-hq. All rights reserved.
+
+This covers the Avelrik language, its compiler, its runtime, its documentation,
+its model library, and the contents of this repository.
+
+You may not copy, modify, merge, publish, distribute, sublicense, sell or make
+derivative works from any of it without written permission from kode-hq.
+
+You may:
+  - use the compiler to write programs, build 3D models and games, and run them
+  - use the model library in what you build
+  - sell what you build, and use it commercially. Your own programs and models
+    are yours, and kode-hq claims nothing in them
+  - read the documentation, and teach from it
+  - point other people at the download page, so they get their own copy
+
+The name Avelrik belongs to kode-hq. Do not put it, or a name close to it, on a
+copy, a fork, or a product that kode-hq did not make.
+
+Written permission means kode-hq saying yes in writing, before you do the thing
+you asked about.
+
+This software is provided as it is, without warranty of any kind, express or
+implied, including any warranty that it works, that it is fit for a particular
+purpose, or that it has no defects. kode-hq is not liable for any loss or damage
+that comes from using it, to the extent the law allows.
+
+The same terms in shorter form are on the site at
+https://avelrik.github.io/terms.html

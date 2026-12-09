@@ -16,7 +16,8 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
 * [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
 * [Install](https://avelrik.github.io/install.html): the Windows setup and what it needs.
-* [The film](https://avelrik.github.io/film.html): the promo film, every frame rendered by a program written in the language, with the 720p cut and the 1080p master.
+* [Terms](https://avelrik.github.io/terms.html): what you may do with Avelrik and what you may not, in plain words; the 1.3.9 archive carries MIT, later releases do not.
+* [The film](https://avelrik.github.io/film.html): the promo film, every frame rendered by a program written in the language, with the 1080p master.
 * [Built with Avelrik](https://avelrik.github.io/built-with.html): what has actually been built in the language, each claim named by file.
 * [Build a file](https://avelrik.github.io/build.html): write a program in the browser and download the page, JavaScript, C source or WebAssembly text it compiles to, with the file's SHA-256 shown.
 * [llms-full.txt](https://avelrik.github.io/llms-full.txt): this whole reference as plain text, no HTML.
