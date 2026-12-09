@@ -153,6 +153,7 @@ else
   else
     set -- $cur
     r_tgz=$2; r_exe=$5; r_exe_b=$6; r_exe_s=$7; r_bun=$8; r_bun_b=$9
+    r_app=${10}; r_app_b=${11}; r_app_s=${12}
     if [ "$r_tgz" != "-" ]; then
       echo "release-assets.txt still names an archive ($r_tgz); this site ships a setup and no archive"; bad=1
     fi
@@ -176,6 +177,33 @@ else
       echo "the v$v release does not serve $r_exe (404), though download.html links it"; bad=1
     else
       echo "could not fetch $rel/$r_exe"; neterr=1
+    fi
+
+    # ---- the Android app, when the record names one
+    #
+    # The app is served from the site rather than from a release, so its bytes are
+    # checked at the path the pages link, and the file must be in the repo for
+    # Pages to serve it at all.
+    if [ -n "$r_app" ] && [ "$r_app" != "-" ] && [ "${r_app#note=}" = "$r_app" ]; then
+      if [ ! -f "download/$r_app" ]; then
+        echo "download/$r_app is not in the repo, so the site cannot serve it"; bad=1
+      fi
+      page_app=$(grep -o '<code>AvelrikStudio\.apk</code>, [0-9][0-9]* bytes, SHA-256 <code>[0-9a-f]\{64\}</code>' download.html | head -1)
+      page_app_b=$(echo "$page_app" | grep -o ', [0-9][0-9]* bytes' | grep -o '[0-9][0-9]*')
+      page_app_s=$(echo "$page_app" | grep -o '[0-9a-f]\{64\}')
+      if [ -z "$page_app" ]; then echo "download.html does not carry the app's name, size and SHA-256 in one sentence"; bad=1; fi
+      if [ -n "$page_app_b" ] && [ "$page_app_b" != "$r_app_b" ]; then echo "download.html says $page_app_b bytes for the app, release-assets.txt says $r_app_b"; bad=1; fi
+      if [ -n "$page_app_s" ] && [ "$page_app_s" != "$r_app_s" ]; then echo "download.html carries an app SHA-256 that is not release-assets.txt's"; bad=1; fi
+      if ! grep -q "/download/$r_app" index.html; then echo "index.html has no button for /download/$r_app"; bad=1; fi
+      arc2=0; get "https://avelrik.github.io/download/$r_app?cb=$(date +%s)" "$tmp/$r_app" || arc2=$?
+      if [ "$arc2" = "0" ]; then
+        if [ "$(sum "$tmp/$r_app")" != "$r_app_s" ]; then echo "the site serves an app whose SHA-256 is $(sum "$tmp/$r_app"), not $r_app_s"; bad=1; fi
+        if [ "$(size "$tmp/$r_app")" != "$r_app_b" ]; then echo "the site serves $r_app at $(size "$tmp/$r_app") bytes, release-assets.txt says $r_app_b"; bad=1; fi
+      elif [ "$arc2" = "1" ]; then
+        echo "the site does not serve /download/$r_app (404), though the pages link it"; bad=1
+      else
+        echo "could not fetch https://avelrik.github.io/download/$r_app"; neterr=1
+      fi
     fi
 
     # ---- no compiler reaches a device any more
@@ -230,7 +258,7 @@ fi
 # to fall through and print the passing line over its own failure.
 if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
-echo "release check passed for $v: the setup asset matches the record and the pages, no archive is shipped, no compiler file is served"
+echo "release check passed for $v: the setup and the app match the record and the pages, no archive is shipped, no compiler file is served"
 if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${countfail:-0}" = "1" ]; then exit 1; fi
 if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi

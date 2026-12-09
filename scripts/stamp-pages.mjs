@@ -65,6 +65,9 @@ if (!exe || !exeBytes || !exeSha || exeSha === '-') {
   console.error('stamp: the ' + version + ' line is missing a setup name, a size or a hash');
   process.exit(2);
 }
+const app = line[9] && !line[9].startsWith('note=') && line[9] !== '-' ? line[9] : null;
+const appBytes = app ? line[10] : null;
+const appSha = app && line[11] && line[11] !== '-' ? line[11] : null;
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
@@ -103,6 +106,10 @@ const RULES = [
     '$1' + exeBytes + ' bytes, SHA-256 <code>' + exeSha + '</code>', ['download.html']],
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
+  ...(app ? [
+    [/(AvelrikStudio\.apk<\/a><small>)[0-9.]+ MB/g, '$1' + (Number(appBytes) / 1e6).toFixed(1) + ' MB', ['index.html', 'download.html']],
+    [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
+  ] : []),
 ];
 
 // The tarball rules exist only for a release that still publishes an archive.
@@ -159,6 +166,13 @@ const MUST = [
   ['install.html', exeBytes, 'the setup size'],
   ['install.html', exeSha, 'the setup SHA-256'],
 ];
+if (app) {
+  MUST.push(
+    ['download.html', app, 'the app name'],
+    ['download.html', appBytes + ' bytes', 'the app size'],
+    ['download.html', appSha, 'the app SHA-256'],
+  );
+}
 if (hasTgz) {
   MUST.push(
     ['download.html', tgz, 'the tarball name'],
