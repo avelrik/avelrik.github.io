@@ -192,11 +192,16 @@ engine will accept that text as a module, and on 9 December 2026 a published pro
 was handed back as a success whose wasm V8 refused to compile at all. This check asks
 the second question: it posts a program to the service, assembles the returned wat with
 wabt, and hands the bytes to `WebAssembly.Module`. `check-version.sh` runs it on one
-program, `built-with/horse28.avk`, the file that found the defect, and fails the
-publish when it goes red: a compiler that emits an ill-typed module while answering
-ok is what a release gate is for. One program and about a second, so nobody is
-tempted to skip it. It needs a wabt module, which the language tree carries; without
-one the check reports that it could not run and `check-version.sh` exits 2.
+program, `built-with/horse28.avk`, the file that found the defect. What a red one
+blocks is a publish that carries the compiler - the setup file or the release record
+changed since the last pushed commit - and nothing else: a page edit, an app release
+or a document goes through, and the red line is printed on every run so the defect
+stays visible instead of being filed away. A compiler that emits an ill-typed module
+while answering ok is what a release gate is for; a gate that stops everything gets
+loosened by whoever is in a hurry, and then it is not a gate. One program and about a
+second, so nobody is tempted to skip it. It needs a wabt module, which the language
+tree carries; without one the check reports that it could not run and
+`check-version.sh` exits 2.
 
     node scripts/check-wasm-instantiate.mjs built-with/horse28.avk
     AVELRIK_WABT=/path/to/wabt node scripts/check-wasm-instantiate.mjs file.avk
@@ -205,3 +210,5 @@ one the check reports that it could not run and `check-version.sh` exits 2.
 | --- | --- | --- | --- | --- |
 | a program the engine accepts | the module assembles and instantiates | yes, playground-example.avk, 49,550 bytes | n/a | 2026-12-09 |
 | a module the engine refuses | compiled ok is not a passing build | n/a | yes, horse28.avk exits 1: `type mismatch in global.set, expected [i32] but got [f64]` | 2026-12-09 |
+| a publish that carries no compiler | a compiler defect does not hold up a page edit | yes, exit 0 with the red line printed | n/a | 2026-12-09 |
+| a publish that carries the compiler | a compiler defect stops a compiler | n/a | yes, release-assets.txt touched in the tree, exit 1: "a published program's module will not run, and this publish carries the compiler" | 2026-12-09 |

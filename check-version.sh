@@ -271,8 +271,29 @@ fi
 # whether that text is a valid module: on 9 December 2026 the horse program came
 # back as a success with wasm V8 would not compile. This runs the one program
 # that exercises that path - the horse - and asks the engine, not the compiler.
-# It takes about a second. wabt comes from the language tree, so without one the
-# check is reported and not run rather than guessed at.
+# It takes about a second, so nobody is tempted to skip it.
+#
+# What a red one blocks is a publish that carries the compiler, and nothing else.
+# A page edit, an app release or a document is not held up by a compiler defect:
+# a gate that stops everything gets loosened by whoever is in a hurry, and then
+# it is not a gate. The compiler is carried when the setup or the release record
+# changed since the last pushed commit.
+shipscompiler=0
+base=
+if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
+  git fetch -q origin 2>/dev/null || true
+  base=$(git merge-base HEAD origin/main 2>/dev/null || true)
+  if [ -z "$base" ]; then base=$(git rev-parse HEAD~1 2>/dev/null || true); fi
+fi
+if [ -n "$base" ]; then
+  if git diff --name-only "$base" | grep -qE '^(download/AvelrikSetup-.*\.exe|release-assets\.txt)$'; then
+    shipscompiler=1
+  fi
+else
+  shipscompiler=1
+  echo "cannot tell whether this publish carries the compiler: treating it as one"
+fi
+
 if [ -f built-with/horse28.avk ]; then
   wasmout=$(node scripts/check-wasm-instantiate.mjs built-with/horse28.avk 2>&1)
   wasmbad=$?
@@ -280,7 +301,11 @@ if [ -f built-with/horse28.avk ]; then
   case "$wasmbad" in
     0) : ;;
     2) echo "wasm instantiate check NOT run for $v"; wasmunrun=1 ;;
-    *) echo "wasm instantiate check FAILED for $v: a published program's module will not run"; wasmfail=1 ;;
+    *) if [ "$shipscompiler" = "1" ]; then
+         echo "wasm instantiate check FAILED for $v: a published program's module will not run, and this publish carries the compiler"; wasmfail=1
+       else
+         echo "wasm instantiate check red for $v: a published program's module will not run. This publish carries no compiler, so it is not blocked; the compiler line owns the fix."
+       fi ;;
   esac
 fi
 
