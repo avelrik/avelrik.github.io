@@ -122,6 +122,9 @@ for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-w
 for (const page of pages) {
   const html = read(page);
   for (const m of html.matchAll(/(?:href|src)="([^"]+\.(?:tgz|tar\.gz|zip))"/g)) {
+    // The examples zip is not a source archive: it holds six example programs
+    // and a START.txt, and the site says so in the same sentence that links it.
+    if (m[1] === "/download/avelrik-examples.zip") continue;
     fail("archive", page, `links an archive (${m[1]}) that the site says is withdrawn`);
   }
 }
@@ -129,6 +132,7 @@ for (const dir of [".", "download"]) {
   const base = path.join(ROOT, dir);
   if (!fs.existsSync(base)) continue;
   for (const f of fs.readdirSync(base)) {
+    if (f === "avelrik-examples.zip") continue;
     if (/\.(tgz|tar\.gz|zip)$/.test(f)) fail("archive", dir, `${f} is an archive in the repo, and the site says archives are withdrawn`);
   }
 }
