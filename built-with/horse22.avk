@@ -1,0 +1,284 @@
+# horse22: barrel smoothed - widest at the girth, narrower at the shoulder and the hip
+# horse20 was: neck carried up, head steeper
+# horse19 was: a cheek behind the poll - wide, with all its mass below the axis
+# horse18 was: tail given thickness (0.042/0.052 not 0.030/0.045) and a downward curve
+# horse17 was: belly raised 0.08-0.10, barrel shallower, legs longer to the ground
+# horse16 was: legs with a knee and a hock
+# horse15 was: neck shortened (poll 1.30 -> 1.18) and thickened (width 0.14 -> 0.19 at the base)
+# horse12 was: head profile measured off his picture
+# horse10 was: the head is its own run of stations on its own axis, bridged into the neck's last ring
+# horse9 was: horse7 with the head's sections square to the head's own axis (-47 deg) instead of Gemini's per-station pitches horse6 with the neck shallower under the throat (0.40 -> 0.30 at the base) their body and neck stations and pitch, my head widths, face shortened to 0.32, loft with a shoulder, a hip, a neck crest and a tail in the chain.
+# 16 stations, K = 10, one continuous skin; limbs and ears bridged into holes.
+use model
+use nativefile
+
+let K: int = 10
+
+let SX: [float] = [-0.24, -0.16, -0.05, 0.00, 0.06, 0.34, 0.66, 0.86, 0.98, 1.08, 1.18]
+let ST: [float] = [ 0.28,  0.55,  0.80, 0.94, 1.01, 0.93, 1.00, 1.00, 0.98, 1.12, 1.24, 1.20, 1.16, 1.02, 0.92]
+let SB: [float] = [ 0.22,  0.47,  0.66, 0.60, 0.50, 0.45, 0.52, 0.54, 0.68, 0.86, 1.04, 0.96, 0.94, 0.86, 0.82]
+let SRX: [float] = [0.042, 0.052, 0.085, 0.135, 0.180, 0.170, 0.200, 0.180, 0.150, 0.125, 0.095, 0.098, 0.082, 0.058, 0.042]
+let PITCH: [float] = [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 25.0, 42.0, 45.0]
+
+var verts: [V3] = []
+var faces: [[int]] = []
+
+fn sk_tan(i: int) -> V3 {
+  var a: int = i - 1
+  var b: int = i + 1
+  if a < 0 { a = 0 }
+  if b > len(SX) - 1 { b = len(SX) - 1 }
+  return sv_norm(v3(SX[b] - SX[a], 0.0, (ST[b] + SB[b]) * 0.5 - (ST[a] + SB[a]) * 0.5))
+}
+
+fn sk_ring(c: V3, f: V3, rx: float, ru: float, rd: float, pd: float) -> [V3] {
+  let fwv: V3 = sv_norm(f)
+  var u: V3 = sv_cross(fwv, v3(0.0, 0.0, 1.0))
+  if sv_len(u) < 1e-6 { u = v3(0.0, 1.0, 0.0) }
+  u = sv_norm(u)
+  var v: V3 = sv_norm(sv_cross(u, fwv))
+  if pd < 900.0 {
+    let p: float = 3.14159265 * pd / 180.0
+    u = v3(0.0, 1.0, 0.0)
+    v = v3(0.0 - sin(p), 0.0, cos(p))
+  }
+  var out: [V3] = []
+  var k: int = 0
+  while k < K {
+    let a: float = 6.283185307 * float(k) / float(K)
+    var rr: float = rd
+    if cos(a) >= 0.0 { rr = ru }
+    push(out, sv_add(c, sv_add(sv_mul(u, rx * sin(a)), sv_mul(v, rr * cos(a)))))
+    k = k + 1
+  }
+  return out
+}
+
+var si: int = 0
+while si < len(SX) {
+  let cz: float = (ST[si] + SB[si]) * 0.5
+  for q in sk_ring(v3(SX[si], 0.0, cz), sk_tan(si), SRX[si], ST[si] - cz, cz - SB[si], PITCH[si]) { push(verts, q) }
+  si = si + 1
+}
+
+fn sk_hole(i: int, k: int) -> bool {
+  var hit: bool = false
+  if i == 4 {
+    if k == 1 or k == 2 { hit = true }
+    if k == 7 or k == 8 { hit = true }
+  }
+  if i == 6 {
+    if k == 1 or k == 2 { hit = true }
+    if k == 7 or k == 8 { hit = true }
+  }
+  return hit
+}
+
+var i2: int = 0
+while i2 < len(SX) - 1 {
+  var k2: int = 0
+  while k2 < K {
+    if not sk_hole(i2, k2) {
+      let kn: int = (k2 + 1) % K
+      push(faces, [i2 * K + k2, i2 * K + kn, (i2 + 1) * K + kn, (i2 + 1) * K + k2])
+    }
+    k2 = k2 + 1
+  }
+  i2 = i2 + 1
+}
+
+# --- the head: its own run of stations on its own axis, bridged into the neck's last ring
+let hpoll: V3 = v3(1.18, 0.0, 1.17)
+let hmuz: V3 = v3(1.396, 0.0, 0.850)
+let hax: V3 = sv_norm(v3(hmuz.x - hpoll.x, 0.0, hmuz.z - hpoll.z))
+let hup: V3 = v3(0.0 - hax.z, 0.0, hax.x)
+fn hd_ring(t: float, rx: float, ru: float, rd: float) -> [V3] {
+  let c: V3 = v3(hpoll.x + hax.x * t, 0.0, hpoll.z + hax.z * t)
+  var out: [V3] = []
+  var k: int = 0
+  while k < K {
+    let a: float = 6.283185307 * float(k) / float(K)
+    var rr: float = rd
+    if cos(a) >= 0.0 { rr = ru }
+    push(out, sv_add(c, sv_add(v3(0.0, rx * sin(a), 0.0), sv_mul(hup, rr * cos(a)))))
+    k = k + 1
+  }
+  return out
+}
+let hbase: int = len(verts)
+for q in hd_ring(0.020, 0.095, 0.018, 0.130) { push(verts, q) }
+for q in hd_ring(0.090, 0.055, 0.030, 0.045) { push(verts, q) }
+for q in hd_ring(0.170, 0.070, 0.045, 0.070) { push(verts, q) }
+for q in hd_ring(0.260, 0.062, 0.040, 0.065) { push(verts, q) }
+for q in hd_ring(0.330, 0.052, 0.035, 0.055) { push(verts, q) }
+for q in hd_ring(0.386, 0.045, 0.030, 0.048) { push(verts, q) }
+let nb: int = (len(SX) - 1) * K
+var bk: int = 0
+while bk < K {
+  if bk != 1 and bk != 8 {
+    let bn: int = (bk + 1) % K
+    push(faces, [nb + bk, nb + bn, hbase + bn, hbase + bk])
+  }
+  bk = bk + 1
+}
+var hj: int = 0
+while hj < 5 {
+  var hk: int = 0
+  while hk < K {
+    let hn: int = (hk + 1) % K
+    push(faces, [hbase + hj * K + hk, hbase + hj * K + hn, hbase + (hj + 1) * K + hn, hbase + (hj + 1) * K + hk])
+    hk = hk + 1
+  }
+  hj = hj + 1
+}
+
+fn sk_hex(cx: float, cy: float, z: float, r: float) -> [V3] {
+  var out: [V3] = []
+  var k: int = 0
+  while k < 6 {
+    let a: float = 6.283185307 * float(k) / 6.0 + 0.5235988
+    push(out, v3(cx + r * cos(a), cy + r * sin(a), z))
+    k = k + 1
+  }
+  return out
+}
+
+fn sk_leg(i: int, ks: int, cx: float, cy: float, dxs: [float], zs: [float], rs: [float]) -> int {
+  let lp: [int] = [i * K + ks, i * K + ks + 1, i * K + ks + 2,
+                   (i + 1) * K + ks + 2, (i + 1) * K + ks + 1, (i + 1) * K + ks]
+  var prev: [int] = lp
+  var j: int = 0
+  while j < len(zs) {
+    var cur: [int] = []
+    for q in sk_hex(cx + dxs[j], cy, zs[j], rs[j]) {
+      push(verts, q)
+      push(cur, len(verts) - 1)
+    }
+    var e: int = 0
+    while e < 6 {
+      let en: int = (e + 1) % 6
+      push(faces, [prev[e], prev[en], cur[en], cur[e]])
+      e = e + 1
+    }
+    prev = cur
+    j = j + 1
+  }
+  let last: int = len(verts) - 6
+  var sc: V3 = v3(0.0, 0.0, 0.0)
+  var m: int = 0
+  while m < 6 { sc = sv_add(sc, verts[last + m]); m = m + 1 }
+  push(verts, sv_mul(sc, 1.0 / 6.0))
+  let ci: int = len(verts) - 1
+  var t: int = 0
+  while t < 6 {
+    push(faces, [ci, last + t, last + (t + 1) % 6])
+    t = t + 1
+  }
+  return 0
+}
+
+fn sk_ear(i: int, ks: int, h: float, tilt: float) -> int {
+  let lp: [int] = [i * K + ks, i * K + ks + 1, (i + 1) * K + ks + 1, (i + 1) * K + ks]
+  var bc: V3 = v3(0.0, 0.0, 0.0)
+  for q in lp { bc = sv_add(bc, verts[q]) }
+  bc = sv_mul(bc, 0.25)
+  let midc: V3 = sv_add(bc, v3(tilt * 0.5, 0.0, h * 0.5))
+  var mid: [int] = []
+  var e: int = 0
+  while e < 4 {
+    let dir: V3 = sv_sub(verts[lp[e]], bc)
+    push(verts, sv_add(midc, sv_mul(dir, 0.5)))
+    push(mid, len(verts) - 1)
+    e = e + 1
+  }
+  var e2: int = 0
+  while e2 < 4 {
+    let en: int = (e2 + 1) % 4
+    push(faces, [lp[e2], lp[en], mid[en], mid[e2]])
+    e2 = e2 + 1
+  }
+  push(verts, sv_add(bc, v3(tilt, 0.0, h)))
+  let ti: int = len(verts) - 1
+  var e3: int = 0
+  while e3 < 4 {
+    push(faces, [mid[e3], mid[(e3 + 1) % 4], ti])
+    e3 = e3 + 1
+  }
+  return 0
+}
+
+# front legs: straight down from the shoulder; hind legs: hock kicked back 0.08
+let zsF: [float] = [0.40, 0.24, 0.17, 0.07, 0.035, 0.00]
+let rsF: [float] = [0.062, 0.048, 0.038, 0.030, 0.036, 0.040]
+let dxF: [float] = [0.0, 0.0, 0.006, 0.006, 0.010, 0.010]
+let zsH: [float] = [0.40, 0.26, 0.17, 0.07, 0.035, 0.00]
+let rsH: [float] = [0.070, 0.055, 0.040, 0.032, 0.038, 0.042]
+let dxH: [float] = [-0.02, -0.04, -0.09, -0.06, -0.05, -0.04]
+
+let f1: int = sk_leg(6, 1, 0.84, 0.075, dxF, zsF, rsF)
+let f2: int = sk_leg(6, 7, 0.84, -0.075, dxF, zsF, rsF)
+let h1: int = sk_leg(4, 1, 0.10, 0.105, dxH, zsH, rsH)
+let h2: int = sk_leg(4, 7, 0.10, -0.105, dxH, zsH, rsH)
+let e1: int = sk_ear(10, 1, 0.11, 0.02)
+let e2: int = sk_ear(10, 8, 0.11, 0.02)
+
+fn sk_cap(base: int, flip: bool) -> int {
+  var c: V3 = v3(0.0, 0.0, 0.0)
+  var m: int = 0
+  while m < K { c = sv_add(c, verts[base + m]); m = m + 1 }
+  push(verts, sv_mul(c, 1.0 / float(K)))
+  let ci: int = len(verts) - 1
+  var t: int = 0
+  while t < K {
+    let a: int = base + t
+    let b: int = base + (t + 1) % K
+    if flip { push(faces, [ci, b, a]) } else { push(faces, [ci, a, b]) }
+    t = t + 1
+  }
+  return 0
+}
+
+let cA: int = sk_cap(hbase + 5 * K, false)
+let cB: int = sk_cap(0, true)
+
+var ff: [[int]] = []
+for f in faces {
+  var g: [int] = []
+  for i in f { push(g, i + 1) }
+  push(ff, g)
+}
+let mm: Mesh = mesh_new(verts, ff)
+print("verts " + str(len(mm.verts)) + " faces " + str(len(mm.faces)))
+print("obj " + str(obj_write("/downloads/horse22.obj", mm)))
+
+let ctr3: V3 = mesh_centre(mm)
+let key3: V3 = norm3(-0.55, 0.55, 0.62)
+let fill3: V3 = norm3(0.70, 0.10, -0.60)
+let nt: [int] = [0, 0, 0]
+let dist3: float = 4.30
+let radq: float = 3.14159265 * 60.0 / 180.0
+let dq: V3 = norm3(sin(radq), cos(radq), 0.34)
+let eq: V3 = v3(ctr3.x + dq.x * dist3, ctr3.y + dq.y * dist3, ctr3.z + dq.z * dist3)
+let cq: Cam = make_cam(eq, ctr3, v3(0.0, 0.0, 1.0))
+paint_studio(640, 640)
+clear_frame(640, 640, 20, 20, 24)
+draw_model(mm, cq, focal_for(640, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
+print("quarter " + str(frame_png("/downloads/h22_quarter.png")))
+# the card: 176 px, coloured, on the card background
+paint_studio(176, 176)
+clear_frame(176, 176, 34, 34, 36)
+draw_model(mm, cq, focal_for(176, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
+print("card " + str(frame_png("/downloads/h22_card.png")))
+# silhouettes for the instrument
+var yaws: [float] = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0]
+var yi: int = 0
+while yi < len(yaws) {
+  let rad: float = 3.14159265 * yaws[yi] / 180.0
+  let dy: V3 = norm3(sin(rad), cos(rad), 0.34)
+  let ey: V3 = v3(ctr3.x + dy.x * dist3, ctr3.y + dy.y * dist3, ctr3.z + dy.z * dist3)
+  let cy: Cam = make_cam(ey, ctr3, v3(0.0, 0.0, 1.0))
+  clear_frame(176, 176, 255, 255, 255)
+  draw_model(mm, cy, focal_for(176, 30.0), key3, fill3, 0, 0, 0, nt, 0.0)
+  print("sil " + str(yi) + " " + str(frame_png("/downloads/h22_" + str(yi) + ".png")))
+  yi = yi + 1
+}
