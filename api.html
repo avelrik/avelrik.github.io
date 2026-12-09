@@ -57,7 +57,8 @@
 <h2>What it will not do</h2>
 <ul>
 <li>64 KB of source, 30 seconds of running, 64 KB of printed output.</li>
-<li>384 MB of memory, 120 frames, a canvas of 1600 by 1600 and 2,000,000 pixels, a 4 MB image, a 256 KB request body.</li>
+<li>384 MB of memory, 120 frames, a canvas of 1600 by 1600 and 2,000,000 pixels, a 256 KB request body.</li>
+<li>An image the program makes can be 3 MiB. A file it writes can be 4 MiB, a run may write eight of them, and they are kept for 15 minutes.</li>
 <li>30 POST and 120 GET a minute from one IP address, 240 a minute per instance.</li>
 <li>No network inside the program, no files that outlive the run, no clock you can wait on.</li>
 </ul>

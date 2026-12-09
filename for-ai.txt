@@ -537,9 +537,10 @@ POST /run with {"code": "<program>"} answers the same JSON as GET without &forma
 POST /save with the same body answers id, url, png_url.
 
 Limits, from /health: 64 KB of source, 30 s of running, 64 KB of printed output, 384 MB
-of memory, 120 frames, a canvas of 1600x1600 and 2,000,000 pixels, a 4 MB image, a
-256 KB request body. 30 POST and 120 GET a minute per IP address, 240 a minute per
-instance.
+of memory, 120 frames, a canvas of 1600x1600 and 2,000,000 pixels, a 256 KB request
+body. An image the program makes can be 3 MiB; a file it writes can be 4 MiB, a run
+may write eight of them, and they are kept for 15 minutes. 30 POST and 120 GET a
+minute per IP address, 240 a minute per instance.
 
 Memory is the ceiling a drawing program meets. A run gets 384 MB; a 1350-square frame
 is 5.5 MB of pixels before anything is drawn into it. The run that drew two of those and

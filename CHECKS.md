@@ -184,3 +184,21 @@ Four branches, all made to fail on purpose on 9 December 2026:
 
 The green path runs on every release check against the tarball's own
 `lib/models`, so a page that drifts from the library fails the release check.
+
+## scripts/check-wasm-instantiate.mjs
+
+`/compile` answers ok when the compiler produced text. It does not answer whether the
+engine will accept that text as a module, and on 9 December 2026 a published program
+was handed back as a success whose wasm V8 refused to compile at all. This check asks
+the second question: it posts a program to the service, assembles the returned wat with
+wabt, and hands the bytes to `WebAssembly.Module`. It is not part of `check-version.sh`
+- the owner decides whether a compiler defect should stop a publish - and it needs a
+wabt module, which the language tree carries.
+
+    node scripts/check-wasm-instantiate.mjs built-with/horse28.avk
+    AVELRIK_WABT=/path/to/wabt node scripts/check-wasm-instantiate.mjs file.avk
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| a program the engine accepts | the module assembles and instantiates | yes, playground-example.avk, 49,550 bytes | n/a | 2026-12-09 |
+| a module the engine refuses | compiled ok is not a passing build | n/a | yes, horse28.avk exits 1: `type mismatch in global.set, expected [i32] but got [f64]` | 2026-12-09 |

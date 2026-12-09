@@ -1,0 +1,89 @@
+// Ask the run service to compile a program to wasm, then hand the module to the
+// engine. /compile answers ok when the compiler produced text; it says nothing
+// about whether the engine will accept that text as a module. This check answers
+// the second question, because a program nobody can run is not a passing build.
+//
+//   node scripts/check-wasm-instantiate.mjs built-with/horse28.avk
+//   AVELRIK_WABT=/path/to/wabt node scripts/check-wasm-instantiate.mjs file.avk
+//
+// Exit 0 every program's module instantiates, 1 one did not, 2 the check could
+// not run (no wabt, no network, or the service refused to compile).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const SERVICE = process.env.AVELRIK_RUN || 'https://avelrik-run.vercel.app';
+
+function loadWabt() {
+  const tries = [
+    process.env.AVELRIK_WABT,
+    'wabt',
+    '/tmp/rel137/node_modules/wabt',
+    '/tmp/av135/avelrik-1.3.5/node_modules/wabt',
+  ].filter(Boolean);
+  for (const t of tries) {
+    try {
+      return require(t);
+    } catch {}
+  }
+  return null;
+}
+
+const files = process.argv.slice(2);
+if (!files.length) {
+  console.error('usage: node scripts/check-wasm-instantiate.mjs <program.avk> [...]');
+  process.exit(2);
+}
+let wabt = loadWabt();
+if (typeof wabt === 'function') wabt = await wabt();
+if (!wabt || typeof wabt.parseWat !== 'function') {
+  console.error('cannot run: no wabt. Set AVELRIK_WABT to a wabt module directory.');
+  process.exit(2);
+}
+
+let failed = 0;
+for (const file of files) {
+  const code = fs.readFileSync(file, 'utf8');
+  let res;
+  try {
+    const r = await fetch(SERVICE + '/compile', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, target: 'wasm' }),
+    });
+    res = await r.json();
+  } catch (e) {
+    console.error(`${file}: cannot run: the service did not answer (${e.message})`);
+    process.exit(2);
+  }
+  if (!res.ok) {
+    console.log(`${file}: the compiler refused it: ${res.error}`);
+    failed++;
+    continue;
+  }
+  const wat = res.output || '';
+  let binary;
+  try {
+    const mod = wabt.parseWat(path.basename(file) + '.wat', wat);
+    mod.resolveNames();
+    mod.validate();
+    binary = mod.toBinary({}).buffer;
+  } catch (e) {
+    console.log(`${file}: the wat does not assemble: ${e.message}`);
+    failed++;
+    continue;
+  }
+  try {
+    new WebAssembly.Module(binary);
+  } catch (e) {
+    console.log(`${file}: compiled ok, and the engine will not take it: ${e.message}`);
+    console.log(`  ${binary.byteLength} bytes of wasm, compiler sha256 ${res.sha256}`);
+    failed++;
+    continue;
+  }
+  console.log(`${file}: ok, ${binary.byteLength} bytes of wasm the engine accepts`);
+}
+
+process.exit(failed ? 1 : 0);
