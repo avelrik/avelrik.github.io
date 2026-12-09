@@ -226,3 +226,17 @@ The download page's meta description also advertised "the source tarball with in
 Same order as the last one: file committed and pushed alone (2b882c8), fetched back until the site served 19,711,800 bytes hashing to c0ea5505..., then the record, the stamping and the links.
 
 The title tag, the four social descriptions and the JSON-LD description were typed by hand and went stale on this bump, which is the third time a number on this page has been typed where it could be derived. They are under `scripts/stamp-pages.mjs` now.
+
+## 9 December 2026 - the published horse program did not run on its own
+
+`built-with/horse22.avk` was published as it came out of the factory, where `model.avk` is concatenated into the program before it runs, so the `use` lines a standalone file needs were already satisfied by the build. The file itself named only `use model` and `use nativefile` and called the vector helpers that live in `lib/shape.avk`. A reader who downloaded it from the page and ran it got `unknown function 'sv_norm'` and nothing else: the first thing they would try is the thing that failed. The .obj, the byte counts and the picture were all real; only the program was not runnable.
+
+The fix is one line, `use shape`, after `use model`. The revision log at the top was trimmed at the same time to a description of what the program does, since it referred to the machine it was written on and to a picture nobody can see.
+
+Both halves were then checked against the 1.3.19 release rather than against the working copy:
+
+- the version published before the fix, run through the release, fails with `line 89: unknown function 'sv_norm'`;
+- the version now served (9,213 bytes, sha256 9050061d...) run through the release prints `verts 330 faces 354` and writes `horse22.obj`, 15,472 bytes, sha256 d034d467..., which is byte-identical to the copy committed beside it;
+- the .obj was then measured rather than described: 330 vertices, 354 faces, 682 edges each shared by exactly two faces, one connected shell, so the page's "one watertight shell" is a checked statement and not the program's own comment copied onto the page.
+
+The rule this leaves: a page that says a program builds a picture is making a claim about a run, and it can only be written by someone who ran the published file. Compiling is not running, and the file in the factory is not the file on the page.
