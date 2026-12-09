@@ -89,6 +89,10 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
   font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 #play-code:focus,#build-code:focus{outline:2px solid var(--accent);outline-offset:1px}
 .play-status{color:var(--muted);font-size:13.5px}
+.play-status.busy{color:var(--accent)}
+.play-status.bad{color:#a4321f}
+.btn[disabled]{opacity:.5;cursor:default;filter:none}
+.btn[disabled]:hover{filter:none}
 #play-out{margin-top:2px}
 #play-out.bad{background:#3a1420;color:#ffd9e0;border:1px solid #7a2338}
 .play-stage{display:block;width:100%;height:360px;border:1px solid var(--line);
