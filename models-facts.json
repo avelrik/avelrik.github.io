@@ -1,5 +1,5 @@
 {
-  "source": "avelrik-1.3.8 lib/models",
+  "source": "avelrik-1.3.9 lib/models",
   "measured_from": "families.txt (which builder is in which family) and variants.txt (the per-family summary and the variant blocks)",
   "builders": 507,
   "shapes": 500,

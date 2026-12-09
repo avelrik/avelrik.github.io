@@ -70,6 +70,13 @@ const RULES = [
   // the button that says what it downloads
   [/(Download\s+)\d+\.\d+\.\d+(<small>)/g, '$1' + version + '$2', ['index.html']],
 
+  // the release tag inside an asset URL: it must be the release that owns the
+  // file, and for the current assets that is this version. Scoped to the same
+  // pages as the names, so historical links in changelog.html are untouched.
+  [/(releases\/download\/)v\d+\.\d+\.\d+(\/(?:avelrik-|AvelrikSetup-|compiler-bundle-))/g, '$1v' + version + '$2', null],
+  // the machine-readable claim about which version this is
+  [/("softwareVersion":")[0-9]+\.[0-9]+\.[0-9]+(")/g, '$1' + version + '$2', null],
+
   // the sizes, each in the sentence that carries it
   [/(Download\s+\d+\.\d+\.\d+<small>)\d+\.\d+ MB tarball/g, '$1' + mb + ' MB tarball', ['index.html']],
   [/(Windows setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['index.html']],
