@@ -56,6 +56,7 @@ const ALLOWED = {
   "download.html": {
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
+    "1.3.9": "the withdrawn archive this page describes",
   },
   "install.html": {
     "1.3.7": "the --target windows --gui failure note",
@@ -66,6 +67,8 @@ const ALLOWED = {
   "shelf.html": { "1.3.8": "the release the builder counts were taken from" },
   "docs/limits.html": { "1.1.0": "the release the limits were measured on" },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
+  "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
+  "docs/3d.html": { "1.3.9": "the banner the model library reports about itself" },
 };
 // Only the pages that quote a size of something this site serves. Other pages
 // measure things that are not files here (a frame, an .obj a visitor holds).

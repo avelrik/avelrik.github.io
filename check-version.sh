@@ -165,18 +165,24 @@ else
     if [ "$page_exe" != "$r_exe" ]; then echo "release-assets.txt names $r_exe, download.html names $page_exe"; bad=1; fi
     if [ -n "$page_exe_b" ] && [ "$page_exe_b" != "$r_exe_b" ]; then echo "download.html says $page_exe_b bytes for the setup, release-assets.txt says $r_exe_b"; bad=1; fi
     if [ -n "$page_exe_s" ] && [ "$page_exe_s" != "$r_exe_s" ]; then echo "download.html carries a setup SHA-256 that is not release-assets.txt's"; bad=1; fi
-    rrc=0; get "$rel/$r_exe" "$tmp/$r_exe" || rrc=$?
+    # The setup is served from the site at /download/ rather than from a release
+    # asset, so it is checked the way the app is: present in the repo, and the
+    # bytes the site hands back are the bytes the record names.
+    if [ ! -f "download/$r_exe" ]; then
+      echo "download/$r_exe is not in the repo, so the site cannot serve it"; bad=1
+    fi
+    rrc=0; get "https://avelrik.github.io/download/$r_exe?cb=$(date +%s)" "$tmp/$r_exe" || rrc=$?
     if [ "$rrc" = "0" ]; then
       if [ "$(sum "$tmp/$r_exe")" != "$r_exe_s" ]; then
-        echo "the release serves a setup whose SHA-256 is $(sum "$tmp/$r_exe"), not $r_exe_s"; bad=1
+        echo "the site serves a setup whose SHA-256 is $(sum "$tmp/$r_exe"), not $r_exe_s"; bad=1
       fi
       if [ "$(size "$tmp/$r_exe")" != "$r_exe_b" ]; then
-        echo "the release serves $r_exe at $(size "$tmp/$r_exe") bytes, release-assets.txt says $r_exe_b"; bad=1
+        echo "the site serves $r_exe at $(size "$tmp/$r_exe") bytes, release-assets.txt says $r_exe_b"; bad=1
       fi
     elif [ "$rrc" = "1" ]; then
-      echo "the v$v release does not serve $r_exe (404), though download.html links it"; bad=1
+      echo "the site does not serve /download/$r_exe (404), though the pages link it"; bad=1
     else
-      echo "could not fetch $rel/$r_exe"; neterr=1
+      echo "could not fetch https://avelrik.github.io/download/$r_exe"; neterr=1
     fi
 
     # ---- the Android app, when the record names one
@@ -233,7 +239,14 @@ else
       case " $listed " in *" $r_exe "*) : ;; *) echo "the v$v release does not list $r_exe, which download.html links"; bad=1 ;; esac
       case " $listed " in *" compiler-bundle"*) echo "the v$v release still lists a compiler bundle"; bad=1 ;; esac
     elif [ "$arc" = "1" ]; then
-      echo "the v$v release page is not there (404)"; bad=1
+      # A release page is only owed when a page links into it. From 1.3.18 the
+      # setup is served from the site at /download/, so there may be no release
+      # page at all, and a page linking to a missing asset is the real fault.
+      if grep -rqs "releases/download/v$v/" --include=*.html --include=*.txt .; then
+        echo "the v$v release page is not there (404), and a page links to an asset in it"; bad=1
+      else
+        echo "no v$v release page, and no page links into one: the setup is served from the site"
+      fi
     else
       echo "could not fetch the v$v release asset list"; neterr=1
     fi

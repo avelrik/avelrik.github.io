@@ -204,3 +204,17 @@ The page said "Its own version, read from the app's manifest, is 1.0.9" while no
 `scripts/stamp-pages.mjs` now reads `download/app-manifest.json` and writes its `versionName` into that sentence, so the page cannot disagree with the file a phone installs. The rule rewrites whatever value the sentence holds rather than only a well-formed version, because a bad value that does not match a version-shaped pattern can never be corrected by a rule that only matches versions - the first attempt at this wrote `null` into the page for exactly that reason. A missing manifest stops the stamping instead of writing a null. The stamping also now refuses to finish unless the page carries the version the manifest names.
 
 Proved by breaking: a typed 1.0.0 is corrected to 1.0.9; a typed null is corrected to 1.0.9; setting the manifest to 9.9.9 makes the page say 9.9.9 with nobody editing the page; removing the manifest exits 1.
+
+## 9 December 2026 - the Windows setup is 1.3.18 and is served from the site
+
+The Windows setup now lives at `/download/AvelrikSetup-1.3.18-f7167ac1.exe`, in the site rather than in a release asset, because a page that names a file should not depend on a file someone can delete out from under it. 1.3.9's release asset was left where it is; nothing was removed to make room.
+
+Order of work: the file was committed and pushed on its own (eed3f27) and fetched back until the site served 19,711,386 bytes hashing to f7167ac1..., and only then did any page point at it (baf2524 and the version bump after it). The page's byte count and SHA-256 come from `release-assets.txt`; the heading, the JSON-LD name and the footer come from `site-version.txt`.
+
+Three checks changed rather than being satisfied by hand:
+
+- `check-version.sh` fetched the setup from the GitHub release and hashed it there. It now checks the repo copy exists and hashes the bytes the site hands back from `/download/`, the same way it already did for the app.
+- It also required a v1.3.18 release page. That requirement is now conditional: a release page is owed only when a page links into one.
+- `check-claims.mjs` needed 1.3.9 declared as a legal mention in four places where it is a true statement about the withdrawn archive or the model library's own banner, not a stale version. The first attempt at this added a second `download.html` key to the exception map, which silently dropped the 1.3.7 and 1.3.8 exceptions the same map already carried; the keys were merged instead.
+
+The download page's meta description also advertised "the source tarball with install.sh and its SHA-256", which the site stopped publishing. It now describes what the page actually offers.

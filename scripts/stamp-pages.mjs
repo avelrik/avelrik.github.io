@@ -112,6 +112,9 @@ const RULES = [
   ...(app ? [
     [/(AvelrikStudio\.apk<\/a><small>)[0-9.]+ MB/g, '$1' + (Number(appBytes) / 1e6).toFixed(1) + ' MB', ['index.html', 'download.html']],
     [/(Its own version, read from the app's manifest, is )[0-9A-Za-z.]+/g, '$1' + appVersion, ['download.html']],
+    // the download heading and the JSON-LD name carry the site version too
+    [/(<h1>Download Avelrik )[0-9]+\.[0-9]+\.[0-9]+/g, '$1' + version, ['download.html']],
+    [/"name":"Download Avelrik [0-9]+\.[0-9]+\.[0-9]+"/g, '"name":"Download Avelrik ' + version + '"', ['download.html']],
     [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
   ] : []),
 ];
