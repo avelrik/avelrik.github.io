@@ -52,18 +52,24 @@ if (!line) {
   console.error('stamp: release-assets.txt has no line for ' + version);
   process.exit(2);
 }
-const [, tgz, tgzBytes, tgzSha, exe, exeBytes, exeSha] = line;
-if (!tgz || !exe || !tgzSha || !exeSha || tgzSha === '-' || exeSha === '-') {
-  console.error('stamp: the ' + version + ' line is missing a name, a size or a hash');
+const [, tgzField, tgzBytesField, tgzShaField, exe, exeBytes, exeSha] = line;
+// A line may name no archive: this site ships a Windows setup and no tarball, so
+// the tarball columns are '-' for the current release. The tarball rules and the
+// must-carry list below are switched off for that line, and a page that still
+// carries a .tgz name is then a fault rather than something to stamp.
+const hasTgz = Boolean(tgzField && tgzField !== '-' && tgzShaField && tgzShaField !== '-');
+const tgz = hasTgz ? tgzField : null;
+const tgzBytes = hasTgz ? tgzBytesField : null;
+const tgzSha = hasTgz ? tgzShaField : null;
+if (!exe || !exeBytes || !exeSha || exeSha === '-') {
+  console.error('stamp: the ' + version + ' line is missing a setup name, a size or a hash');
   process.exit(2);
 }
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
-const mb = (Number(tgzBytes) / 1e6).toFixed(1);
+const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
 // [pattern, replacement, files it applies to (null = every listed file)]
 const RULES = [
-  // names, wherever a command, a link text or a sentence carries them
-  [/(?<!\/download\/)avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz/g, tgz, null],
   [/(?<!\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
   // the page saying which version it documents: "Version 1.3.5." and "Version 1.3.5:"
   [/(Version\s+)\d+\.\d+\.\d+(?=[.:<])/g, '$1' + version, null],
@@ -78,7 +84,6 @@ const RULES = [
   [/("softwareVersion":")[0-9]+\.[0-9]+\.[0-9]+(")/g, '$1' + version + '$2', null],
 
   // the sizes, each in the sentence that carries it
-  [/(Download\s+\d+\.\d+\.\d+<small>)\d+\.\d+ MB tarball/g, '$1' + mb + ' MB tarball', ['index.html']],
   [/(Windows setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['index.html']],
   [/(Download the setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['install.html']],
   [/(It is )\d+\.\d+ MB(, because it brings)/g, '$1' + exeMb + ' MB$2', ['download.html']],
@@ -90,12 +95,8 @@ const RULES = [
   // a table row that links the name: <td><a href="...">name</a></td><td>N bytes</td><td class="sig">hash</td>
   // the older rules below assume a bare <td>name</td> and stopped matching when the
   // row grew a link, which is how 1.3.7 shipped a row with the last release's numbers
-  [/(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
-    '$1' + tgzBytes + ' bytes$2' + tgzSha, ['download.html']],
   [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
     '$1' + exeBytes + ' bytes$2' + exeSha, ['download.html']],
-  [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
-    '<td>' + tgz + '</td><td>' + tgzBytes + ' bytes</td><td class="sig">' + tgzSha + '</td>', ['download.html']],
   [/<td>(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
     '<td>' + exe + '</td><td>' + exeBytes + ' bytes</td><td class="sig">' + exeSha + '</td>', ['download.html']],
   [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,
@@ -103,6 +104,20 @@ const RULES = [
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
 ];
+
+// The tarball rules exist only for a release that still publishes an archive.
+// This one does not, and a page that names a .tgz is then stale in the other
+// direction: the check below fails instead of stamping it.
+if (hasTgz) {
+  RULES.push(
+    [/(?<!\/download\/)avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz/g, tgz, null],
+    [/(Download\s+\d+\.\d+\.\d+<small>)\d+\.\d+ MB tarball/g, '$1' + mb + ' MB tarball', ['index.html']],
+    [/(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
+      '$1' + tgzBytes + ' bytes$2' + tgzSha, ['download.html']],
+    [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
+      '<td>' + tgz + '</td><td>' + tgzBytes + ' bytes</td><td class="sig">' + tgzSha + '</td>', ['download.html']],
+  );
+}
 
 const FILES = [
   'index.html', 'download.html', 'install.html', 'build.html', 'play.html',
@@ -137,17 +152,21 @@ for (const rel of FILES) {
 // stopped matching leaves the page untouched and the before/after diff empty,
 // so this is the only thing that notices a rule going quiet.
 const MUST = [
-  ['download.html', tgz, 'the tarball name'],
-  ['download.html', tgzBytes + ' bytes', 'the tarball size'],
-  ['download.html', tgzSha, 'the tarball SHA-256'],
   ['download.html', exe, 'the setup name'],
   ['download.html', exeBytes + ' bytes', 'the setup size'],
   ['download.html', exeSha, 'the setup SHA-256'],
   ['install.html', exe, 'the setup name'],
   ['install.html', exeBytes, 'the setup size'],
   ['install.html', exeSha, 'the setup SHA-256'],
-  ['release-assets.txt', tgz, 'the tarball name in the release record'],
 ];
+if (hasTgz) {
+  MUST.push(
+    ['download.html', tgz, 'the tarball name'],
+    ['download.html', tgzBytes + ' bytes', 'the tarball size'],
+    ['download.html', tgzSha, 'the tarball SHA-256'],
+    ['release-assets.txt', tgz, 'the tarball name in the release record'],
+  );
+}
 let missing = 0;
 for (const [file, needle, what] of MUST) {
   const p2 = path.join(root, file);
@@ -160,6 +179,19 @@ for (const [file, needle, what] of MUST) {
 if (missing) {
   console.error('stamp: ' + missing + ' string(s) missing: a rule has stopped matching');
   process.exit(1);
+}
+
+// No archive is published for this release, so no page in the stamped set may
+// carry an archive name. A rule going quiet cannot catch this one: it is a page
+// that kept a link the site no longer serves.
+if (!hasTgz) {
+  let archives = 0;
+  for (const rel of FILES) {
+    const p3 = path.join(root, rel);
+    if (!fs.existsSync(p3)) continue;
+    if (/\.tgz/.test(fs.readFileSync(p3, 'utf8'))) { console.error('stamp: ' + rel + ' still carries a .tgz name, and this release publishes no archive'); archives++; }
+  }
+  if (archives) process.exit(1);
 }
 
 

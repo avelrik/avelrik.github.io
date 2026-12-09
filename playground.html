@@ -29,7 +29,8 @@
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details class="here"><summary>Learn</summary><div class="menu"><a href="/playground.html" aria-current="page">Playground</a><a href="/build.html">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Playground</h1>
-<p class="lede">Write a program here and press Run. The compiler is a file from this site and it runs in this tab: nothing you type is uploaded, and the program runs in a frame that can reach neither this page nor the network.</p>
+<div class="note"><b>This page is being moved to server-side builds.</b> The compiler no longer runs in your browser: this page does not load it, and nothing of the language is sent to your device. Run and Build here will do nothing until the move is finished, and this note comes off the page when it is. Nothing you type on this page is sent anywhere in the meantime.</div>
+<p class="lede">The playground is moving to server-side builds. Until it is finished, this page shows the examples and the language it runs on, and its Run button does nothing.</p>
 <div class="play">
 <p class="play-row"><label for="play-code">Program</label> <span class="play-examples">Examples: <button type="button" data-example="human">a rigged human</button> <button type="button" data-example="sword">a sword</button> <button type="button" data-example="tower">a watchtower</button> <button type="button" data-example="text">printing</button> <button type="button" data-example="draw">drawing and recording</button></span></p>
 <textarea id="play-code" rows="15" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Avelrik program"></textarea>
@@ -301,83 +302,6 @@ fn update(dt: float) {
   text("recorded in the browser", 10.0, 24.0)
 }
 frame(update)
-</script>
-<script src="/compiler-bundle.js?v=293558204504"></script>
-<script src="/play.js?v=8f5cfdfc62af"></script>
-<script>
-/* A program can travel in the link: ?code= carries it, compressed when the
-   browser can, and the Share button builds that link from the editor. */
-(function () {
-  var codeEl = document.getElementById('play-code');
-  var shareEl = document.getElementById('play-share');
-  var statusEl = document.getElementById('play-status');
-  var runEl = document.getElementById('play-run');
-  if (!codeEl) { return; }
-
-  function b64u(bytes) {
-    var s = '', i;
-    for (i = 0; i < bytes.length; i++) { s += String.fromCharCode(bytes[i]); }
-    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function unb64u(str) {
-    str = str.replace(/-/g, '+').replace(/_/g, '/');
-    while (str.length % 4) { str += '='; }
-    var s = atob(str), a = new Uint8Array(s.length), i;
-    for (i = 0; i < s.length; i++) { a[i] = s.charCodeAt(i); }
-    return a;
-  }
-  function encode(text, cb) {
-    var raw = new TextEncoder().encode(text);
-    if (typeof CompressionStream !== 'function') { cb('b:' + b64u(raw)); return; }
-    var w = new CompressionStream('deflate-raw').writable.getWriter();
-    var stream = new CompressionStream('deflate-raw');
-    w = stream.writable.getWriter();
-    w.write(raw); w.close();
-    new Response(stream.readable).arrayBuffer().then(function (buf) {
-      cb('z:' + b64u(new Uint8Array(buf)));
-    }, function () { cb('b:' + b64u(raw)); });
-  }
-  function decode(val, cb) {
-    if (val.indexOf('z:') === 0) {
-      if (typeof DecompressionStream !== 'function') { cb(null); return; }
-      var ds = new DecompressionStream('deflate-raw');
-      var w = ds.writable.getWriter();
-      w.write(unb64u(val.slice(2))); w.close();
-      new Response(ds.readable).arrayBuffer().then(function (b) {
-        cb(new TextDecoder().decode(new Uint8Array(b)));
-      }, function () { cb(null); });
-      return;
-    }
-    if (val.indexOf('b:') === 0) { cb(new TextDecoder().decode(unb64u(val.slice(2)))); return; }
-    try { cb(decodeURIComponent(val)); } catch (e) { cb(null); }
-  }
-
-  var asked = new URLSearchParams(location.search).get('code');
-  if (asked) {
-    decode(asked, function (text) {
-      if (text === null) { statusEl.textContent = 'that link is damaged: the program in it could not be read'; return; }
-      codeEl.value = text;
-      codeEl.dataset.touched = '1';
-      if (runEl) { runEl.click(); }
-    });
-  }
-
-  if (shareEl) {
-    shareEl.addEventListener('click', function () {
-      encode(codeEl.value, function (enc) {
-        var url = location.origin + location.pathname + '?code=' + enc;
-        try { history.replaceState(null, '', '?code=' + enc); } catch (e) {}
-        function done(ok) {
-          statusEl.textContent = (ok ? 'link copied' : 'link is in the address bar') +
-            ': ' + url.length + ' characters';
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
-        } else { done(false); }
-      });
-    });
-  }
-})();
 </script>
 
 </main>

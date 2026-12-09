@@ -1,11 +1,16 @@
 # Checks in this tree
 
 Two programs assert anything here: `check-version.sh` (footers, release links, the
-stamped filenames and sizes, the published bytes, and the release record) and
-`scripts/check-docs.mjs` (the three lists of built-ins). `scripts/stamp-pages.mjs`
-does not assert: it writes the version and the release's filenames into the pages,
-and its `--check` mode is what check-version.sh runs. Everything else is a page
-script or the built compiler.
+stamped filenames and sizes, the published bytes, the release record, and that no
+archive and no compiler file are published) and `scripts/check-docs.mjs` (the three
+lists of built-ins). `scripts/stamp-pages.mjs` does not assert: it writes the
+version and the release's filenames into the pages, and its `--check` mode is what
+check-version.sh runs. Everything else is a page script or the built compiler.
+
+This site publishes a Windows setup and no archive, and no compiler file that a
+browser can fetch. The checks below were rewritten for that shape on 9 December
+2026, when the source tarball and the compiler bundle were withdrawn from the
+release and the playground began moving to server-side builds.
 
 A check whose green path has never run is not yet a check: the doc check crashed
 the first time it was handed a passing tree. So every branch below was made to run
@@ -17,7 +22,8 @@ which were real faults in the check programs themselves.
 
 Run them from the repo root:
 
-    AVELRIK_TARBALL=/downloads/avelrik-<version>-<hash>.tgz sh check-version.sh
+    sh check-version.sh
+    AVELRIK_TREE=/path/to/avelrik-<version> sh check-version.sh    # also the source checks
 
 ## check-version.sh
 
@@ -28,26 +34,23 @@ Exit 0 everything matched, 1 something did not match, 2 the check could not run.
 | footer loop, all pages current | every page's footer names the current version | yes | yes, footer set to 1.3.2 exits 1 | 2026-12-09 |
 | release-link loop, all pages current | no page links an older release | yes | yes, one link moved to v1.3.2 exits 1 | 2026-12-09 |
 | 1.1.0 exemption | pages that keep their republished 1.1.0 text still pass | yes | n/a, it is a pass-only rule | 2026-12-09 |
-| no tarball | cannot check bytes without the artifact | n/a | yes, exits 2 | 2026-12-09 |
-| node missing | same | n/a | yes, exits 2 | 2026-12-09 |
-| curl missing | same | n/a | yes, exits 2 | 2026-12-09 |
-| tarball will not unpack | same | n/a | yes, truncated tarball exits 2 | 2026-12-09 |
-| tarball has no avelrik-*/ | same | n/a | yes, flat tarball exits 2 | 2026-12-09 |
-| bundle build from tarball fails | same | n/a | yes, bundle-compiler.js made to exit 1, exits 2 | 2026-12-09 |
-| doc check green | the three built-in lists agree | yes, 54 names | n/a | 2026-12-09 |
-| doc check red | a list disagrees | n/a | yes, 1.3.4 tarball against 1.3.5 pages exits 1 | 2026-12-09 |
-| doc check could not run | a page that cannot be read is not a pass | n/a | yes, docs/spec.html made unreadable, exits 2 | 2026-12-09 |
-| repo bundle vs tarball build | the committed bundle is the one this tarball builds | yes | yes, one byte appended, exits 1 | 2026-12-09 |
-| live bundle vs tarball build | the site serves that bundle | yes | yes, 1.2.3 tree against the 1.2.3 tarball, exits 1 | 2026-12-09 |
-| download.html numbers | the page's size and hash are the shipped tarball's | yes | yes, one digit changed, exits 1 | 2026-12-09 |
-| release asset bytes | the release serves the file the page describes | yes | yes, 1.3.4 tarball against 1.3.5 page, exits 1 | 2026-12-09 |
-| release does not serve a linked asset | a linked name nothing serves is a fault, not a network problem | n/a | yes, name given a fake hash, exits 1 with 404 | 2026-12-09 |
-| release lists no bundle asset | the release page is the source for the bundle's name | n/a | yes, v1.2.3 has no bundle asset, exits 1 | 2026-12-09 |
-| release bundle is not the build | the published bundle is this tarball's bundle | yes | yes, 1.3.4 tarball, exits 1 | 2026-12-09 |
-| release page 404 | a version with no release page is a fault | n/a | yes, version set to 9.9.9, exits 1 | 2026-12-09 |
-| network down | unreachable is not the same as wrong | n/a | yes, dead proxy, exits 2 incomplete | 2026-12-09 |
-| the tarball the release names | only the published tarball may be checked, never whichever one is on the machine | yes, 1.3.7 | yes, the named tarball moved off the machine, exits 2 naming it. Found in the 1.3.7 release: the old rule took the first `avelrik-<version>-*.tgz` it found, which was the stock tarball, and compared the page against that | 2026-12-09 |
-| all pass | the whole run is green end to end | yes, 1.3.5, then 1.3.7 | n/a | 2026-12-09 |
+| stamp check red | a page's size or hash disagrees with the record | yes | yes, download.html's setup size changed by one byte, exits 1 | 2026-12-09 |
+| built-in count check | the pages carry the count in builtins-facts.json | yes, 126 names in 134 rows | yes, one page's count changed, exits 1 | 2026-12-09 |
+| a page carries an archive name | nothing on the site offers a file the release does not serve | yes | yes, a .tgz name put back on index.html, exits 1 | 2026-12-09 |
+| the record names an archive | the record and the release agree on what is published | yes | yes, the 1.3.9 tarball columns filled back in, exits 1 | 2026-12-09 |
+| compiler-bundle.js in the repo | the compiler is not served as a file | yes | yes, an empty compiler-bundle.js put back, exits 1 | 2026-12-09 |
+| a page names the compiler bundle | no page loads the compiler in the tab | yes | yes, the name added to playground.html, exits 1 | 2026-12-09 |
+| the record names a compiler bundle | the bundle asset stays withdrawn | yes | yes, the bundle columns filled back in, exits 1 | 2026-12-09 |
+| the record line is missing | a release with no record is a fault | yes | yes, the 1.3.9 line deleted, exits 1 | 2026-12-09 |
+| the release does not serve a named asset | a named file nothing serves is a fault, not a network problem | yes | yes, the setup name given a fake hash, exits 1 | 2026-12-09 |
+| the release lists a compiler bundle | the release page is the source of what is published | yes | yes, real: the v1.3.9 page still listed the bundle until it was deleted, exits 1 | 2026-12-09 |
+| all pass | the whole run is green end to end | yes | n/a | 2026-12-09 |
+
+Not yet exercised in the rewritten script: node missing, curl missing, a dead
+network, a release page that 404s, and the `AVELRIK_TREE` paths (the doc check, the
+built-in count against a compiler, the model count against lib/models). Each is
+written to report "NOT run" or exit 2 rather than to pass, and none of them has
+been made to fail on purpose yet.
 
 ## scripts/check-docs.mjs
 

@@ -8,7 +8,7 @@ The files here are the published site, not its source. Every page except `terms.
 
 Start here:
 
-- [The playground](https://avelrik.github.io/playground.html): write a program in the browser and press Run. The compiler is a file from this site and runs in the tab, so nothing typed there is uploaded. The Share button turns the program into a link, and the picture the program draws travels in it.
+- [The playground](https://avelrik.github.io/playground.html): write a program in the browser and press Run. It is being moved to server-side builds: the compiler no longer runs in the tab, and the page does not load it. The Share button turns the program into a link, and the picture the program draws travels in it.
 - [The language](https://avelrik.github.io/docs/language.html): types, functions, structs, enums, traits, tests.
 - [Install on Windows](https://avelrik.github.io/install.html): one setup file, no administrator rights, avelrik on your PATH.
 - [3D models, rigs and animation](https://avelrik.github.io/docs/3d.html): a model factory in the language itself.
