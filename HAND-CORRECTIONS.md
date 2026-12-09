@@ -133,3 +133,13 @@ Newest first. Each entry says what changed, where, and the reason.
 - `check-version.sh` still passes on the version and link half ("every page carries 1.3.9"), and its byte-level release half now reports that it was NOT run: `release-assets.txt` names `-` as the tarball, so there is nothing to fetch. The tarball half of the release check, and `CHECKS.md`'s rows about it, describe a layout this site no longer ships and need a source-free rewrite.
 - `README.md` gained a Notice section with the same terms and a link to `terms.html`, and its "every page is written by a program written in Avelrik" sentence now names `terms.html` as the exception.
 - `llms.txt` lost the "with the 720p cut and the 1080p master" phrase, which the film swap had made stale, and gained the terms line.
+
+## 9 December 2026, the rule for every binary this site serves
+
+A live download was taken down to replace it: the old Android APK was deleted first, the replacement was uploaded through the web page, and that page renames what it is given, so the directory was empty and /download/AvelrikStudio.apk answered 404 for six minutes while a link to it was already in someone's hand.
+
+From now on, for every binary on this site:
+- Write over the existing path in place. Copy the new bytes over the file in the repo, commit, push. The path never disappears in that commit; Pages keeps serving the old bytes until the rebuild and then serves the new ones. There is no window in which the URL is missing.
+- Never delete first and upload after. The web upload page renames every file it takes, so it cannot write a fixed path at all, and a delete followed by an upload leaves the path empty in between.
+- Read the hash back off the URL after the push, not off the local copy, and record that hash.
+- Keep a copy in the release as well as at the friendly path, so a Pages rebuild or a repo tidy-up cannot take the only copy offline. The Windows setup lives in the release; the APK now does too, as AvelrikStudio-1.0.5.apk, with the version read out of the artifact rather than out of a message.
