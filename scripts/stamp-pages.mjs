@@ -110,7 +110,9 @@ const RULES = [
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
   ...(app ? [
-    [/(AvelrikStudio\.apk<\/a><small>)[0-9.]+ MB/g, '$1' + (Number(appBytes) / 1e6).toFixed(1) + ' MB', ['index.html', 'download.html']],
+    // the download button's own subtitle: the anchor text is "Download Avelrik Studio",
+    // so the pattern has to key on the button's id, not on a name followed by </a>
+    [/(id="apk-download"[^>]*>[^<]*<small>)[0-9.]+ MB/g, '$1' + (Number(appBytes) / 1e6).toFixed(1) + ' MB', ['index.html', 'download.html']],
     [/(Its own version, read from the app's manifest, is )[0-9A-Za-z.]+/g, '$1' + appVersion, ['download.html']],
     // the download heading and the JSON-LD name carry the site version too
     [/(<h1>Download Avelrik )[0-9]+\.[0-9]+\.[0-9]+/g, '$1' + version, ['download.html']],

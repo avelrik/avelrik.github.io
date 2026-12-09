@@ -254,3 +254,13 @@ Checked the only way that counts, from the URL rather than the working copy: the
 The picture is the program's own frame, and that was checked rather than assumed: the 1350 render and the 640 frame the run service did produce have the same silhouette, 10.87 percent of the frame covered in both, with the bounding box at 0.266/0.203/0.675/0.767 of the side in one and 0.266/0.203/0.673/0.766 in the other, and the same clear colour of 20,20,24. That is the same camera on the same model, so the caption says the program drew it.
 
 The 5,469,333-byte PNG is now 14,392 bytes at the same 1350 square, because the render holds 89 distinct colours: a 96-colour palette PNG is pixel-identical to the original, checked with a difference pass that returns no bounding box at all. Nothing was resampled, so the silhouette is as hard as it was.
+
+## 9 December 2026 - Avelrik Studio is 1.1.5, and the button's size was typed
+
+The app is now 1.1.5, served at the same path as before: `/download/AvelrikStudio.apk`, 783,873 bytes, sha256 2ea72226..., so a link already in someone's hand still works and a phone that updates itself finds the same URL. The APK was committed alone first (f613af6) and fetched back until the site served that hash, and only then did the manifest, the record and the pages move.
+
+Checked from the APK itself rather than from the message that sent it, because the message is not the file: the binary manifest parses to versionCode 15 and versionName 1.1.5, package `com.avelrik.studio`; the signing certificate is the same one, sha256 fingerprint 1A:FF:92:6E...B7:E4 on both this and the 1.1.3 file, compared on the certificate rather than on the PKCS#7 blob, which differs every time it is signed even with the same key; the signature over the .SF verifies; and all 19 entries that carry a SHA-256 digest in MANIFEST.MF match the bytes in the zip.
+
+The download button promised 1.5 MB and the file is 0.8 MB. The stamping rule for that number keyed on `AvelrikStudio.apk</a><small>`, but the `<small>` sits inside the anchor, after the button's text, so the rule had never matched once - the number was typed the day the button was written and stayed through three app releases. The rule now keys on the button's id. Proved by breaking it: 9.9 MB typed into the page comes back as 0.8 MB on the next stamping.
+
+The freeze on `lang.enc` and `lang-manifest.json` is untouched: neither file was published, edited or served. The app's own bundle is inside the APK, which is what the APK is for.
