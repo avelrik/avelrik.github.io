@@ -71,7 +71,13 @@ for (const file of files) {
     mod.validate();
     binary = mod.toBinary({}).buffer;
   } catch (e) {
-    console.log(`${file}: the wat does not assemble: ${e.message}`);
+    const msg = String(e.message || e).trim();
+    const lines = msg.split('\n').map((l) => l.trim()).filter(Boolean);
+    const at = Math.max(0, lines.findIndex((l) => l.includes('error:')));
+    const rest = lines.slice(at);
+    console.log(`${file}: the compiler emitted a module the engine refuses`);
+    for (const l of rest.slice(0, 4)) console.log(`  ${l}`);
+    console.log(`  the compiler answered ok; this is the module it produced, not the program's fault`);
     failed++;
     continue;
   }

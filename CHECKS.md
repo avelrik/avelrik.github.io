@@ -191,9 +191,12 @@ The green path runs on every release check against the tarball's own
 engine will accept that text as a module, and on 9 December 2026 a published program
 was handed back as a success whose wasm V8 refused to compile at all. This check asks
 the second question: it posts a program to the service, assembles the returned wat with
-wabt, and hands the bytes to `WebAssembly.Module`. It is not part of `check-version.sh`
-- the owner decides whether a compiler defect should stop a publish - and it needs a
-wabt module, which the language tree carries.
+wabt, and hands the bytes to `WebAssembly.Module`. `check-version.sh` runs it on one
+program, `built-with/horse28.avk`, the file that found the defect, and fails the
+publish when it goes red: a compiler that emits an ill-typed module while answering
+ok is what a release gate is for. One program and about a second, so nobody is
+tempted to skip it. It needs a wabt module, which the language tree carries; without
+one the check reports that it could not run and `check-version.sh` exits 2.
 
     node scripts/check-wasm-instantiate.mjs built-with/horse28.avk
     AVELRIK_WABT=/path/to/wabt node scripts/check-wasm-instantiate.mjs file.avk

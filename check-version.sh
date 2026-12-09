@@ -266,6 +266,24 @@ else
   fi
 fi
 
+# ---- a program the site publishes has to run on the engine the site uses.
+# /compile answers ok when the compiler produced text, which says nothing about
+# whether that text is a valid module: on 9 December 2026 the horse program came
+# back as a success with wasm V8 would not compile. This runs the one program
+# that exercises that path - the horse - and asks the engine, not the compiler.
+# It takes about a second. wabt comes from the language tree, so without one the
+# check is reported and not run rather than guessed at.
+if [ -f built-with/horse28.avk ]; then
+  wasmout=$(node scripts/check-wasm-instantiate.mjs built-with/horse28.avk 2>&1)
+  wasmbad=$?
+  echo "$wasmout"
+  case "$wasmbad" in
+    0) : ;;
+    2) echo "wasm instantiate check NOT run for $v"; wasmunrun=1 ;;
+    *) echo "wasm instantiate check FAILED for $v: a published program's module will not run"; wasmfail=1 ;;
+  esac
+fi
+
 # The release result is printed before any doc verdict, so a doc failure never
 # leaves the byte check's outcome unsaid. A failed byte check exits here: it used
 # to fall through and print the passing line over its own failure.
@@ -276,5 +294,7 @@ if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${countfail:-0}" = "1" ]; then exit 1; fi
 if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${shelffail:-0}" = "1" ]; then exit 1; fi
+if [ "${wasmunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${wasmfail:-0}" = "1" ]; then exit 1; fi
 if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
