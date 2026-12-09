@@ -308,3 +308,15 @@ The page publishes horse28pub.avk and carries one dated sentence: our own progra
 ## 9 December 2026 - api.html named a host that does not exist
 
 `api.html` and `for-ai.txt` gave `https://splendorous-pixie-7b7674.netlify.app` as the run API. It answers 404, "site not found", and the runner's own `/health` names https://avelrik-run.vercel.app as canonical. Both files name the vercel host now.
+
+## 9 December 2026 - the horse program now paints at 800, and the picture is the bytes it wrote
+
+`built-with/horse28pub.avk` was republished in place at 800 square: the factory's variant with
+`paint_studio`, `clear_frame` and `focal_for` at 800 instead of 1350, and its own header comment
+saying so. On the runner it finishes in 1011 ms and writes `/downloads/horse28.obj` at 15465 bytes,
+sha256 12775da2..., unchanged, plus `/downloads/h28_full.png` at 1921013 bytes, sha256 983c0fc5....
+The canvas the runner hands back and the PNG the program writes are the same bytes.
+
+The page carries those bytes as `/built-with/horse28.png`, overwritten in place at the same URL, and
+says so: the picture is the file the program wrote, byte for byte. A 96-colour palette copy is
+pixel-identical at 7747 bytes if the page weight ever matters more than the sentence.

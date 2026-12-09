@@ -1,9 +1,9 @@
 # horse28pub: horse28 as it is published - the same geometry, the same turn, the
 # same .obj byte for byte, and one picture instead of twelve. The quarter frame, the
 # three axis views, the 176 card and the eight silhouettes are the fitting harness
-# and they stay in the factory: the site runner has about four megapixels of canvas
-# per program and does not release frames between paints, so twelve frames cannot
-# run there. Nothing else is different from horse28.avk. One paint at 1350, one frame.
+# and they stay in the factory. Nothing else is different from horse28.avk except the
+# frame: one paint at 800, because a 1350 paint of this program stops at the run
+# service's memory ceiling, measured on 9 December 2026.
 #
 # OUTPUT AXIS: Y up. The .obj this file writes is Y-up: +X runs from the tail end
 # toward the muzzle, +Y is up with the ground plane at Y = 0 and the hooves on it,
@@ -293,7 +293,7 @@ let radq: float = 3.14159265 * 60.0 / 180.0
 let dq: V3 = norm3(sin(radq), 0.34, 0.0 - cos(radq))
 let eq: V3 = v3(ctr3.x + dq.x * dist3, ctr3.y + dq.y * dist3, ctr3.z + dq.z * dist3)
 let cq: Cam = make_cam(eq, ctr3, upY)
-paint_studio(1350, 1350)
-clear_frame(1350, 1350, 20, 20, 24)
-draw_model(mm, cq, focal_for(1350, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
+paint_studio(800, 800)
+clear_frame(800, 800, 20, 20, 24)
+draw_model(mm, cq, focal_for(800, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
 print("full " + str(frame_png("/downloads/h28_full.png")))
