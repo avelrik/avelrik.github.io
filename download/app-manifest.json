@@ -1,7 +1,7 @@
 {
- "versionCode": 9,
- "versionName": "1.0.9",
- "sha256": "0ee70f7e354f5477591ff1cbbac0ca16e359d91bfb0d6e2e9f87de7a7731391d",
+ "versionCode": 12,
+ "versionName": "1.1.2",
+ "sha256": "3149ee9f78a6beef65125ef92679fcad56b4cf17e43c2605a55c3eb15da9107d",
  "signerSha256": "1aff926e44b6fa195a84931e90a6d468a39ef0d50a16505db9fedee02867b7e4",
  "url": "https://avelrik.github.io/download/AvelrikStudio.apk"
 }
