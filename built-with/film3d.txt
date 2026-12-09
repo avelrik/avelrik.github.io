@@ -1,0 +1,879 @@
+# film3d.avk - the promo film, remade in 3D.
+#
+# Same five beats, same words, same palette, same type treatment as
+# media/promo/film.avk. The backdrop is that film's own scene(), copied
+# unchanged. What changed: the character is a 3D model built from the
+# factory's primitives, each part its own vertex list, combined at the end,
+# lit by one light and drawn with a z-buffer through a real camera.
+#
+#   models/build.sh film3d
+
+use model
+
+var NOTEXT = 0
+
+let DIM: [int] = [156, 168, 198]
+let TEXT_INK: [int] = [255, 255, 255]
+let TEXT_EDGE: [int] = [10, 10, 16]
+let ACCENT: [int] = [127, 209, 166]
+
+fn put(px: [int], x: int, y: int, r: int, g: int, b: int) {
+  if x < 0 or y < 0 or x >= W or y >= H { return }
+  let i: int = (y * W + x) * 3
+  px[i] = r
+  px[i + 1] = g
+  px[i + 2] = b
+}
+
+let INK: [int] = [18, 16, 24]
+let SKIN: [int] = [232, 196, 164]
+let SKIN_D: [int] = [198, 158, 128]
+let HAIR: [int] = [52, 38, 40]
+let HAIR_L: [int] = [86, 62, 60]
+let COAT: [int] = [136, 214, 170]
+let COAT_D: [int] = [96, 166, 130]
+let COAT_X: [int] = [66, 120, 96]
+let PANT: [int] = [86, 96, 134]
+let PANT_D: [int] = [60, 68, 100]
+let BOOT: [int] = [32, 30, 38]
+let BOOT_L: [int] = [58, 54, 64]
+let EYE: [int] = [24, 20, 26]
+let COAT_L: [int] = [186, 244, 208]
+let SKIN_L: [int] = [250, 220, 190]
+let PANT_L: [int] = [118, 130, 170]
+
+let GW = 6
+let GH = 11
+
+var FONT: [int] = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 12, 12, 12, 12, 0, 12, 0, 0,
+  0, 18, 18, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10, 63, 10, 63, 20, 20, 0, 0,
+  0, 0, 4, 30, 20, 28, 6, 7, 30, 4, 0, 0, 0, 56, 40, 58, 12, 23, 5, 7, 0, 0,
+  0, 0, 28, 16, 24, 29, 39, 50, 31, 0, 0, 0, 0, 12, 12, 12, 0, 0, 0, 0, 0, 0,
+  0, 4, 4, 8, 8, 8, 8, 8, 4, 4, 0, 0, 8, 8, 4, 4, 4, 4, 4, 8, 8, 0,
+  0, 0, 18, 12, 12, 18, 0, 0, 0, 0, 0, 0, 0, 0, 12, 12, 63, 12, 12, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 12, 12, 8, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 2, 6, 4, 4, 8, 8, 16, 16, 0,
+  0, 0, 12, 18, 18, 30, 18, 18, 12, 0, 0, 0, 0, 28, 4, 4, 4, 4, 4, 30, 0, 0,
+  0, 0, 30, 18, 2, 4, 12, 16, 30, 0, 0, 0, 0, 28, 18, 2, 12, 2, 18, 30, 0, 0,
+  0, 0, 6, 14, 6, 22, 63, 6, 6, 0, 0, 0, 0, 30, 16, 28, 2, 2, 2, 28, 0, 0,
+  0, 0, 14, 24, 16, 30, 18, 18, 14, 0, 0, 0, 0, 30, 2, 6, 4, 4, 8, 8, 0, 0,
+  0, 0, 30, 18, 18, 30, 18, 18, 30, 0, 0, 0, 0, 28, 18, 18, 30, 2, 6, 28, 0, 0,
+  0, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 12, 12, 8,
+  0, 0, 0, 3, 12, 48, 12, 3, 0, 0, 0, 0, 0, 0, 0, 63, 0, 63, 0, 0, 0, 0,
+  0, 0, 0, 48, 12, 3, 12, 48, 0, 0, 0, 0, 0, 30, 2, 6, 12, 8, 0, 12, 0, 0,
+  0, 0, 14, 19, 39, 41, 41, 41, 39, 16, 14, 0, 0, 12, 12, 30, 18, 30, 18, 33, 0, 0,
+  0, 0, 30, 18, 18, 30, 18, 19, 30, 0, 0, 0, 0, 14, 24, 16, 16, 16, 24, 14, 0, 0,
+  0, 0, 28, 18, 18, 18, 18, 18, 28, 0, 0, 0, 0, 30, 16, 16, 30, 16, 16, 31, 0, 0,
+  0, 0, 31, 16, 16, 30, 16, 16, 16, 0, 0, 0, 0, 14, 18, 16, 55, 19, 19, 14, 0, 0,
+  0, 0, 18, 18, 18, 30, 18, 18, 18, 0, 0, 0, 0, 30, 12, 12, 12, 12, 12, 30, 0, 0,
+  0, 0, 14, 2, 2, 2, 2, 38, 28, 0, 0, 0, 0, 19, 22, 28, 28, 20, 18, 19, 0, 0,
+  0, 0, 16, 16, 16, 16, 16, 16, 31, 0, 0, 0, 0, 51, 51, 45, 45, 33, 33, 33, 0, 0,
+  0, 0, 18, 26, 26, 30, 22, 22, 18, 0, 0, 0, 0, 30, 18, 18, 51, 18, 18, 30, 0, 0,
+  0, 0, 30, 19, 19, 30, 16, 16, 16, 0, 0, 0, 0, 30, 18, 18, 51, 18, 18, 30, 2, 0,
+  0, 0, 30, 18, 18, 28, 22, 18, 17, 0, 0, 0, 0, 28, 18, 16, 12, 2, 18, 30, 0, 0,
+  0, 0, 63, 12, 12, 12, 12, 12, 12, 0, 0, 0, 0, 18, 18, 18, 18, 18, 18, 30, 0, 0,
+  0, 0, 51, 18, 18, 18, 12, 12, 12, 0, 0, 0, 0, 33, 33, 45, 61, 30, 26, 18, 0, 0,
+  0, 0, 19, 26, 12, 12, 12, 18, 51, 0, 0, 0, 0, 51, 18, 12, 12, 12, 12, 12, 0, 0,
+  0, 0, 31, 2, 4, 4, 8, 16, 31, 0, 0, 0, 12, 8, 8, 8, 8, 8, 8, 8, 12, 0,
+  0, 0, 16, 16, 8, 8, 4, 4, 6, 2, 0, 0, 12, 4, 4, 4, 4, 4, 4, 4, 12, 0,
+  0, 0, 12, 30, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 63,
+  0, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 2, 30, 18, 30, 0, 0,
+  0, 16, 16, 16, 30, 18, 19, 18, 30, 0, 0, 0, 0, 0, 0, 14, 16, 16, 16, 14, 0, 0,
+  0, 2, 2, 2, 30, 18, 18, 18, 30, 0, 0, 0, 0, 0, 0, 30, 18, 31, 16, 30, 0, 0,
+  0, 6, 12, 8, 30, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 30, 18, 18, 18, 30, 2, 28,
+  0, 16, 16, 16, 30, 18, 18, 18, 18, 0, 0, 0, 4, 0, 0, 28, 4, 4, 4, 30, 0, 0,
+  0, 4, 0, 0, 28, 4, 4, 4, 4, 4, 24, 0, 16, 16, 16, 18, 28, 28, 22, 19, 0, 0,
+  0, 24, 8, 8, 8, 8, 8, 8, 6, 0, 0, 0, 0, 0, 0, 62, 63, 45, 45, 45, 0, 0,
+  0, 0, 0, 0, 30, 18, 18, 18, 18, 0, 0, 0, 0, 0, 0, 30, 18, 18, 18, 30, 0, 0,
+  0, 0, 0, 0, 30, 18, 18, 18, 30, 16, 16, 0, 0, 0, 0, 30, 18, 18, 18, 30, 2, 2,
+  0, 0, 0, 0, 15, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 30, 16, 14, 2, 30, 0, 0,
+  0, 0, 8, 8, 30, 8, 8, 8, 14, 0, 0, 0, 0, 0, 0, 18, 18, 18, 18, 30, 0, 0,
+  0, 0, 0, 0, 18, 18, 18, 12, 12, 0, 0, 0, 0, 0, 0, 33, 33, 30, 30, 18, 0, 0,
+  0, 0, 0, 0, 18, 12, 12, 30, 18, 0, 0, 0, 0, 0, 0, 19, 18, 26, 12, 12, 8, 24,
+  0, 0, 0, 0, 30, 0, 0, 8, 30, 0, 0, 0, 6, 4, 12, 12, 24, 12, 12, 4, 6, 0,
+  0, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 0, 24, 12, 12, 12, 6, 12, 12, 12, 24, 0,
+  0, 0, 0, 0, 0, 25, 6, 0, 0, 0, 0,
+]
+
+
+# printable ASCII 32..126, the order the font table is in
+let CHARS: str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz\{|\}~"
+let P2: [int] = [32, 16, 8, 4, 2, 1]
+
+fn glyph_of(s: str, i: int) -> int {
+  let c: str = substr(s, i, i + 1)
+  var k: int = 0
+  while k < 95 {
+    if substr(CHARS, k, k + 1) == c { return k }
+    k = k + 1
+  }
+  return 0
+}
+
+fn text_w(s: str, scale: int) -> int { return len(s) * GW * scale }
+
+fn draw_text(px: [int], s: str, x0: int, y0: int, scale: int, col: [int]) {
+  if NOTEXT == 1 { return }
+  var cx: int = x0
+  var i: int = 0
+  while i < len(s) {
+    let gi: int = glyph_of(s, i)
+    var row: int = 0
+    while row < GH {
+      let bits: int = FONT[gi * GH + row]
+      var ci: int = 0
+      while ci < GW {
+        if (bits / P2[ci]) % 2 == 1 {
+          var sy: int = 0
+          while sy < scale {
+            var sx: int = 0
+            while sx < scale {
+              put(px, cx + ci * scale + sx, y0 + row * scale + sy, col[0], col[1], col[2])
+              sx = sx + 1
+            }
+            sy = sy + 1
+          }
+        }
+        ci = ci + 1
+      }
+      row = row + 1
+    }
+    cx = cx + GW * scale
+    i = i + 1
+  }
+}
+
+fn draw_centred(px: [int], s: str, cx: int, y0: int, scale: int, col: [int]) {
+  draw_text(px, s, cx - text_w(s, scale) / 2, y0, scale, col)
+}
+
+
+fn shadow(px: [int], cx: int, y: int, rx: int, ry: int) {
+  var dy: int = -ry
+  while dy <= ry {
+    var dx: int = -rx
+    while dx <= rx {
+      let u: float = float(dx) / float(rx)
+      let v: float = float(dy) / float(ry)
+      if u * u + v * v <= 1.0 { put(px, cx + dx, y + dy, 8, 9, 16) }
+      dx = dx + 1
+    }
+    dy = dy + 1
+  }
+}
+
+let SKY_TOP: [int] = [20, 15, 38]
+let SKY_MID: [int] = [70, 40, 78]
+let SKY_LOW: [int] = [166, 88, 92]
+let SKY_HOR: [int] = [238, 152, 104]
+let SUN_C: [int] = [255, 236, 196]
+let SUN_G: [int] = [168, 104, 70]
+let FAR_A: [int] = [40, 46, 74]
+let FAR_B: [int] = [86, 92, 126]
+let SNOW_C: [int] = [198, 208, 230]
+let SNOW_D: [int] = [150, 162, 190]
+let MID_A: [int] = [22, 26, 46]
+let MID_B: [int] = [40, 46, 70]
+let TREEC: [int] = [12, 16, 22]
+let TREEL: [int] = [44, 58, 54]
+let GRND_A: [int] = [40, 32, 30]
+let GRND_B: [int] = [24, 20, 22]
+let FGC: [int] = [6, 9, 10]
+let FGCL: [int] = [36, 50, 42]
+let HORIZON: int = 660
+
+fn iabs(v: int) -> int {
+  if v < 0 { return -v }
+  return v
+}
+fn lerpf(a: float, b: float, t: float) -> float { return a + (b - a) * t }
+
+# value noise: smooth, so the rock reads as planes and not as scan lines
+fn lattice(ix: int, iy: int) -> float {
+  return hash2(float(ix) * 1.31 + 7.0, float(iy) * 2.17 + 3.0)
+}
+fn vnoise(x: float, y: float) -> float {
+  let ix: int = int(x)
+  let iy: int = int(y)
+  let fx: float = x - float(ix)
+  let fy: float = y - float(iy)
+  let u: float = fx * fx * (3.0 - 2.0 * fx)
+  let v: float = fy * fy * (3.0 - 2.0 * fy)
+  let a: float = lattice(ix, iy)
+  let b: float = lattice(ix + 1, iy)
+  let c: float = lattice(ix, iy + 1)
+  let d: float = lattice(ix + 1, iy + 1)
+  return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
+}
+fn rock_tex(x: float, y: float) -> float {
+  # three octaves of smooth value noise, all roughly isotropic. Nothing here is
+  # a function of x alone or of y alone: that is what made bands.
+  let a: float = 0.55 * vnoise(x * 0.0038, y * 0.0062)
+  let b: float = 0.30 * vnoise(x * 0.0130, y * 0.0170)
+  let c: float = 0.15 * vnoise(x * 0.0410, y * 0.0530)
+  return a + b + c
+}
+
+fn sky_grad(px: [int]) {
+  var y: int = 0
+  while y < H {
+    let u: float = clampf(float(y) / float(HORIZON + 40), 0.0, 1.0)
+    var c: [int] = SKY_TOP
+    if u < 0.52 {
+      let k: float = u / 0.52
+      c = [int(lerpf(float(SKY_TOP[0]), float(SKY_MID[0]), k)),
+           int(lerpf(float(SKY_TOP[1]), float(SKY_MID[1]), k)),
+           int(lerpf(float(SKY_TOP[2]), float(SKY_MID[2]), k))]
+    } else if u < 0.84 {
+      let k: float = (u - 0.52) / 0.32
+      c = [int(lerpf(float(SKY_MID[0]), float(SKY_LOW[0]), k)),
+           int(lerpf(float(SKY_MID[1]), float(SKY_LOW[1]), k)),
+           int(lerpf(float(SKY_MID[2]), float(SKY_LOW[2]), k))]
+    } else {
+      let k: float = (u - 0.84) / 0.16
+      c = [int(lerpf(float(SKY_LOW[0]), float(SKY_HOR[0]), k)),
+           int(lerpf(float(SKY_LOW[1]), float(SKY_HOR[1]), k)),
+           int(lerpf(float(SKY_LOW[2]), float(SKY_HOR[2]), k))]
+    }
+    var x: int = 0
+    while x < W {
+      put(px, x, y, c[0], c[1], c[2])
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+fn stars(px: [int]) {
+  var gy: int = 0
+  while gy < 30 {
+    var gx: int = 0
+    while gx < 66 {
+      let h1: float = hash2(float(gx) * 1.7 + 3.0, float(gy) * 2.3 + 11.0)
+      let h2: float = hash2(float(gx) * 3.1 + 17.0, float(gy) * 1.3 + 5.0)
+      let h3: float = hash2(float(gx) * 0.7 + 41.0, float(gy) * 4.1 + 23.0)
+      let sx: int = int((float(gx) + h2) * 29.0)
+      let sy: int = int((float(gy) + h3) * 22.0)
+      let lim: float = 1.0 - clampf(float(sy) / float(HORIZON), 0.0, 1.0)
+      if h1 * (0.35 + 0.65 * lim) > 0.20 {
+        let br: int = int(clampf((70.0 + 185.0 * h1) * (0.45 + 0.55 * lim), 0.0, 255.0))
+        put(px, sx, sy, br, br, int(float(br) * 0.97))
+        if h1 > 0.94 {
+          put(px, sx + 1, sy, int(float(br) * 0.5), int(float(br) * 0.5), int(float(br) * 0.55))
+          put(px, sx - 1, sy, int(float(br) * 0.5), int(float(br) * 0.5), int(float(br) * 0.55))
+          put(px, sx, sy + 1, int(float(br) * 0.42), int(float(br) * 0.42), int(float(br) * 0.48))
+          put(px, sx, sy - 1, int(float(br) * 0.42), int(float(br) * 0.42), int(float(br) * 0.48))
+        } else if h1 > 0.88 {
+          put(px, sx + 1, sy + 1, int(float(br) * 0.6), int(float(br) * 0.6), int(float(br) * 0.66))
+        }
+      }
+      gx = gx + 1
+    }
+    gy = gy + 1
+  }
+}
+
+fn sun_disc(px: [int]) {
+  let sx: float = 1502.0
+  let sy: float = 606.0
+  let rd: float = 52.0
+  let rg: float = 540.0
+  var y: int = 120
+  while y < HORIZON + 40 {
+    var x: int = 940
+    while x < W {
+      let dx: float = float(x) - sx
+      let dy: float = float(y) - sy
+      let d: float = sqrt(dx * dx + dy * dy)
+      if d < rd {
+        put(px, x, y, SUN_C[0], SUN_C[1], SUN_C[2])
+      } else if d < rg {
+        let k: float = 1.0 - (d - rd) / (rg - rd)
+        let kk: float = k * k * 0.62
+        let i: int = (y * W + x) * 3
+        px[i] = clamp255(px[i] + int(float(SUN_G[0]) * kk))
+        px[i + 1] = clamp255(px[i + 1] + int(float(SUN_G[1]) * kk))
+        px[i + 2] = clamp255(px[i + 2] + int(float(SUN_G[2]) * kk))
+      }
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+# the ridge lines, authored: two ranges with separate peaks and saddles
+let RIDGE_FAR: [int] = [
+  450, 432, 410, 388, 366, 346, 328, 312, 300, 296, 300, 310, 322, 338, 354, 368,
+  380, 390, 398, 402, 400, 394, 384, 372, 358, 346, 338, 334, 336, 342, 352, 364,
+  378, 392, 406, 420, 432, 442, 450, 456, 460, 462, 462, 460, 456, 450, 444, 438,
+]
+let RIDGE_MID: [int] = [
+  596, 588, 576, 562, 548, 536, 526, 518, 514, 512, 514, 520, 530, 542, 554, 564,
+  572, 578, 582, 584, 582, 576, 568, 560, 554, 550, 548, 550, 556, 566, 578, 590,
+  600, 608, 612, 614, 612, 606, 598, 590, 584, 580, 578, 580, 586, 594, 602, 608,
+]
+
+fn ridge_at(x: int, kind: int) -> int {
+  var pts: [int] = RIDGE_FAR
+  if kind == 1 { pts = RIDGE_MID }
+  let n: int = len(pts)
+  let span: float = float(W) / float(n - 1)
+  let f: float = float(x) / span
+  var i: int = int(f)
+  if i > n - 2 { i = n - 2 }
+  let u: float = f - float(i)
+  let base: float = lerpf(float(pts[i]), float(pts[i + 1]), u)
+  let j: float = 2.6 * (vnoise(float(x) * 0.05, float(kind) * 13.0) - 0.5)
+  return int(base + j)
+}
+
+fn draw_range_off(px: [int], kind: int, baseY: int, snowline: int, haze: float, xo: int) {
+  var x: int = 0
+  while x < W {
+    let xr: int = x - xo
+    let top: int = ridge_at(xr, kind)
+    let slope: int = ridge_at(xr + 4, kind) - ridge_at(xr - 4, kind)
+    var c: [int] = FAR_A
+    var cb: [int] = FAR_B
+    if kind == 1 { c = MID_A; cb = MID_B }
+    var y: int = top
+    while y < baseY {
+      let height: float = clampf(float(baseY - y) / float(baseY - top), 0.0, 1.0)
+      let rt: float = rock_tex(float(x), float(y))
+      let tone: int = int((rt - 0.5) * 44.0)
+      # gullies: dark streaks running down from the crest, fading with depth
+      let gul: int = int((vnoise(float(x) * 0.011, float(y) * 0.004) - 0.5) * 16.0 * clampf(1.0 - float(y - top) / 120.0, 0.0, 1.0))
+      var r: int = int(lerpf(float(c[0]), float(cb[0]), height * 0.75)) + tone + gul
+      var g: int = int(lerpf(float(c[1]), float(cb[1]), height * 0.75)) + tone + gul
+      var b: int = int(lerpf(float(c[2]), float(cb[2]), height * 0.75)) + int(float(tone) * 1.1) + gul
+      var lit: int = 0 - slope * 9
+      if lit > 46 { lit = 46 }
+      if lit < -40 { lit = -40 }
+      let crest: float = clampf(1.0 - float(y - top) / 40.0, 0.0, 1.0)
+      let lf: int = int(float(lit) * (0.30 + 0.70 * crest))
+      r = r + lf
+      g = g + lf
+      b = b + int(float(lf) * 0.75)
+      if kind == 0 and top < snowline {
+        let snowY: float = float(top) + 12.0 + 34.0 * vnoise(float(x) * 0.006, 9.0) + 7.0 * vnoise(float(x) * 0.02, 2.0)
+        let cov: float = clampf((snowY - float(y)) / 5.0, 0.0, 1.0)
+        if cov > 0.0 {
+          let sh: int = int(float(lit) * 0.5)
+          var sr: int = SNOW_C[0] + sh
+          var sg: int = SNOW_C[1] + sh
+          var sb: int = SNOW_C[2] + sh
+          if iabs(slope) > 8 { sr = SNOW_D[0] + sh; sg = SNOW_D[1] + sh; sb = SNOW_D[2] + sh }
+          r = int(lerpf(float(r), float(sr), cov))
+          g = int(lerpf(float(g), float(sg), cov))
+          b = int(lerpf(float(b), float(sb), cov))
+        }
+      }
+      let hz: float = haze * (0.25 + 0.75 * (1.0 - height))
+      let i: int = (y * W + x) * 3
+      put(px, x, y,
+          clamp255(int(lerpf(float(r), float(px[i]), hz))),
+          clamp255(int(lerpf(float(g), float(px[i + 1]), hz))),
+          clamp255(int(lerpf(float(b), float(px[i + 2]), hz))))
+      y = y + 1
+    }
+    x = x + 1
+  }
+}
+
+# warm light scattering in front of the ranges, strongest at the sun and fading
+fn warm_haze(px: [int]) {
+  let sx: float = 1502.0
+  let sy: float = 606.0
+  var y: int = 380
+  while y < HORIZON + 20 {
+    var x: int = 0
+    while x < W {
+      let dx: float = float(x) - sx
+      let dy: float = (float(y) - sy) * 1.6
+      let d: float = sqrt(dx * dx + dy * dy) / 900.0
+      if d < 1.0 {
+        let k: float = (1.0 - d) * (1.0 - d) * 0.30
+        let i: int = (y * W + x) * 3
+        px[i] = clamp255(px[i] + int(float(SUN_G[0]) * k))
+        px[i + 1] = clamp255(px[i + 1] + int(float(SUN_G[1]) * k * 0.8))
+        px[i + 2] = clamp255(px[i + 2] + int(float(SUN_G[2]) * k * 0.5))
+      }
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+fn conifer(px: [int], x: int, ground: int, h: int, tone: [int]) {
+  var i: int = 0
+  while i < h {
+    let u: float = float(i) / float(h)
+    let half: int = int(0.5 + u * float(h) * 0.26)
+    var dx: int = -half
+    while dx <= half {
+      put(px, x + dx, ground - h + i, tone[0], tone[1], tone[2])
+      dx = dx + 1
+    }
+    i = i + 1
+  }
+}
+
+# a tapered limb from (x0,y0) along ang (0 = straight up, degrees)
+fn limb(px: [int], x0: float, y0: float, ang: float, ln: float, wd: float, tone: [int]) {
+  var t: float = 0.0
+  while t <= ln {
+    let bx: float = x0 + sin(ang * D2R) * t
+    let by: float = y0 - cos(ang * D2R) * t
+    let w: float = wd * (1.0 - 0.55 * t / ln)
+    var o: float = -w
+    while o <= w {
+      put(px, int(bx + o), int(by), tone[0], tone[1], tone[2])
+      o = o + 0.5
+    }
+    t = t + 0.5
+  }
+}
+
+# a foliage mass: dark core, lit rim toward the sun, ragged edge
+fn clump(px: [int], cx: float, cy: float, r: float, seed: float) {
+  # a canopy lobe: flat tones, a ragged edge, a dark underside and a lit top
+  var y: int = int(cy - r * 1.1)
+  while y <= int(cy + r * 1.05) {
+    var x: int = int(cx - r * 1.1)
+    while x <= int(cx + r * 1.1) {
+      let dx: float = (float(x) - cx) / r
+      let dy: float = (float(y) - cy) / r
+      let d: float = sqrt(dx * dx + dy * dy)
+      let n: float = vnoise(float(x) * 0.075 + seed, float(y) * 0.075 + seed)
+      let n2: float = vnoise(float(x) * 0.26 + seed, float(y) * 0.26 + seed)
+      let edge: float = 0.86 + (n - 0.5) * 0.55 + (n2 - 0.5) * 0.22
+      if d < edge {
+        let l: float = clampf(0.26 + 0.42 * dx - 0.46 * dy + 0.20 * (n2 - 0.5), 0.0, 1.0)
+        var c: [int] = TREEC
+        if l > 0.30 { c = [24, 32, 34] }
+        if l > 0.55 { c = TREEL }
+        if l > 0.80 { c = [62, 82, 70] }
+        if d > edge - 0.10 and l < 0.35 { c = [8, 11, 14] }
+        put(px, x, y, c[0], c[1], c[2])
+      }
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+fn branch(px: [int], x0: float, y0: float, ang: float, ln: float, wd: float, depth: int, seed: float) {
+  limb(px, x0, y0, ang, ln, wd, TREEC)
+  let x1: float = x0 + sin(ang * D2R) * ln
+  let y1: float = y0 - cos(ang * D2R) * ln
+  if depth <= 0 {
+    let r: float = 20.0 + 12.0 * hash2(seed, 3.0)
+    clump(px, x1, y1, r, seed)
+    clump(px, x1 - r * 0.85, y1 + r * 0.30, r * 0.60, seed + 2.3)
+    clump(px, x1 + r * 0.80, y1 - r * 0.35, r * 0.55, seed + 4.9)
+    return
+  }
+  let spread: float = 42.0 + 22.0 * hash2(seed, 7.0)
+  var side: float = 1.0
+  if hash2(seed, 11.0) > 0.5 { side = -1.0 }
+  branch(px, x1, y1, ang + spread * side, ln * 0.72, wd * 0.60, depth - 1, seed + 1.7)
+  branch(px, x1, y1, ang - spread * 1.25 * side, ln * 0.66, wd * 0.56, depth - 1, seed + 3.1)
+  if depth >= 2 {
+    branch(px, x1, y1, ang + 3.0, ln * 0.80, wd * 0.64, depth - 1, seed + 5.3)
+  }
+}
+
+fn tree(px: [int], x: float, ground: int, h: float, seed: float) {
+  branch(px, x, float(ground), 0.0, h * 0.30, 9.0, 3, seed)
+}
+
+fn rock(px: [int], cx: int, gy: int, w: int, h: int, seed: float) {
+  var y: int = 0
+  while y < h {
+    let u: float = float(y) / float(h)
+    let half: int = int(float(w) * 0.5 * sqrt(1.0 - u * u) * (0.85 + 0.3 * vnoise(seed, float(y) * 0.3)))
+    var dx: int = -half
+    while dx <= half {
+      let l: float = clampf(0.45 + 0.55 * float(dx) / float(w) - 0.25 * u, 0.0, 1.0)
+      put(px, cx + dx, gy - h + y, int(12.0 + 30.0 * l), int(12.0 + 29.0 * l), int(16.0 + 32.0 * l))
+      dx = dx + 1
+    }
+    y = y + 1
+  }
+}
+
+fn ground_band(px: [int], top: int) {
+  var y: int = top
+  while y < H {
+    let u: float = clampf(float(y - top) / float(H - top), 0.0, 1.0)
+    var x: int = 0
+    while x < W {
+      let n: float = vnoise(float(x) * 1.30, float(y) * 1.90) - 0.5
+      let n2: float = vnoise(float(x) * 0.28, float(y) * 0.42) - 0.5
+      let g: int = int(n * 5.0 + n2 * 7.0)
+      var r: int = int(lerpf(float(GRND_A[0]), float(GRND_B[0]), u)) + g
+      var gg: int = int(lerpf(float(GRND_A[1]), float(GRND_B[1]), u)) + g
+      var b: int = int(lerpf(float(GRND_A[2]), float(GRND_B[2]), u)) + int(float(g) * 1.1)
+      if y < top + 3 { r = r + 16; gg = gg + 12; b = b + 10 }
+      let peb: float = hash2(float(x) * 0.71, float(y) * 1.37)
+      if peb > 0.986 {
+        let pk: int = int(18.0 + 30.0 * hash2(float(y) * 0.3, float(x) * 0.9))
+        r = r + pk; gg = gg + pk; b = b + int(float(pk) * 0.9)
+      }
+      put(px, x, y, clamp255(r), clamp255(gg), clamp255(b))
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+# one blade: a quadratic from the base, leaning, tapering to a point
+fn grass_blade(px: [int], bx: float, by: float, lean: float, h: float, wd: float) {
+  var t: float = 0.0
+  while t <= h {
+    let u: float = t / h
+    let x: float = bx + lean * u * u * h * 0.5
+    let y: float = by - t
+    let w: float = wd * (1.0 - 0.8 * u)
+    var o: float = -w
+    while o <= w {
+      var c: [int] = FGC
+      if o > w * 0.15 { c = FGCL }
+      if o > w * 0.72 { c = [58, 78, 62] }
+      put(px, int(x + o), int(y), c[0], c[1], c[2])
+      o = o + 0.5
+    }
+    t = t + 0.6
+  }
+}
+
+fn grass_tuft(px: [int], bx: int, by: int, n: int, h: float, seed: float) {
+  var i: int = 0
+  while i < n {
+    let h1: float = hash2(seed + float(i) * 3.7, float(i) * 1.9)
+    let h2: float = hash2(seed + float(i) * 1.3, 7.0)
+    let lean: float = (h2 - 0.5) * 1.5
+    let hh: float = h * (0.40 + 0.90 * h1)
+    let x: float = float(bx) + (h1 - 0.5) * h * 0.60
+    grass_blade(px, x, float(by), lean, hh, 4.0 + 4.0 * h2)
+    i = i + 1
+  }
+}
+
+
+# ---- the scene: the same layers as the proof still, each scrolling at its own
+# speed, the mountain slowest and the foreground grass fastest
+fn scene(px: [int], t: float) {
+  sky_grad(px)
+  stars(px)
+  sun_disc(px)
+  draw_range_off(px, 0, HORIZON + 60, 380, 0.38, -int(t * 12.0))
+  draw_range_off(px, 1, HORIZON + 44, 0, 0.30, -int(t * 34.0))
+  warm_haze(px)
+  # treeline riding the near crest, scrolling with it
+  let off1: int = int(t * 34.0)
+  var x: int = 0
+  while x < W {
+    let top: int = ridge_at(x + off1, 1)
+    let h1: float = hash2(float(x) * 0.13, 21.0)
+    let h2: float = hash2(float(x) * 0.31, 5.0)
+    if h1 > 0.34 { conifer(px, x + int(h2 * 4.0), top + 5, int(12.0 + 30.0 * h1), TREEC) }
+    x = x + 5
+  }
+  ground_band(px, HORIZON)
+  let off2: int = int(t * 70.0)
+  var gb: int = 0
+  while gb < W {
+    let gh: float = hash2(float(gb) * 0.37, 13.0)
+    if gh > 0.55 { grass_tuft(px, gb, HORIZON + 30 + int(gh * 26.0), 9, 26.0 + 30.0 * gh, float(gb) * 0.31) }
+    gb = gb + 23
+  }
+  var k: int = 0
+  while k < 7 {
+    let tx: int = (150 + k * 290 - off2) % 2100
+    let sx: int = tx - 90
+    let hh: float = 240.0 + 90.0 * hash2(float(k) * 3.3, 7.0)
+    tree(px, float(sx), HORIZON + 30 + 8 * (k % 3), hh, float(k) * 4.7)
+    k = k + 1
+  }
+  rock(px, ((360 - off2) % 1920 + 1920) % 1920, HORIZON + 52, 130, 48, 2.3)
+  rock(px, ((990 - off2) % 1920 + 1920) % 1920, HORIZON + 58, 96, 36, 5.1)
+  # foreground grass, fastest layer
+  let off3: int = int(t * 260.0)
+  var g: int = 0
+  while g < 14 {
+    var gx: int = g * 160 - off3
+    while gx < -160 { gx = gx + 2240 }
+    while gx > 2080 { gx = gx - 2240 }
+    grass_tuft(px, gx, H + 8, 22, 260.0 + 120.0 * hash2(float(g) * 1.7, 3.0), float(g) * 3.1)
+    g = g + 1
+  }
+}
+# a soft vertical scrim behind the type: darkest at the top of the frame,
+# falling to nothing before the horizon, so it never touches the character,
+# the trees or the grass. Full width, so there is no edge to see.
+# the title: the brightest thing in the frame, with a 1 px dark outline on all
+# four sides so it holds against sky, snow or rock without help from the scrim
+fn shade_band(px: [int], yc: int, half: int, strength: float) {
+  # a soft cosine falloff behind a text block: full strength at yc, zero at
+  # yc +/- half. Nothing above or below is touched, so the character and the
+  # grass keep their own light.
+  var y: int = yc - half
+  if y < 0 { y = 0 }
+  var yend: int = yc + half
+  if yend > H { yend = H }
+  while y < yend {
+    let d: float = float(iabs(y - yc)) / float(half)
+    let k: float = strength * (0.5 + 0.5 * cos(d * 3.14159265))
+    var x: int = 0
+    while x < W {
+      let i: int = (y * W + x) * 3
+      px[i] = int(float(px[i]) * (1.0 - k))
+      px[i + 1] = int(float(px[i + 1]) * (1.0 - k))
+      px[i + 2] = int(float(px[i + 2]) * (1.0 - k * 0.94))
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+fn draw_title(px: [int], s: str, cx: int, y0: int, scale: int) {
+  let x0: int = cx - text_w(s, scale) / 2
+  draw_text(px, s, x0 - 1, y0, scale, TEXT_EDGE)
+  draw_text(px, s, x0 + 1, y0, scale, TEXT_EDGE)
+  draw_text(px, s, x0, y0 - 1, scale, TEXT_EDGE)
+  draw_text(px, s, x0, y0 + 1, scale, TEXT_EDGE)
+  draw_text(px, s, x0, y0, scale, TEXT_INK)
+}
+
+fn scrim_top(px: [int], strength: float) {
+  var floorY: int = HORIZON - 60
+  if floorY > H { floorY = H }
+  var y: int = 0
+  while y < floorY {
+    let u: float = float(y) / float(floorY)
+    let k: float = strength * (1.0 - u) * (1.0 - u)
+    var x: int = 0
+    while x < W {
+      let i: int = (y * W + x) * 3
+      px[i] = int(float(px[i]) * (1.0 - k))
+      px[i + 1] = int(float(px[i + 1]) * (1.0 - k))
+      px[i + 2] = int(float(px[i + 2]) * (1.0 - k * 0.94))
+      x = x + 1
+    }
+    y = y + 1
+  }
+}
+
+
+# ================= the 3D character =================
+# Built from the factory's primitives, part by part, each part its own list:
+# head a sphere, torso a box, arms and legs cylinders, feet boxes, and the
+# sword is the same blade/box/cylinder the factory builds for the stills.
+# Limbs turn about the joint with spin_x, which is why a walk is a pose and
+# not a redraw.
+
+let NO_TINT: [int] = [0, 0, 0]
+
+fn draw_col(p: Part, cam: Cam, focal: float, key: V3, fill: V3, col: [int], shine: float) {
+  draw_part(p, cam, focal, key, fill, col[0], col[1], col[2], NO_TINT, shine)
+}
+
+fn fig_leg(thigh: float, r: float, swing_deg: float) -> Part {
+  let c: Part = cylinder(r, 0.0, -thigh, 12)
+  let boot: Part = move_part(box(r * 1.15, 0.030, r * 2.05), 0.0, -thigh - 0.018, 0.030)
+  return spin_x(join(c, boot), swing_deg)
+}
+
+fn fig_arm(len: float, r: float, swing_deg: float) -> Part {
+  let c: Part = cylinder(r, 0.0, -len, 10)
+  let hand: Part = sphere(r * 1.35, -len - r * 0.5, 8, 5)
+  return spin_x(join(c, hand), swing_deg)
+}
+
+# the sword, hanging from the grip: blade down, guard at the top of the handle
+fn fig_sword(scale: float) -> Part {
+  let bl: Part = blade(0.030 * scale, 0.008 * scale, 0.40 * scale, 0.011 * scale)
+  let gu: Part = box(0.068 * scale, 0.009 * scale, 0.013 * scale)
+  let ha: Part = cylinder(0.011 * scale, -0.014 * scale, -0.098 * scale, 10)
+  return spin_x(join(join(bl, gu), ha), 180.0)
+}
+
+# cx, cz: where the feet stand. s: overall scale. phase: 0..1 of the walk.
+# walk: 0 standing, 1 walking.
+fn draw_figure(cam: Cam, focal: float, key: V3, fill: V3, cx: float, cz: float,
+               s: float, phase: float, walk: float) {
+  let sw: float = sin(phase * 6.283185307179586)
+  let bob: float = 0.010 * s * walk * (1.0 + sin(phase * 12.566370614359172))
+  let hip: float = 0.90 * s + bob
+  let shoulder: float = 1.255 * s + bob
+
+  # legs, half a cycle apart
+  let leg_swing: float = 26.0 * walk * sw
+  draw_col(move_part(fig_leg(0.86 * s, 0.050 * s, -leg_swing), cx - 0.072 * s, hip, cz),
+           cam, focal, key, fill, PANT, 0.10)
+  draw_col(move_part(fig_leg(0.86 * s, 0.050 * s, leg_swing), cx + 0.072 * s, hip, cz),
+           cam, focal, key, fill, PANT_D, 0.10)
+
+  # hips, belt, torso, the lit chest band
+  draw_col(move_part(box(0.104 * s, 0.070 * s, 0.070 * s), cx, 0.930 * s + bob, cz),
+           cam, focal, key, fill, PANT_D, 0.10)
+  draw_col(move_part(box(0.150 * s, 0.016 * s, 0.084 * s), cx, 0.985 * s + bob, cz),
+           cam, focal, key, fill, COAT_X, 0.10)
+  draw_col(move_part(box(0.145 * s, 0.180 * s, 0.080 * s), cx, 1.100 * s + bob, cz),
+           cam, focal, key, fill, COAT, 0.18)
+  draw_col(move_part(box(0.148 * s, 0.018 * s, 0.084 * s), cx, 1.230 * s + bob, cz),
+           cam, focal, key, fill, COAT_L, 0.30)
+
+  # neck, head, hair
+  draw_col(move_part(cylinder(0.032 * s, 0.020 * s, -0.050 * s, 10), cx, 1.320 * s + bob, cz),
+           cam, focal, key, fill, SKIN_D, 0.05)
+  draw_col(move_part(sphere(0.098 * s, 0.0, 12, 7), cx, 1.442 * s + bob, cz),
+           cam, focal, key, fill, SKIN, 0.35)
+  draw_col(move_part(box(0.092 * s, 0.034 * s, 0.090 * s), cx, 1.520 * s + bob, cz),
+           cam, focal, key, fill, HAIR, 0.10)
+
+  # shoulders and arms, the arms swinging against the legs
+  draw_col(move_part(sphere(0.052 * s, 0.0, 10, 5), cx - 0.172 * s, shoulder, cz),
+           cam, focal, key, fill, COAT_D, 0.15)
+  draw_col(move_part(sphere(0.052 * s, 0.0, 10, 5), cx + 0.172 * s, shoulder, cz),
+           cam, focal, key, fill, COAT_D, 0.15)
+  let arm_swing: float = 22.0 * walk * sw
+  draw_col(move_part(fig_arm(0.600 * s, 0.036 * s, -arm_swing), cx - 0.172 * s, shoulder, cz),
+           cam, focal, key, fill, COAT, 0.15)
+  draw_col(move_part(fig_arm(0.600 * s, 0.036 * s, arm_swing), cx + 0.172 * s, shoulder, cz),
+           cam, focal, key, fill, COAT, 0.15)
+
+  # the sword in the right hand: the same grip, turning with the arm
+  let in_hand: Part = move_part(fig_sword(s), 0.0, -0.585 * s, 0.0)
+  draw_col(move_part(spin_x(in_hand, arm_swing), cx + 0.172 * s, shoulder, cz),
+           cam, focal, key, fill, [206, 214, 226], 0.55)
+}
+
+# ================= the film =================
+W = 1920
+H = 1080
+var FPS = 30
+var START = 0
+var END = 405
+var STILLS_ONLY = 0
+var SHOTS: [int] = [18, 60, 96, 168]
+let KEY: V3 = norm3(-0.35, 0.75, 0.55)
+let FILL: V3 = norm3(0.60, 0.10, -0.70)
+
+fn frame3d(n: int) {
+  clear_frame(W, H, 0, 0, 0)
+  let t: float = float(n) / float(FPS)
+
+  # the backdrop is the film's own scene, unchanged
+  scene(px, t)
+  scrim_top(px, 0.62)
+
+  # the 3D camera: a slow push in and a small orbit, so the character reads as a
+  # model with depth and not as a picture of one
+  let a: float = -0.20 + 0.020 * t
+  let R: float = 15.6 - 0.34 * t
+  let tx: float = -0.55
+  let eye: V3 = v3(tx + R * sin(a), 1.62, R * cos(a))
+  let tgt: V3 = v3(tx, 0.78, 0.0)
+  let cam: Cam = make_cam(eye, tgt, v3(0.0, 1.0, 0.0))
+  let focal: float = focal_for(H, 26.0)
+
+  # the walk phase comes from the beat, so the feet keep pace with the frame
+  var phase: float = 0.0
+  var walk: float = 0.0
+  var fx: float = 2.45
+  if t >= 8.6 and t < 11.6 {
+    let u: float = (t - 8.6) / 3.0
+    fx = -5.2 + u * 9.22
+    phase = (t * 0.93) - floor(t * 0.93)
+    walk = 1.0
+  }
+  draw_figure(cam, focal, KEY, FILL, fx, 0.0, 1.0, phase, walk)
+
+  # ---- beat 1: the name
+  if t < 2.6 {
+    shade_band(px, 457, 120, 0.60)
+    draw_title(px, "Avelrik", W / 2, 380, 14)
+    draw_centred(px, "One file. Five outputs.", W / 2, 600, 6, DIM)
+  }
+
+  # ---- beat 2: one file becomes five
+  if t >= 2.6 and t < 5.8 {
+    draw_centred(px, "one file", W / 2, 250, 7, DIM)
+    shade_band(px, 405, 100, 0.55)
+    draw_title(px, "program.avk", W / 2, 350, 10)
+    let labels: [str] = ["native program", "browser page", "Windows .exe", "Android APK", "generated C"]
+    let bw: int = 44 + text_w("native program", 5)
+    let bx: int = W / 2 - bw / 2
+    var k2: int = 0
+    while k2 < 5 {
+      let appear: float = 2.9 + float(k2) * 0.45
+      if t >= appear {
+        let y3: int = 580 + k2 * 84
+        var q: int = 0
+        while q < 16 {
+          var q2: int = 0
+          while q2 < 16 {
+            put(px, bx + q, y3 + q2, ACCENT[0], ACCENT[1], ACCENT[2])
+            q2 = q2 + 1
+          }
+          q = q + 1
+        }
+        draw_text(px, labels[k2], bx + 44, y3 - 6, 5, TEXT_INK)
+      }
+      k2 = k2 + 1
+    }
+  }
+
+  # ---- beat 3: two lines of real code, typed out, that actually run
+  if t >= 5.8 and t < 8.6 {
+    let l1: str = "let who: str = \"world\""
+    let l2: str = "print(\"hello, \{who\}\")"
+    let total: int = len(l1) + len(l2)
+    let shown: int = int((t - 5.8) * 26.0)
+    let x0: int = W / 2 - text_w(l2, 7) / 2
+    var upto1: int = shown
+    if upto1 > len(l1) { upto1 = len(l1) }
+    draw_text(px, substr(l1, 0, upto1), x0, 380, 7, TEXT_INK)
+    if shown > len(l1) {
+      var upto2: int = shown - len(l1)
+      if upto2 > len(l2) { upto2 = len(l2) }
+      draw_text(px, substr(l2, 0, upto2), x0, 500, 7, ACCENT)
+    }
+    if shown > total {
+      draw_centred(px, "same file, five targets", W / 2, 640, 5, DIM)
+    }
+  }
+
+  # ---- beat 4: the character walking through the scene
+  if t >= 8.6 and t < 11.6 {
+    draw_centred(px, "rendered by a program, frame by frame", W / 2, 150, 5, DIM)
+  }
+
+  # ---- beat 5: the end card
+  if t >= 11.6 {
+    shade_band(px, 316, 108, 0.55)
+    draw_title(px, "Avelrik", W / 2, 250, 12)
+    draw_centred(px, "avelrik.github.io", W / 2, 470, 8, ACCENT)
+    draw_centred(px, "rendered by an Avelrik program", W / 2, 630, 5, DIM)
+  }
+
+  let name: str = "models/frames3d/promo-{n}.png"
+  if !image_write(name, W, H, px) { print("could not write", name) }
+}
+
+if STILLS_ONLY == 1 {
+  for s in SHOTS {
+    frame3d(s)
+    print("wrote still", s)
+  }
+} else {
+  var n: int = START
+  let t0 = clock()
+  while n < END {
+    frame3d(n)
+    n = n + 1
+  }
+  print("wrote frames", START, "to", END, "in", clock() - t0, "s")
+}
