@@ -240,3 +240,5 @@ Both halves were then checked against the 1.3.19 release rather than against the
 - the .obj was then measured rather than described: 330 vertices, 354 faces, 682 edges each shared by exactly two faces, one connected shell, so the page's "one watertight shell" is a checked statement and not the program's own comment copied onto the page.
 
 The rule this leaves: a page that says a program builds a picture is making a claim about a run, and it can only be written by someone who ran the published file. Compiling is not running, and the file in the factory is not the file on the page.
+
+The picture came off the page the same evening (32faa2d). At full size the animal does not read as a horse, so the section is text and the two download links until there is a render worth the space; the caption was rewritten to describe the file rather than a picture, because a caption pointing at an image nobody can see is the fault this page keeps producing. The counts in it were measured on the .obj and did not change. The PNG file itself was left where it is and still serves, so no link in anyone's hand turns into a 404; nothing on the site points at it.
