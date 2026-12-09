@@ -89,6 +89,8 @@ main img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.6em 0 0.
   font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 #play-code:focus,#build-code:focus{outline:2px solid var(--accent);outline-offset:1px}
 .play-status{color:var(--muted);font-size:13.5px}
+.play-files{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:13.5px}
+.play-files li{margin:0 0 2px}
 .play-status.busy{color:var(--accent)}
 .play-status.bad{color:#a4321f}
 .btn[disabled]{opacity:.5;cursor:default;filter:none}

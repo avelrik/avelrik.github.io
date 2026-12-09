@@ -38,11 +38,13 @@
 <p class="play-row"><button type="button" id="play-run" class="btn">Run</button> <span id="play-status" class="play-status"></span> <button type="button" id="play-share" class="btn ghost">Share</button></p>
 <p class="play-hint">Want the file rather than the run? <a href="/build.html">Build it</a>: the same compiler on the server, and you take the .html, .js, .c or .wat away with its SHA-256.</p>
 <pre id="play-out" hidden></pre>
+<ul id="play-files" class="play-files" hidden></ul>
 <p><a id="play-download" class="btn ghost" hidden download="program.png">Save the picture</a></p>
 <img id="play-image" class="play-image" hidden alt="What the program made">
 </div>
 <h2>Where the program runs</h2>
 <p>Run sends the program in the box to <code>avelrik-run.vercel.app</code>. That machine compiles it, runs it, and sends back the frame it drew as a PNG and the lines it printed. The request is the program and one random id this page keeps in your browser, so the runner can count a run once instead of counting a reload: no account, no cookie, nothing else leaves the page.</p>
+<p>When a program writes a file, the file's name, size and kind are listed under the output. The bytes themselves stay on the runner: the page shows what was produced, not a download of it.</p>
 <p>A run is capped at 65,536 bytes of program and 30 seconds. The runner answers 30 runs a minute from one address; when it says no, this page says so and does not retry. The program runs on a server, so do not paste anything private into the box.</p>
 <h2>What does not run here yet</h2>
 <p><code>record(4)</code> does not: the runner's backend answers <code>record (web call) is not supported by the wasm backend yet</code>, and this page shows that line rather than hiding it. The drawing example below draws a frame instead of recording one.</p>
@@ -310,6 +312,7 @@ text("drawn on the runner", 10.0, 24.0)
   var out = document.getElementById("play-out");
   var img = document.getElementById("play-image");
   var saveLink = document.getElementById("play-download");
+  var files = document.getElementById("play-files");
   var busy = false;
 
   function visitor() {
@@ -339,6 +342,8 @@ text("drawn on the runner", 10.0, 24.0)
   function clearResult() {
     out.hidden = true;
     out.textContent = "";
+    files.hidden = true;
+    files.textContent = "";
     img.hidden = true;
     img.removeAttribute("src");
     saveLink.hidden = true;
@@ -350,6 +355,16 @@ text("drawn on the runner", 10.0, 24.0)
     if (d.stdout) {
       out.hidden = false;
       out.textContent = d.stdout;
+    }
+    if (d.files && d.files.length) {
+      files.textContent = "";
+      for (var i = 0; i < d.files.length; i++) {
+        var f = d.files[i];
+        var li = document.createElement("li");
+        li.textContent = f.name + " \u00b7 " + f.bytes + " bytes" + (f.kind && f.kind !== "file" ? " \u00b7 " + f.kind : "");
+        files.appendChild(li);
+      }
+      files.hidden = false;
     }
     if (d.image) {
       img.src = "data:image/png;base64," + d.image;
