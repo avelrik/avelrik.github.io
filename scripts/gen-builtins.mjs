@@ -26,6 +26,18 @@
 // Rows are per-target, so a name that exists on two targets is a row on each:
 // rows is larger than names, and the difference is the number of shared names.
 
+// Do not "fix" this back to the compiler's own scripts/gen-builtins.js. That
+// script reports 116 and is wrong twice:
+//   1. its table regex is anchored to two leading spaces, and those tables put
+//      several entries on one line, so it only sees the first entry of each
+//      line and misses 11 names;
+//   2. it counts `match` as a built-in, because `case 'match':` sits in the
+//      same switch. It is the match expression, not a callable: the compiler
+//      rejects match("a","b") with "unexpected 'match'".
+// Both are asserted against the compiler below rather than assumed, and the
+// count that comes out of here is 126 names in 134 rows, which is what the
+// builtins page's own table has always contained.
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
