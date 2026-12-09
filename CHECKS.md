@@ -203,6 +203,14 @@ second, so nobody is tempted to skip it. It needs a wabt module, which the langu
 tree carries; without one the check reports that it could not run and
 `check-version.sh` exits 2.
 
+Two compilers can be judged, and it says which one it judged. With `AVELRIK_TREE`
+pointing at a language tree it builds the program with that tree, which is the compiler
+about to be published; without one it asks the runner, which is the compiler the site
+serves right now. Proved both ways on 2026-12-09: the 1.3.20 tree answers `ok, 32680
+bytes of wasm the engine accepts`, the runner answers `the compiler 1.3.19 emitted a
+module the engine refuses`. A gate that can only test the last release cannot let a fix
+through, which is why the tree wins when there is one.
+
 Every run prints the compiler it judged, and writes a dated line to
 `runner-versions.log` the first time it sees a version it has not seen before, so the
 day the site's compiler moves is recorded rather than remembered. It writes nothing

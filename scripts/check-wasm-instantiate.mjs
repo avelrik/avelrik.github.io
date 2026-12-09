@@ -10,7 +10,9 @@
 // not run (no wabt, no network, or the service refused to compile).
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -52,14 +54,30 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOG = path.join(ROOT, 'runner-versions.log');
 
-let underTest = 'unknown';
-try {
-  const h = await (await fetch(SERVICE + '/health')).json();
-  underTest = h.avelrik || h.version || 'unknown';
-} catch {}
-console.log(`compiler under test: ${underTest} (${SERVICE})`);
+// Two things can be judged, and the check says which one it judged every time.
+// With AVELRIK_TREE it compiles with the tree in hand, which is the compiler about
+// to be published; without one it asks the runner, which is the compiler the site
+// is serving right now. A gate that can only test the last release cannot let a
+// fix through, and a gate that never says which one it tested cannot be argued with.
+const TREE = process.env.AVELRIK_TREE || '';
+const treeBin = TREE ? path.join(TREE, 'bin', 'avelrik.js') : '';
+const useTree = Boolean(TREE && fs.existsSync(treeBin));
 
-if (underTest !== 'unknown') {
+let underTest = 'unknown';
+if (useTree) {
+  try {
+    underTest = JSON.parse(fs.readFileSync(path.join(TREE, 'package.json'), 'utf8')).version || 'unknown';
+  } catch {}
+  console.log(`compiler under test: ${underTest} (tree at ${TREE})`);
+} else {
+  try {
+    const h = await (await fetch(SERVICE + '/health')).json();
+    underTest = h.avelrik || h.version || 'unknown';
+  } catch {}
+  console.log(`compiler under test: ${underTest} (${SERVICE})`);
+}
+
+if (!useTree && underTest !== 'unknown') {
   const today = new Date().toISOString().slice(0, 10);
   const prev = fs.existsSync(LOG)
     ? (fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).pop() || '')
@@ -77,6 +95,30 @@ if (underTest !== 'unknown') {
 let failed = 0;
 for (const file of files) {
   const code = fs.readFileSync(file, 'utf8');
+
+  if (useTree) {
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wasmgate-')), 'out.wasm');
+    const r = spawnSync('node', [treeBin, 'build', file, '--target', 'wasm', '-o', out],
+      { encoding: 'utf8', timeout: 120000 });
+    if (r.status !== 0 || !fs.existsSync(out)) {
+      console.log(`${file}: the compiler ${underTest} refused it: ${(r.stderr || r.stdout || '').trim().split('\n').pop()}`);
+      failed++;
+      continue;
+    }
+    const binary = fs.readFileSync(out);
+    try {
+      new WebAssembly.Module(binary);
+    } catch (e) {
+      console.log(`${file}: the compiler ${underTest} emitted a module the engine refuses`);
+      console.log(`  ${e.message}`);
+      console.log(`  ${binary.length} bytes of wasm from the tree at ${TREE}`);
+      failed++;
+      continue;
+    }
+    console.log(`${file}: ok, ${binary.length} bytes of wasm the engine accepts`);
+    continue;
+  }
+
   let res;
   try {
     const r = await fetch(SERVICE + '/compile', {
