@@ -333,7 +333,7 @@ fn jsonld_index() -> str {
   var s = "<script type=\"application/ld+json\">"
   s = s + "\{\"@context\":\"https://schema.org\",\"@graph\":["
   s = s + "\{\"@type\":\"Organization\",\"@id\":\"" + BASE + "/#org\",\"name\":\"" + NAME + "\",\"url\":\"" + BASE + "/\",\"logo\":\"" + BASE + "/og-promo.png\"\},"
-  s = s + "\{\"@type\":\"WebSite\",\"@id\":\"" + BASE + "/#site\",\"url\":\"" + BASE + "/\",\"name\":\"" + NAME + "\",\"inLanguage\":\"en\",\"publisher\":\{\"@id\":\"" + BASE + "/#org\"\}\},"
+  s = s + "\{\"@type\":\"WebSite\",\"@id\":\"" + BASE + "/#site\",\"url\":\"" + BASE + "/\",\"name\":\"" + NAME + "\",\"alternateName\":\"" + NAME + " language\",\"inLanguage\":\"en\",\"publisher\":\{\"@id\":\"" + BASE + "/#org\"\}\},"
   s = s + "\{\"@type\":\"SoftwareApplication\",\"@id\":\"" + BASE + "/#software\",\"name\":\"" + NAME + "\",\"applicationCategory\":\"DeveloperApplication\",\"operatingSystem\":\"Windows 10, Windows 11, Linux, macOS, Web\",\"softwareVersion\":\"" + VERSION + "\",\"url\":\"" + BASE + "/\",\"downloadUrl\":\"" + BASE + "/download/" + setup_name() + "\",\"isPartOf\":\{\"@id\":\"" + BASE + "/#site\"\}\}"
   s = s + "]\}\n"
   s = s + "</script>\n"
