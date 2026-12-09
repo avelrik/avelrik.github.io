@@ -118,6 +118,17 @@ case "$countbad" in
   *) echo "built-in count check NOT run for $v (exit $countbad)"; countunrun=1 ;;
 esac
 
+# The model counts: shelf.html, gallery.html and models.html must carry what the
+# library in this artifact says, and models-facts.json is written by the same
+# parse that writes the shelf.
+shelfbad=0
+node scripts/gen-shelf.mjs "$src/lib/models" --check > "$tmp/shelf.log" 2>&1 || shelfbad=$?
+case "$shelfbad" in
+  0) ;;
+  1) echo "model count check FAILED for $v"; sed 's/^/  /' "$tmp/shelf.log" | head -20; shelffail=1 ;;
+  *) echo "model count check NOT run for $v (exit $shelfbad)"; shelfunrun=1 ;;
+esac
+
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 size() { wc -c < "$1" | tr -d ' '; }
 # get <url> <file>: 0 fetched, 1 the server does not have it (404/410), 2 could not
@@ -305,5 +316,7 @@ if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes c
 echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
 if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${countfail:-0}" = "1" ]; then exit 1; fi
+if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${shelffail:-0}" = "1" ]; then exit 1; fi
 if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi

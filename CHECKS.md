@@ -164,3 +164,20 @@ being trusted:
 The green path runs on every `check-version.sh`, against the tarball it just
 verified, so a facts file that has gone stale against a new artifact fails the
 release check rather than the next page edit.
+
+## The model count check (`scripts/gen-shelf.mjs --check`)
+
+Four branches, all made to fail on purpose on 9 December 2026:
+
+1. gallery.html edited to say 506 pictures: exit 1, naming the sentence and the
+   number it should carry.
+2. models.html family chip edited from 119 to 118: exit 1, "family chips do not
+   match the library".
+3. `See all 507 models` reworded so the pattern no longer matches: exit 1 with
+   "the pattern is stale, not the page".
+4. The same failure through `check-version.sh` rather than the script alone:
+   the release line prints, then "model count check FAILED", exit 1. Restored:
+   exit 0.
+
+The green path runs on every release check against the tarball's own
+`lib/models`, so a page that drifts from the library fails the release check.

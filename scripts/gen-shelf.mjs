@@ -1,6 +1,7 @@
 // gen-shelf.mjs - write shelf.html from the model library's own files.
 //
-//   node scripts/gen-shelf.mjs /path/to/avelrik-<version>/lib/models
+//   node scripts/gen-shelf.mjs /path/to/avelrik-<version>/lib/models            write shelf.html, models-facts.json, stamp the two pages
+//   node scripts/gen-shelf.mjs /path/to/avelrik-<version>/lib/models --check    change nothing, exit 1 if a page disagrees
 //
 // The numbers on the page are counted here, from lib/models/families.txt (which
 // builder belongs to which family) and lib/models/variants.txt (which declared
@@ -17,7 +18,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const dir = process.argv[2];
+const checkOnly = process.argv.includes('--check');
+const dir = process.argv.slice(2).find((a) => !a.startsWith('-'));
 if (!dir) {
   console.error('usage: node scripts/gen-shelf.mjs <lib/models directory>');
   process.exit(2);
@@ -83,29 +85,105 @@ for (const m of models) {
   }
 }
 
+// The counts the pages state, in one place. gallery.html and models.html used to
+// carry 507, 500, 7 and 8 as typed numbers; a release that adds a builder would
+// have made all of them wrong at once, on two pages, in their titles, their
+// meta, their JSON-LD and their prose. Same rule as the built-ins: one
+// measurement, one file, every page reads it.
+const famList = [...byFamily.keys()].sort();
+const famWord = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][famList.length] || String(famList.length);
+const perFamily = {};
+for (const f of famList) {
+  const s = summary.get(f) || { rows: byFamily.get(f).length, models: byFamily.get(f).length, variants: 0 };
+  perFamily[f] = { builders: s.rows, shapes: s.models, variants: s.variants };
+}
+const facts = {
+  source: path.basename(path.dirname(path.dirname(path.resolve(dir)))) + ' lib/models',
+  measured_from: 'families.txt (which builder is in which family) and variants.txt (the per-family summary and the variant blocks)',
+  builders: famRows,
+  shapes: totalModels,
+  variants: totalVariants,
+  families: famList.length,
+  perFamily,
+};
+
+const STAMPS = [
+  ['gallery.html', /(\d+) pictures, one for each builder/g, (f) => f.builders + ' pictures, one for each builder', 'the gallery count'],
+  ['gallery.html', /(\d+) pictures: one for each builder in the model library, (\d+) shapes and (\d+) declared variants/g,
+    (f) => f.builders + ' pictures: one for each builder in the model library, ' + f.shapes + ' shapes and ' + f.variants + ' declared variants', 'the gallery lede'],
+  ['gallery.html', /: (\d+) shapes and (\d+) declared variants, grouped by family/g,
+    (f) => ': ' + f.shapes + ' shapes and ' + f.variants + ' declared variants, grouped by family', 'the gallery second sentence'],
+  ['models.html', /(\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families/g,
+    (f) => f.builders + ' builders in ' + famWord + ' families', 'the models count'],
+  ['models.html', /(\d+) shapes, and the (\d+) declared variants/g,
+    (f) => f.shapes + ' shapes, and the ' + f.variants + ' declared variants', 'the models shapes sentence'],
+  ['models.html', /See all (\d+) models/g, (f) => 'See all ' + f.builders + ' models', 'the gallery button'],
+  ['models.html', /(\d+) names in the taxonomy, (\d+) builder functions, (\d+) of them declared variants/g,
+    (f) => f.builders + ' names in the taxonomy, ' + f.builders + ' builder functions, ' + f.variants + ' of them declared variants', 'the cross-check sentence'],
+];
+
+let bad = 0;
+for (const [file, re, build, what] of STAMPS) {
+  const p = path.join(root, file);
+  const before = fs.readFileSync(p, 'utf8');
+  const want = build(facts);
+  if (!re.test(before)) {
+    console.error('gen-shelf: ' + file + ' has no match for ' + what + ' - the pattern is stale, not the page');
+    bad++; continue;
+  }
+  const after = before.replace(re, want);
+  if (checkOnly) {
+    if (after !== before) { console.error('gen-shelf: ' + file + ' does not carry ' + what + ' (' + want + ')'); bad++; }
+    continue;
+  }
+  if (after !== before) { fs.writeFileSync(p, after); console.log('  ' + file + ': ' + what + ' -> ' + want); }
+}
+
+// the family chips on models.html: one <span>N</span> per family, the shape count
+{
+  const p = path.join(root, 'models.html');
+  let html = fs.readFileSync(p, 'utf8');
+  const before = html;
+  for (const f of famList) {
+    const re = new RegExp('(<a href="#fam-' + f + '">[A-Za-z]+ <span>)(\\d+)(</span>)', 'g');
+    if (!re.test(html)) { console.error('gen-shelf: models.html has no chip for ' + f); bad++; continue; }
+    html = html.replace(re, '$1' + perFamily[f].shapes + '$3');
+  }
+  if (checkOnly) { if (html !== before) { console.error('gen-shelf: models.html family chips do not match the library'); bad++; } }
+  else if (html !== before) { fs.writeFileSync(p, html); console.log('  models.html: family chips restamped'); }
+}
+
+if (bad) { console.error('gen-shelf: ' + bad + ' problem(s)'); process.exit(1); }
+if (checkOnly) {
+  console.log('gen-shelf check passed: both pages carry ' + facts.builders + ' builders, ' + facts.shapes + ' shapes, ' + facts.variants + ' variants, ' + famWord + ' families');
+  process.exit(0);
+}
+fs.writeFileSync(path.join(root, 'models-facts.json'), JSON.stringify(facts, null, 2) + '\n');
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const slug = (s) => 'fam-' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const today = new Date().toISOString().slice(0, 10);
 
-const fams = [...byFamily.keys()].sort();
+const fams = famList;
+const famCountWord = famWord;
 const head = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik model shelf: ${famRows} builders in ${fams.length} families</title>
-<meta name="description" content="What is in the model library, counted from its own files: ${famRows} builders in ${fams.length} families, ${totalModels} shapes and ${totalVariants} declared variants, family by family.">
+<title>Avelrik model shelf: ${famRows} builders in ${famCountWord} families</title>
+<meta name="description" content="What is in the model library, counted from its own files: ${famRows} builders in ${famCountWord} families, ${totalModels} shapes and ${totalVariants} declared variants, family by family.">
 <link rel="canonical" href="https://avelrik.github.io/shelf.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik model shelf: ${famRows} builders in ${fams.length} families">
+<meta property="og:title" content="Avelrik model shelf: ${famRows} builders in ${famCountWord} families">
 <meta property="og:description" content="${famRows} builders, ${totalModels} shapes, ${totalVariants} declared variants, counted from the library's own families.txt and variants.txt.">
 <meta property="og:url" content="https://avelrik.github.io/shelf.html">
 <link rel="stylesheet" href="/style.css">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Avelrik model shelf","description":"${famRows} builders in ${fams.length} families, counted from the library's own files.","url":"https://avelrik.github.io/shelf.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Avelrik model shelf","description":"${famRows} builders in ${famCountWord} families, counted from the library's own files.","url":"https://avelrik.github.io/shelf.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"}}
 </script>`;
 
 const navMatch = /<header><div class="bar">[\s\S]*?<\/header>/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
@@ -131,7 +209,7 @@ const sections = fams.map((f) => {
       : `<li><code>${esc(name)}</code></li>`;
   }).join('\n');
   return `<h2 class="mfam" id="${slug(f)}">${f}</h2>
-<p class="mcount">${s.rows} builders, ${s.models} shapes, ${s.variants} declared variants</p>
+<p class="mcount">${s.rows} builders, ${s.models} shapes, ${s.variants} declared ${s.variants === 1 ? 'variant' : 'variants'}</p>
 <ul>
 ${items}
 </ul>`;
@@ -141,7 +219,7 @@ const body = `${head}
 ${navMatch[0]}
 <main class="shelf">
 <h1>The model shelf</h1>
-<p class="lede">What is in the model library: ${famRows} builders in ${fams.length} families, ${totalModels} shapes and ${totalVariants} declared variants. A declared variant is one shape distinguished by colour, size or ornament, measured at two scales and written down in <code>variants.txt</code>, so it counts inside the family of the model it belongs to. The <a href="/gallery.html">gallery</a> has a picture of every builder; <a href="/models.html">the model library page</a> has the call for each family.</p>
+<p class="lede">What is in the model library: ${famRows} builders in ${famCountWord} families, ${totalModels} shapes and ${totalVariants} declared variants. A declared variant is one shape distinguished by colour, size or ornament, measured at two scales and written down in <code>variants.txt</code>, so it counts inside the family of the model it belongs to. The <a href="/gallery.html">gallery</a> has a picture of every builder; <a href="/models.html">the model library page</a> has the call for each family.</p>
 <ul class="famnav">${nav}</ul>
 <table><tr><th>Family</th><th>Builders</th><th>Shapes</th><th>Declared variants</th></tr>
 ${rows}
