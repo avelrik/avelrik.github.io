@@ -192,7 +192,7 @@ engine will accept that text as a module, and on 9 December 2026 a published pro
 was handed back as a success whose wasm V8 refused to compile at all. This check asks
 the second question: it posts a program to the service, assembles the returned wat with
 wabt, and hands the bytes to `WebAssembly.Module`. `check-version.sh` runs it on one
-program, `built-with/horse28.avk`, the file that found the defect. What a red one
+program the page publishes, `built-with/horse28pub.avk`. The file that found the defect, `built-with/horse28.avk`, stays in the tree and still fails: it is the case the check was built for. What a red one
 blocks is a publish that carries the compiler - the setup file or the release record
 changed since the last pushed commit - and nothing else: a page edit, an app release
 or a document goes through, and the red line is printed on every run so the defect

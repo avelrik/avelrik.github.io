@@ -294,8 +294,10 @@ else
   echo "cannot tell whether this publish carries the compiler: treating it as one"
 fi
 
-if [ -f built-with/horse28.avk ]; then
-  wasmout=$(node scripts/check-wasm-instantiate.mjs built-with/horse28.avk 2>&1)
+# The program the gate judges is the one the page publishes, not the first horse: when
+# the published file changes, this line changes with it.
+if [ -f built-with/horse28pub.avk ]; then
+  wasmout=$(node scripts/check-wasm-instantiate.mjs built-with/horse28pub.avk 2>&1)
   wasmbad=$?
   echo "$wasmout"
   case "$wasmbad" in
