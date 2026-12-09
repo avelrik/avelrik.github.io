@@ -320,3 +320,21 @@ The canvas the runner hands back and the PNG the program writes are the same byt
 The page carries those bytes as `/built-with/horse28.png`, overwritten in place at the same URL, and
 says so: the picture is the file the program wrote, byte for byte. A 96-colour palette copy is
 pixel-identical at 7747 bytes if the page weight ever matters more than the sentence.
+
+## 10 December 2026 - the 3D promo film, republished in place
+
+`/media/promo3d-1080.mp4` was overwritten in place with the finished film from the video module:
+15282042 bytes, sha256 0b4b7e1ff38b3f90faa1f9e247deb5eb86a01e25d16f5b784b757dab3d528c5b. The
+address did not change, so nothing that pointed at the old cut is broken. `ffprobe` on the delivered
+file: h264 1920x1080, 30 fps, 405 frames, 13.5 s, aac 44.1 kHz mono, which is what the page already
+said, so the caption needed no correction. It gained the file's size and SHA-256 so a reader can
+check the bytes. `media/promo3d-poster.png` was regenerated from frame 300 of the new film (ten
+seconds), because the old poster was a frame of the old cut.
+
+`built-with/rebuild-film3d.sh` is the module's rebuild recipe, kept beside the film's program
+(`built-with/film3d.txt`). It is verbatim from that machine, and its paths are that machine's:
+`/home/sandbox/av4`, `media/promo/score.avk`, `models/film3d.avk`, `films/promo3d_1080p.mp4`. Two of
+those are not in this tree - the score program `media/promo/score.avk` and the film program under
+`models/` - so the film is not yet reproducible from the site's own tree, and nothing on the site
+says it is. To close it: the score program, and either the film program at that path or the script's
+paths rewritten to `built-with/film3d.txt`.
