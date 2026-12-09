@@ -62,8 +62,8 @@
 <img src="/built-with/horse28.png" width="1350" height="1350" alt="A horse in three-quarter view, drawn by the program from its own 330 points and 354 faces">
 <p class="cap">The file it wrote, measured rather than described: 330 points, 354 faces, 682 edges with every edge shared by exactly two faces, one watertight shell. The picture is one frame of it that the program drew, at 1350 square.</p>
 <p>The <code>.obj</code> is Y-up: <code>+X</code> runs from the tail toward the muzzle, <code>+Y</code> is up with the hooves on <code>Y = 0</code>, and <code>+Z</code> is across, so a program that opens it needs no rotation.</p>
-<p>The program: <a href="/built-with/horse28.avk">horse28.avk</a>, 10858 bytes. What it wrote: <a href="/built-with/horse28.obj">horse28.obj</a>, 15465 bytes, plain text, one <code>v</code> line per point and one <code>f</code> line per face. The picture above is <a href="/built-with/horse28.png">horse28.png</a>, 14392 bytes.</p>
-<p class="note">On 9 December 2026 this program does not run on this site's own runner, and neither cause is the program. The compiler refuses <code>use model</code> with the catalogue-removal message even though the module still ships; with that line taken out by hand, the run stops at the runner's 384 MB ceiling while it draws its preview frames, because frames are not released between paint calls. The program itself is sound: run on a machine it writes <code>horse28.obj</code> byte for byte as published here.</p>
+<p>The program: <a href="/built-with/horse28pub.avk">horse28pub.avk</a>, 11136 bytes. What it wrote: <a href="/built-with/horse28.obj">horse28.obj</a>, 15465 bytes, plain text, one <code>v</code> line per point and one <code>f</code> line per face. The picture above is <a href="/built-with/horse28.png">horse28.png</a>, 14392 bytes.</p>
+<p class="note">On 9 December 2026 this is our own program, compiled by our own compiler and drawn by our own renderer.</p>
 <h2>A jointed rig</h2>
 <p><code>media/rig/parts.avk</code> draws the body parts pixel by pixel, each one a capsule shaded like a lit cylinder, and writes them as PNGs, so the whole asset pipeline is in the language: no image editor, no borrowed sprite.</p>
 <p><code>media/rig/rig.avk</code> declares the joints as a struct array, computes world angles and origins by forward kinematics in the language, and draws each part with image_draw_rot. Eight joints, eight parts from six PNGs.</p>
@@ -83,6 +83,6 @@
 </ul>
 
 </main>
-<footer><div class="bar"><p>Avelrik 1.3.19. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.20. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>

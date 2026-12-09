@@ -77,6 +77,17 @@ const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 // [pattern, replacement, files it applies to (null = every listed file)]
 const RULES = [
   [/(?<!\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
+  // The name rule above steps around anything under /download/, so the link target needs
+  // its own rule: without it a page names 1.3.20 and links 1.3.19, which is how the
+  // download page has shipped before. The same shape sits in index.html's JSON-LD.
+  [/(\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, '$1' + exe, null],
+  // The footer says which release the site is serving. It was never stamped, so every
+  // page kept the footer of whichever release last touched it by hand.
+  [/(<p>Avelrik\s+)\d+\.\d+\.\d+(\.)/g, '$1' + version + '$2', null],
+  // The sentences that name the compiler inside the setup, and the social titles.
+  [/(carries the )\d+\.\d+\.\d+( compiler)/g, '$1' + version + '$2', null],
+  [/(setup is version )\d+\.\d+\.\d+(:)/g, '$1' + version + '$2', null],
+  [/(content="Download Avelrik )\d+\.\d+\.\d+(")/g, '$1' + version + '$2', null],
   // the page saying which version it documents: "Version 1.3.5." and "Version 1.3.5:"
   [/(Version\s+)\d+\.\d+\.\d+(?=[.:<])/g, '$1' + version, null],
   // the button that says what it downloads
@@ -91,6 +102,7 @@ const RULES = [
 
   // the sizes, each in the sentence that carries it
   [/(Windows setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['index.html']],
+  [/(<small>)\d+\.\d+ MB( setup)/g, '$1' + exeMb + ' MB$2', ['index.html']],
   [/(Download the setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['install.html']],
   [/(It is )\d+\.\d+ MB(, because it brings)/g, '$1' + exeMb + ' MB$2', ['download.html']],
   [/(<small>)\d+\.\d+ MB(, Windows)/g, '$1' + exeMb + ' MB$2', ['install.html']],
@@ -137,11 +149,21 @@ if (hasTgz) {
   );
 }
 
-const FILES = [
-  'index.html', 'download.html', 'install.html', 'build.html', 'play.html',
-  'docs/language.html', 'docs/cli.html', 'docs/features.html', 'docs/limits.html',
-  'docs/roadmap.html', 'llms.txt', 'for-ai.txt',
-];
+// Every page, not the short list it used to be: the footer carries the release and a
+// page left out of this list kept the footer of an older release for weeks.
+const FILES = fs.readdirSync(root, { withFileTypes: true })
+  .filter((d) => d.isFile() && d.name.endsWith('.html'))
+  .map((d) => d.name)
+  .concat(
+    ['docs', '3d'].flatMap((dir) => {
+      const p = path.join(root, dir);
+      if (!fs.existsSync(p)) return [];
+      return fs.readdirSync(p)
+        .filter((f) => f.endsWith('.html'))
+        .map((f) => dir + '/' + f);
+    }),
+    ['llms.txt', 'for-ai.txt'],
+  );
 
 let stale = 0;
 for (const rel of FILES) {

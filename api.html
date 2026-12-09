@@ -36,10 +36,10 @@
 <p class="lede">A program goes in the URL and the picture comes back in the answer. One GET, no account, no key, nothing to install, and it works anywhere that can open a link.</p>
 
 <h2>The base URL</h2>
-<pre><code>https://splendorous-pixie-7b7674.netlify.app</code></pre>
+<pre><code>https://avelrik-run.vercel.app</code></pre>
 
 <h2>GET: a program in a link</h2>
-<pre><code>https://splendorous-pixie-7b7674.netlify.app/run?code=canvas(120%2C%2080)%0Afill(%22orange%22)%0Arect(10.0%2C%2010.0%2C%20100.0%2C%2060.0)&amp;format=png</code></pre>
+<pre><code>https://avelrik-run.vercel.app/run?code=canvas(120%2C%2080)%0Afill(%22orange%22)%0Arect(10.0%2C%2010.0%2C%20100.0%2C%2060.0)&amp;format=png</code></pre>
 <ul>
 <li><code>code</code> is the program, URL-encoded. It may also be plain base64url, or <code>z:</code> followed by the base64url of the raw-deflate of the program, which is what the playground's Share button makes. Either way, URL-encode the whole value.</li>
 <li><code>&amp;format=png</code> answers with the PNG itself: status 200, <code>image/png</code>.</li>
@@ -85,6 +85,6 @@ print("one circle, drawn over HTTP")
 <p>Post that, or put it in a <code>code=</code> URL, and the answer holds a 240 by 160 PNG of an orange circle and the printed line.</p>
 </main>
 
-<footer><div class="bar"><p>Avelrik 1.3.19. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.20. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>

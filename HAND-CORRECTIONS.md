@@ -283,3 +283,28 @@ What was checked, so the next person starts where this stopped rather than at th
 - the 1.3.19 setup is an NSIS installer - the Nullsoft marker is in the file - and this machine has no makensis, no NSIS package and no NSIS share directory. p7zip is installed, so a 7z self-extractor could be assembled by hand, which would be the right payload under the wrong wrapper and is not something to ship.
 
 So the installer comes from a Windows build machine that is not on this side. It is the 3D model factory's: it built the 1.3.9 setup at 13:58 on 9 December from the frozen tarball, and the ones before that, and it was building 1.3.20 the same evening. That answer came from the owner, not from anything on this machine, which is the point of the entry: the builder is outside the shipped tree and outside this one, so a release with no installer waiting on it stops here until somebody remembers to ask. Written down so the next person starts by asking the factory instead of repeating the search that found nothing.
+
+## 9 December 2026 - the footer was never stamped, and the download link pointed at the last release
+
+Adding 1.3.20 to `release-assets.txt` showed three holes in `scripts/stamp-pages.mjs` that had survived earlier releases:
+
+- the setup-name rule steps around anything under `/download/`, so the anchor's href kept pointing at `AvelrikSetup-1.3.19-c0ea5505.exe` while the anchor text said 1.3.20. The same shape sits in index.html's JSON-LD `downloadUrl`. The href now has its own rule.
+- the footer sentence "Avelrik 1.3.19. This site is maintained by hand..." was stamped by no rule, and the file list covered 12 pages out of 30, so a page kept the footer of whichever release last touched it by hand. The footer now has a rule and the list is every page.
+- the two social titles, "The setup is version X", "carries the X compiler" and the home button's "19.7 MB" subtitle (the file is 19.6 MB) had no rule either.
+
+`docs/language.html` said "Avelrik 1.3.19 is a working language with sharp edges". The number is gone rather than bumped: the sentences after it are about the language, not about a release.
+
+## 9 December 2026 - the horse note: what I published, and what was actually true
+
+A sentence went onto built-with.html saying the runner refused `use model` with the catalogue-removal message. That came from the owner's reading of a failure and was published without reproducing the refusal. It was wrong: `use model` compiles and runs on the runner.
+
+What the runner answers, measured with `POST /run` against https://avelrik-run.vercel.app, which reports avelrik 1.3.20:
+- horse28 as published: compiles in 112 ms, writes `/downloads/horse28.obj` at 15465 bytes, sha256 12775da2..., byte-identical to the `.obj` on the page, then stops with `model.avk: line 199: out of memory: the program asked for more than 384 MB`.
+- the factory's publication variant, horse28pub.avk (11136 bytes, f4f6cafe...): the same failure. One 1350 frame is over the ceiling even with the `.obj` write taken out.
+- the same variant at 800x800 and at 640x640: ok, 1047 ms and 688 ms, the same `.obj`. So in this program one 1350 paint reaches the ceiling, although `/health` says two 1350 frames fit.
+
+The page publishes horse28pub.avk and carries one dated sentence: our own program, our own compiler, our own renderer. horse28.avk stays served at its old path for anyone who followed the earlier link.
+
+## 9 December 2026 - api.html named a host that does not exist
+
+`api.html` and `for-ai.txt` gave `https://splendorous-pixie-7b7674.netlify.app` as the run API. It answers 404, "site not found", and the runner's own `/health` names https://avelrik-run.vercel.app as canonical. Both files name the vercel host now.

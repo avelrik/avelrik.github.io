@@ -233,3 +233,13 @@ gets a fresh 1.3.19 line - all three on 2026-12-09.
 | a module the engine refuses | compiled ok is not a passing build | n/a | yes, horse28.avk exits 1: `type mismatch in global.set, expected [i32] but got [f64]` | 2026-12-09 |
 | a publish that carries no compiler | a compiler defect does not hold up a page edit | yes, exit 0 with the red line printed | n/a | 2026-12-09 |
 | a publish that carries the compiler | a compiler defect stops a compiler | n/a | yes, release-assets.txt touched in the tree, exit 1: "a published program's module will not run, and this publish carries the compiler" | 2026-12-09 |
+
+## The stamping has its own failure mode
+
+`scripts/stamp-pages.mjs` rewrites the version, the setup's name, size and hash, the link
+target, the footer and the social titles on every page from `site-version.txt` and the
+matching line of `release-assets.txt`. A rule that has stopped matching leaves the page
+untouched and prints nothing, so it runs before every publish and `check-claims.mjs`
+runs after it. Two rules were added on 9 December 2026 because they were missing: the
+`/download/` href, which had been shipping the previous release's filename under the new
+release's name, and the footer, which had never been stamped at all.

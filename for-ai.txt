@@ -516,7 +516,7 @@ A complete program that compiles as it stands:
 GET is the whole route, and it is the one to use from a link, a chat, or anything that
 can only fetch a URL.
 
-GET https://splendorous-pixie-7b7674.netlify.app/run?code=<program>&format=png
+GET https://avelrik-run.vercel.app/run?code=<program>&format=png
   code is the program, URL-encoded. It may also be plain base64url, or z:<base64url of
   the raw-deflate of the program>, which is what the site's Share button makes. Either
   way, URL-encode the whole value.
