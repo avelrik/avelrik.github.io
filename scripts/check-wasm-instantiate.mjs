@@ -43,6 +43,15 @@ if (!wabt || typeof wabt.parseWat !== 'function') {
   process.exit(2);
 }
 
+// Name the compiler that was judged. A gate that tests the last release rather
+// than the next one can never let a fix through, so it says which one it tested.
+let underTest = 'unknown';
+try {
+  const h = await (await fetch(SERVICE + '/health')).json();
+  underTest = h.avelrik || h.version || 'unknown';
+} catch {}
+console.log(`compiler under test: ${underTest} (${SERVICE})`);
+
 let failed = 0;
 for (const file of files) {
   const code = fs.readFileSync(file, 'utf8');
@@ -75,7 +84,7 @@ for (const file of files) {
     const lines = msg.split('\n').map((l) => l.trim()).filter(Boolean);
     const at = Math.max(0, lines.findIndex((l) => l.includes('error:')));
     const rest = lines.slice(at);
-    console.log(`${file}: the compiler emitted a module the engine refuses`);
+    console.log(`${file}: the compiler ${underTest} emitted a module the engine refuses`);
     for (const l of rest.slice(0, 4)) console.log(`  ${l}`);
     console.log(`  the compiler answered ok; this is the module it produced, not the program's fault`);
     failed++;
