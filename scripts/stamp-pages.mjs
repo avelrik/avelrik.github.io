@@ -68,6 +68,9 @@ if (!exe || !exeBytes || !exeSha || exeSha === '-') {
 const app = line[9] && !line[9].startsWith('note=') && line[9] !== '-' ? line[9] : null;
 const appBytes = app ? line[10] : null;
 const appSha = app && line[11] && line[11] !== '-' ? line[11] : null;
+// The app's own version is read from the manifest that describes the app, so the
+// sentence on the page cannot disagree with the file a phone installs.
+const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'download/app-manifest.json'), 'utf8')).versionName;
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
@@ -108,6 +111,7 @@ const RULES = [
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
   ...(app ? [
     [/(AvelrikStudio\.apk<\/a><small>)[0-9.]+ MB/g, '$1' + (Number(appBytes) / 1e6).toFixed(1) + ' MB', ['index.html', 'download.html']],
+    [/(Its own version, read from the app's manifest, is )[0-9A-Za-z.]+/g, '$1' + appVersion, ['download.html']],
     [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
   ] : []),
 ];
@@ -171,6 +175,7 @@ if (app) {
     ['download.html', app, 'the app name'],
     ['download.html', appBytes + ' bytes', 'the app size'],
     ['download.html', appSha, 'the app SHA-256'],
+    ['download.html', "read from the app's manifest, is " + appVersion, 'the app version the manifest names'],
   );
 }
 if (hasTgz) {
