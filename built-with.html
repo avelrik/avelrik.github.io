@@ -61,7 +61,7 @@
 <p><code>built-with/horse22.avk</code> builds a horse and writes it as an <code>.obj</code>. The animal is a table of sixteen stations along its length, each station a ring of ten points, lofted into one continuous skin; the limbs and the ears are bridged into holes cut in that skin. Nothing is imported: the stations, the widths and the code that turns them into a surface are all in the file.</p>
 <img src="/built-with/horse22.png" width="1280" height="800" alt="A horse in side view, drawn from the 330 points and 354 faces the program wrote">
 <p class="cap">Drawn from <code>horse22.obj</code> as the program wrote it: 330 points, 354 faces, one watertight shell. The picture is a side view of that file, not a frame from the program.</p>
-<p>The program: <a href="/built-with/horse22.avk">horse22.avk</a>, 9895 bytes. What it wrote: <a href="/built-with/horse22.obj">horse22.obj</a>, 15472 bytes, plain text, one <code>v</code> line per point and one <code>f</code> line per face.</p>
+<p>The program: <a href="/built-with/horse22.avk">horse22.avk</a>, 9203 bytes. What it wrote: <a href="/built-with/horse22.obj">horse22.obj</a>, 15472 bytes, plain text, one <code>v</code> line per point and one <code>f</code> line per face.</p>
 <h2>A jointed rig</h2>
 <p><code>media/rig/parts.avk</code> draws the body parts pixel by pixel, each one a capsule shaded like a lit cylinder, and writes them as PNGs, so the whole asset pipeline is in the language: no image editor, no borrowed sprite.</p>
 <p><code>media/rig/rig.avk</code> declares the joints as a struct array, computes world angles and origins by forward kinematics in the language, and draws each part with image_draw_rot. Eight joints, eight parts from six PNGs.</p>

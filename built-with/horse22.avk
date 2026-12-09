@@ -1,14 +1,10 @@
-# horse22: barrel smoothed - widest at the girth, narrower at the shoulder and the hip
-# horse20 was: neck carried up, head steeper
-# horse19 was: a cheek behind the poll - wide, with all its mass below the axis
-# horse18 was: tail given thickness (0.042/0.052 not 0.030/0.045) and a downward curve
-# horse17 was: belly raised 0.08-0.10, barrel shallower, legs longer to the ground
-# horse16 was: legs with a knee and a hock
-# horse15 was: neck shortened (poll 1.30 -> 1.18) and thickened (width 0.14 -> 0.19 at the base)
-# horse12 was: head profile measured off his picture
-# horse10 was: the head is its own run of stations on its own axis, bridged into the neck's last ring
-# horse9 was: horse7 with the head's sections square to the head's own axis (-47 deg) instead of Gemini's per-station pitches horse6 with the neck shallower under the throat (0.40 -> 0.30 at the base) their body and neck stations and pitch, my head widths, face shortened to 0.32, loft with a shoulder, a hip, a neck crest and a tail in the chain.
-# 16 stations, K = 10, one continuous skin; limbs and ears bridged into holes.
+# horse22: a horse, built from stations.
+#
+# Sixteen stations run along the animal's length, each one a ring of ten points.
+# The rings are lofted into one continuous skin; the limbs and the ears are
+# bridged into holes cut in that skin. The program writes the result as a single
+# .obj: 330 points, 354 faces, one watertight shell. The stations, the widths and
+# the code that turns them into a surface are all in this file.
 use model
 use nativefile
 
@@ -207,7 +203,7 @@ fn sk_ear(i: int, ks: int, h: float, tilt: float) -> int {
   return 0
 }
 
-# front legs: straight down from the shoulder; hind legs: hock kicked back 0.08
+# front legs drop straight from the shoulder; the hind legs bend at the hock
 let zsF: [float] = [0.40, 0.24, 0.17, 0.07, 0.035, 0.00]
 let rsF: [float] = [0.062, 0.048, 0.038, 0.030, 0.036, 0.040]
 let dxF: [float] = [0.0, 0.0, 0.006, 0.006, 0.010, 0.010]
@@ -249,7 +245,7 @@ for f in faces {
 }
 let mm: Mesh = mesh_new(verts, ff)
 print("verts " + str(len(mm.verts)) + " faces " + str(len(mm.faces)))
-print("obj " + str(obj_write("/downloads/horse22.obj", mm)))
+print("obj " + str(obj_write("horse22.obj", mm)))
 
 let ctr3: V3 = mesh_centre(mm)
 let key3: V3 = norm3(-0.55, 0.55, 0.62)
@@ -263,13 +259,13 @@ let cq: Cam = make_cam(eq, ctr3, v3(0.0, 0.0, 1.0))
 paint_studio(640, 640)
 clear_frame(640, 640, 20, 20, 24)
 draw_model(mm, cq, focal_for(640, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
-print("quarter " + str(frame_png("/downloads/h22_quarter.png")))
-# the card: 176 px, coloured, on the card background
+print("quarter " + str(frame_png("h22_quarter.png")))
+# a 176 px thumbnail, coloured, on the same dark background
 paint_studio(176, 176)
 clear_frame(176, 176, 34, 34, 36)
 draw_model(mm, cq, focal_for(176, 30.0), key3, fill3, 140, 122, 102, nt, 0.22)
-print("card " + str(frame_png("/downloads/h22_card.png")))
-# silhouettes for the instrument
+print("card " + str(frame_png("h22_card.png")))
+# the same model at ten-degree steps, as flat silhouettes
 var yaws: [float] = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0]
 var yi: int = 0
 while yi < len(yaws) {
@@ -279,6 +275,6 @@ while yi < len(yaws) {
   let cy: Cam = make_cam(ey, ctr3, v3(0.0, 0.0, 1.0))
   clear_frame(176, 176, 255, 255, 255)
   draw_model(mm, cy, focal_for(176, 30.0), key3, fill3, 0, 0, 0, nt, 0.0)
-  print("sil " + str(yi) + " " + str(frame_png("/downloads/h22_" + str(yi) + ".png")))
+  print("sil " + str(yi) + " " + str(frame_png("h22_" + str(yi) + ".png")))
   yi = yi + 1
 }
