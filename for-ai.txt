@@ -536,7 +536,7 @@ POST, when the client can:
 POST /run with {"code": "<program>"} answers the same JSON as GET without &format.
 POST /save with the same body answers id, url, png_url.
 
-Limits, from /health: 64 KB of source, 8 s of running, 64 KB of printed output, 384 MB
+Limits, from /health: 64 KB of source, 30 s of running, 64 KB of printed output, 384 MB
 of memory, 120 frames, a canvas of 1600x1600 and 2,000,000 pixels, a 4 MB image, a
 256 KB request body. 30 POST and 120 GET a minute per IP address, 240 a minute per
 instance.
