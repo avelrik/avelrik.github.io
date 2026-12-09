@@ -203,6 +203,13 @@ second, so nobody is tempted to skip it. It needs a wabt module, which the langu
 tree carries; without one the check reports that it could not run and
 `check-version.sh` exits 2.
 
+Every run prints the compiler it judged, and writes a dated line to
+`runner-versions.log` the first time it sees a version it has not seen before, so the
+day the site's compiler moves is recorded rather than remembered. It writes nothing
+when the version is unchanged, which is why the file is short. Proved by hand: a first
+run records 1.3.19, a second run records nothing, and a log whose last line says 1.3.18
+gets a fresh 1.3.19 line - all three on 2026-12-09.
+
     node scripts/check-wasm-instantiate.mjs built-with/horse28.avk
     AVELRIK_WABT=/path/to/wabt node scripts/check-wasm-instantiate.mjs file.avk
 

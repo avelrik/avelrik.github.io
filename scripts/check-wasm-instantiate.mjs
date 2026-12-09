@@ -43,14 +43,36 @@ if (!wabt || typeof wabt.parseWat !== 'function') {
   process.exit(2);
 }
 
-// Name the compiler that was judged. A gate that tests the last release rather
-// than the next one can never let a fix through, so it says which one it tested.
+// Name the compiler that was judged, and keep a dated line every time it moves.
+// A gate that tests the last release rather than the next one can never let a fix
+// through, so it says which one it tested; and a version that changes without
+// anyone noticing is the same fault as a page that outlives its subject, so the
+// move is recorded where it can be read later rather than in somebody's memory.
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LOG = path.join(ROOT, 'runner-versions.log');
+
 let underTest = 'unknown';
 try {
   const h = await (await fetch(SERVICE + '/health')).json();
   underTest = h.avelrik || h.version || 'unknown';
 } catch {}
 console.log(`compiler under test: ${underTest} (${SERVICE})`);
+
+if (underTest !== 'unknown') {
+  const today = new Date().toISOString().slice(0, 10);
+  const prev = fs.existsSync(LOG)
+    ? (fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).pop() || '')
+    : '';
+  const prevVersion = prev.split(/\s+/)[3] || '';
+  if (prevVersion !== underTest) {
+    const line = `${today}  ${SERVICE}  avelrik  ${underTest}`;
+    fs.appendFileSync(LOG, line + '\n');
+    console.log(`  recorded in runner-versions.log: ${line}`);
+  } else {
+    console.log(`  unchanged since ${prev.split(/\s+/)[0]}, no new record written`);
+  }
+}
 
 let failed = 0;
 for (const file of files) {
