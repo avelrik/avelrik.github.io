@@ -9,8 +9,8 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [The language](https://avelrik.github.io/docs/language.html): the full language reference in one page.
 * [Rigs and animation](https://avelrik.github.io/docs/3d-rig.html): joints with parents, binding parts, poses, and the animation file format.
 * [3D methods](https://avelrik.github.io/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.
-* [The model library](https://avelrik.github.io/models.html): 507 builders in eight families, the call for each, and the variants.
-* [The model gallery](https://avelrik.github.io/gallery.html): 507 pictures, one for every builder, each a PNG the library's own renderer wrote from that builder's mesh.
+* [The model library](https://avelrik.github.io/models.html): being rebuilt. The previous catalogue has been removed.
+* [The model gallery](https://avelrik.github.io/gallery.html): pictures of the previous catalogue, which has been removed. Kept as they were drawn; the library is being rebuilt.
 * [The model shelf](https://avelrik.github.io/shelf.html): every builder in the library by name, with the builder, shape and declared-variant counts for each family, counted from the library's own files.
 * [Built-ins](https://avelrik.github.io/docs/builtins.html): all 126 built-in names with signatures.
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
