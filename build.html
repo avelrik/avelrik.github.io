@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Build a file in the browser: Avelrik compiled on the server and downloaded</title>
-<meta name="description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
+<meta name="description" content="Write Avelrik and download what it compiles to: JavaScript, C source, WebAssembly text, or the picture the program drew. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <link rel="canonical" href="https://avelrik.github.io/build.html">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
 <meta property="og:title" content="Build a file in the browser: Avelrik compiled on the server and downloaded">
-<meta property="og:description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
+<meta property="og:description" content="Write Avelrik and download what it compiles to: JavaScript, C source, WebAssembly text, or the picture the program drew. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <meta property="og:url" content="https://avelrik.github.io/build.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -22,13 +22,13 @@
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Build a file in the browser: Avelrik compiled on the server and downloaded">
-<meta name="twitter:description" content="Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
+<meta name="twitter:description" content="Write Avelrik and download what it compiles to: JavaScript, C source, WebAssembly text, or the picture the program drew. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=e844fcdb507c">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Build a file in the browser: Avelrik compiled on the server and downloaded","description":"Write Avelrik and download what it compiles to: JavaScript, C source or WebAssembly text. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.","url":"https://avelrik.github.io/build.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Build a file in the browser: Avelrik compiled on the server and downloaded","description":"Write Avelrik and download what it compiles to: JavaScript, C source, WebAssembly text, or the picture the program drew. The compiler runs on the server, the file you download is the bytes it just produced, and the page shows the SHA-256 the runner computed for them.","url":"https://avelrik.github.io/build.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details class="here"><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html" aria-current="page">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
@@ -41,17 +41,24 @@
 <label><input type="radio" name="build-target" value="js" checked> JavaScript <small>.js, runs under node, and in a page with a script tag</small></label>
 <label><input type="radio" name="build-target" value="c"> C source <small>.c, needs a C compiler</small></label>
 <label><input type="radio" name="build-target" value="wasm"> WebAssembly text <small>.wat, needs an assembler</small></label>
+<label><input type="radio" name="build-target" value="png"> The picture it drew <small>.png, the frame the program drew on the runner</small></label>
 </fieldset>
 <p class="play-row"><label for="build-code">Program</label></p>
 <textarea id="build-code" rows="15" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Avelrik program"></textarea>
 <p class="play-row"><button type="button" id="build-go" class="btn">Build</button> <span id="build-status" class="play-status"></span></p>
 <pre id="build-error" hidden></pre>
+<div id="build-media" hidden>
+<p><img id="build-shot" alt="the frame the program drew" style="max-width:100%;height:auto"></p>
+</div>
+<pre id="build-out" hidden></pre>
+<p id="build-files" class="play-hint" hidden></p>
 <div id="build-card" class="build-card" hidden>
 <dl class="kv"><dt>File</dt><dd id="build-file"></dd><dt>Size</dt><dd id="build-size"></dd><dt>SHA-256</dt><dd id="build-hash" class="build-hash"></dd></dl>
 <p><a id="build-download" class="btn" href="#">Download</a></p>
 </div>
 <p class="build-needs" data-needs="js" hidden>One JavaScript file. Run it with <code>node program.js</code> and it prints to stdout; put it in a page with a script tag and the canvas, window and keyboard built-ins work too.</p>
 <p class="build-needs" data-needs="c" hidden>One C file. Compile it with <code>gcc program.c -lm -o program</code>, then run <code>./program</code>. This is the same C the native target compiles.</p>
+<p class="build-needs" data-needs="png" hidden>One PNG, the frame the program drew. This runs the program on the runner and hands you the picture it produced, at the size it drew it. A file the program writes itself, such as <code>render_ref(k, "human.png", 512)</code>, stays on the runner: the runner reports its name, its size and its kind, and this page cannot hand you its bytes.</p>
 <p class="build-needs" data-needs="wasm" hidden>WebAssembly text, not a binary. It needs an assembler and a host, which earlier archives carried as <code>runtime/wat2wasm.js</code> and <code>runtime/wasm_host.js</code>. Earlier archives are withdrawn and the setup is the way in, so those two scripts are no longer published here.</p>
 </div>
 <h2>The same source, the same bytes</h2>
@@ -89,6 +96,59 @@ while i < len(parts) {
   var needs = document.querySelectorAll(".build-needs");
   var busy = false;
   var lastUrl = null;
+  var media = document.getElementById("build-media");
+  var shot = document.getElementById("build-shot");
+  var outBox = document.getElementById("build-out");
+  var filesEl = document.getElementById("build-files");
+
+  function sha256hex(blob) {
+    if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.digest)) {
+      return Promise.reject(new Error("no subtle crypto"));
+    }
+    return blob.arrayBuffer().then(function (buf) {
+      return window.crypto.subtle.digest("SHA-256", buf);
+    }).then(function (h) {
+      var b = new Uint8Array(h), out = "";
+      for (var i = 0; i < b.length; i++) { out += (b[i] < 16 ? "0" : "") + b[i].toString(16); }
+      return out;
+    });
+  }
+
+  function showPicture(d) {
+    var bin = atob(d.image);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    var blob = new Blob([bytes], { type: "image/png" });
+    var file = baseName() + ".png";
+    lastUrl = URL.createObjectURL(blob);
+    link.href = lastUrl;
+    link.download = file;
+    shot.src = lastUrl;
+    media.hidden = false;
+    fileEl.textContent = file;
+    sizeEl.textContent = blob.size + " bytes";
+    card.hidden = false;
+    hashEl.textContent = "computing it in your browser";
+    sha256hex(blob).then(function (h) {
+      hashEl.textContent = h;
+    }).catch(function () {
+      hashEl.textContent = "this browser would not compute one; the bytes above are what you downloaded";
+    });
+    if (d.stdout) { outBox.hidden = false; outBox.textContent = d.stdout; } else { outBox.hidden = true; outBox.textContent = ""; }
+    if (d.files && d.files.length) {
+      var parts = [];
+      for (var j = 0; j < d.files.length; j++) {
+        var f = d.files[j];
+        parts.push(f.name + " (" + f.bytes + " bytes, " + f.kind + ")");
+      }
+      filesEl.hidden = false;
+      filesEl.textContent = "The program also wrote " + parts.join("; ") + " on the runner. Those bytes stay there: this page can show you the picture it drew, not a file it saved.";
+    } else {
+      filesEl.hidden = true;
+      filesEl.textContent = "";
+    }
+    say("drew " + (d.width || "?") + " by " + (d.height || "?") + " in " + (typeof d.total_ms === "number" ? d.total_ms + " ms" : "one pass"), "");
+  }
 
   var EXT = { js: "js", c: "c", wasm: "wat" };
 
@@ -127,6 +187,12 @@ while i < len(parts) {
 
   function reset() {
     card.hidden = true;
+    media.hidden = true;
+    shot.removeAttribute("src");
+    outBox.hidden = true;
+    outBox.textContent = "";
+    filesEl.hidden = true;
+    filesEl.textContent = "";
     errBox.hidden = true;
     errBox.textContent = "";
     if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
@@ -136,14 +202,18 @@ while i < len(parts) {
     if (busy) { return; }
     busy = true;
     goBtn.disabled = true;
-    goBtn.textContent = "Building\u2026";
+    goBtn.textContent = (target() === "png") ? "Drawing" : "Building";
     say("building\u2026", "busy");
     reset();
     var t = target();
-    fetch(RUNNER + "/compile", {
+    var where = (t === "png") ? RUNNER + "/run" : RUNNER + "/compile";
+    var payload = (t === "png")
+      ? { code: box.value, v: visitor() }
+      : { code: box.value, target: t, v: visitor() };
+    fetch(where, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: box.value, target: t, v: visitor() })
+      body: JSON.stringify(payload)
     }).then(function (r) {
       return r.text().then(function (text) {
         var d = null;
@@ -165,11 +235,12 @@ while i < len(parts) {
         return;
       }
       if (!d.ok) {
-        say("the program did not build", "bad");
+        say(t === "png" ? "the program did not run" : "the program did not build", "bad");
         errBox.hidden = false;
         errBox.textContent = d.error || "the runner did not say what went wrong";
         return;
       }
+      if (t === "png") { showPicture(d); return; }
       var blob = new Blob([d.output], { type: "text/plain;charset=utf-8" });
       var file = baseName() + "." + (EXT[t] || "txt");
       lastUrl = URL.createObjectURL(blob);
