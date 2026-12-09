@@ -159,3 +159,14 @@ p.mcount{margin:-6px 0 10px;color:var(--muted);font-size:13px}
 .mnote p{margin:4px 0 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:9.5px;line-height:1.35;overflow-wrap:anywhere}
 .mvarimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:6px 0}
+
+/* the shelf: a wide, three-column index of every builder. One column of 507
+   names was thirteen screens; three columns keep the family blocks separate
+   and let the eye scan a family at a time. Names must not break mid-word, so
+   the columns get room rather than a hyphen. */
+main.shelf{max-width:1120px}
+main.shelf table{width:100%}
+main.shelf ul:not(.famnav){column-count:3;column-gap:2.5rem}
+main.shelf ul:not(.famnav) li{break-inside:avoid;margin:.12rem 0;overflow-wrap:normal;word-break:keep-all}
+@media (max-width:900px){main.shelf ul:not(.famnav){column-count:2}}
+@media (max-width:560px){main.shelf ul:not(.famnav){column-count:1}}
