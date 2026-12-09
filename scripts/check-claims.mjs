@@ -113,12 +113,19 @@ for (const t of realTargets) if (!quotedTargets.has(t)) fail("control", "built-w
 for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-with/site-generator.txt", `the quoted page_build() offers "${t}" and the page does not`);
 
 // ---- 4. sentences that assert behaviour with nothing to point at, for judgement
+// Only sentences that make a claim about behaviour a visitor would act on.
+// "cannot" and "no longer" were in the first draft and turned the list into
+// changelog prose; a list nobody reads is worse than no list.
 const PATTERNS = [
   /is being moved/i, /does not run/i, /not running/i, /has not been tested/i,
-  /is tested/i, /not supported/i, /cannot\b/i, /withdrawn/i, /no longer/i,
+  /is tested on/i, /no longer published/i, /is withdrawn/i,
 ];
+// changelog.html is history by construction; built-with.html describes past
+// work. Neither makes a claim about what the site does now.
+const JUDGEMENT_SKIP = new Set(["changelog.html", "built-with.html"]);
 const judgement = [];
 for (const page of pages) {
+  if (JUDGEMENT_SKIP.has(page)) continue;
   const text = read(page).replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   for (const s of text.split(/(?<=[.!?])\s+/)) {
     if (PATTERNS.some((p) => p.test(s))) judgement.push(`${page}: ${s.trim().slice(0, 160)}`);

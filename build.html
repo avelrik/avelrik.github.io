@@ -34,6 +34,7 @@
 <main>
 <h1>Build a file</h1>
 <div class="note"><b>Build works.</b> The compiler runs on a server: press Build and the file it produced is offered for download, with its size and the SHA-256 the runner computed. Nothing of the language is downloaded to your device. <noscript>Build needs JavaScript: the page has to send the program to the runner and hand you the bytes that come back.</noscript></div>
+<p class="play-hint" id="runner-version" hidden></p>
 <p class="lede">Write a program, choose what you want out of the compiler, and download it. The compiler runs on a server: your program is sent to it once, and the file you download is the bytes it sent back.</p>
 <div class="play">
 <p class="play-row"><label for="build-name">File name</label> <input id="build-name" class="build-name" type="text" value="program" size="16" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="File name"> <span class="play-hint">lowercase letters, digits, hyphen and underscore; the extension comes from what you build</span></p>
@@ -136,13 +137,29 @@ while i < len(parts) {
     });
     if (d.stdout) { outBox.hidden = false; outBox.textContent = d.stdout; } else { outBox.hidden = true; outBox.textContent = ""; }
     if (d.files && d.files.length) {
-      var parts = [];
+      filesEl.hidden = false;
+      filesEl.textContent = "";
+      var lead = document.createElement("span");
+      lead.textContent = "The program also wrote ";
+      filesEl.appendChild(lead);
       for (var j = 0; j < d.files.length; j++) {
         var f = d.files[j];
-        parts.push(f.name + " (" + f.bytes + " bytes, " + f.kind + ")");
+        if (j > 0) { filesEl.appendChild(document.createTextNode("; ")); }
+        if (f.url) {
+          var a = document.createElement("a");
+          a.href = RUNNER + f.url;
+          a.rel = "noopener";
+          a.setAttribute("download", f.name);
+          a.textContent = f.name;
+          filesEl.appendChild(a);
+        } else {
+          filesEl.appendChild(document.createTextNode(f.name));
+        }
+        filesEl.appendChild(document.createTextNode(" (" + f.bytes + " bytes, " + f.kind + ")"));
       }
-      filesEl.hidden = false;
-      filesEl.textContent = "The program also wrote " + parts.join("; ") + " on the runner. Those bytes stay there: this page can show you the picture it drew, not a file it saved.";
+      var tail = document.createElement("span");
+      tail.textContent = ". Those downloads come from the runner and stop working 15 minutes after the run: run the program again to get fresh links.";
+      filesEl.appendChild(tail);
     } else {
       filesEl.hidden = true;
       filesEl.textContent = "";
@@ -265,6 +282,16 @@ while i < len(parts) {
   var radios = document.querySelectorAll('input[name="build-target"]');
   for (var i = 0; i < radios.length; i++) {
     radios[i].addEventListener("change", function () { showNeeds(); reset(); say(""); });
+  }
+
+  var healthEl = document.getElementById("runner-version");
+  if (healthEl) {
+    fetch(RUNNER + "/health").then(function (r) { return r.json(); }).then(function (h) {
+      if (h && h.avelrik) {
+        healthEl.textContent = "The runner's compiler is " + h.avelrik + " right now (read from its /health). The version in the footer is the site's own setup build, a different number.";
+        healthEl.hidden = false;
+      }
+    }).catch(function () {});
   }
 
   var starter = document.getElementById("build-starter");
