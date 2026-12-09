@@ -147,3 +147,20 @@ The live-bundle 404 branch: it needs the site to stop serving
 `get()` classification it depends on was tested directly instead (a missing path
 returns 404, a real one 200), and the same branch shape runs green-path on every
 release check.
+
+## The built-in count check (`scripts/gen-builtins.mjs`)
+
+Three branches, all three made to fail on purpose on 9 December 2026 before
+being trusted:
+
+1. `--check` against a page whose number was wrong by one: exit 1, naming the
+   page and the number it should carry. Restored: exit 0.
+2. `--check` against a page whose sentence had been reworded so the pattern no
+   longer matches: exit 1 with "the pattern is stale, not the page", which is
+   the failure a silent regex produces. Restored: exit 0.
+3. `--verify-source` against a `builtins-facts.json` edited to say 125 names:
+   exit 1 printing both sides. Restored: exit 0.
+
+The green path runs on every `check-version.sh`, against the tarball it just
+verified, so a facts file that has gone stale against a new artifact fails the
+release check rather than the next page edit.

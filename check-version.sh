@@ -106,6 +106,18 @@ case "$docbad" in
   *) echo "doc check NOT run for $v (exit $docbad)"; docunrun=1 ;;
 esac
 
+# The built-in count: builtins-facts.json must match the compiler in this
+# artifact, and every page that states the count must carry it. Two failures,
+# not one: a stale facts file and a stale page are different repairs.
+countbad=0
+node scripts/gen-builtins.mjs --verify-source "$src" > "$tmp/builtins.log" 2>&1 || countbad=$?
+node scripts/gen-builtins.mjs --check >> "$tmp/builtins.log" 2>&1 || countbad=$?
+case "$countbad" in
+  0) ;;
+  1) echo "built-in count check FAILED for $v"; sed 's/^/  /' "$tmp/builtins.log" | head -20; countfail=1 ;;
+  *) echo "built-in count check NOT run for $v (exit $countbad)"; countunrun=1 ;;
+esac
+
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 size() { wc -c < "$1" | tr -d ' '; }
 # get <url> <file>: 0 fetched, 1 the server does not have it (404/410), 2 could not
@@ -291,5 +303,7 @@ fi
 if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
 echo "release check passed for $v: bundle built, served and published, tarball and setup assets match"
+if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${countfail:-0}" = "1" ]; then exit 1; fi
 if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
