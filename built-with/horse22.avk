@@ -6,6 +6,7 @@
 # .obj: 330 points, 354 faces, one watertight shell. The stations, the widths and
 # the code that turns them into a surface are all in this file.
 use model
+use shape
 use nativefile
 
 let K: int = 10
