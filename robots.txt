@@ -1,54 +1,74 @@
-# avelrik: every page is public and every crawler may read it
+# avelrik: every page is public and every crawler may read it.
+# The archived catalogue pictures under /models/ are kept but must not be indexed:
+# the catalogue they show has been removed from the language.
+
 User-agent: *
 Allow: /
 Allow: /googled
+Disallow: /models/
 
 User-agent: Googlebot
 Allow: /
+Disallow: /models/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /models/
 
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /models/
 
 User-agent: GPTBot
 Allow: /
+Disallow: /models/
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /models/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /models/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /models/
 
 User-agent: Claude-Web
 Allow: /
+Disallow: /models/
 
 User-agent: anthropic-ai
 Allow: /
+Disallow: /models/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /models/
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /models/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /models/
 
 User-agent: CCBot
 Allow: /
+Disallow: /models/
 
 User-agent: meta-externalagent
 Allow: /
+Disallow: /models/
 
 User-agent: Amazonbot
 Allow: /
+Disallow: /models/
 
 User-agent: cohere-ai
 Allow: /
+Disallow: /models/
 
 Sitemap: https://avelrik.github.io/sitemap.xml
