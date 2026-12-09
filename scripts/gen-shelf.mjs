@@ -118,6 +118,10 @@ const STAMPS = [
   ['models.html', /(\d+) shapes, and the (\d+) declared variants/g,
     (f) => f.shapes + ' shapes, and the ' + f.variants + ' declared variants', 'the models shapes sentence'],
   ['models.html', /See all (\d+) models/g, (f) => 'See all ' + f.builders + ' models', 'the gallery button'],
+  ['llms.txt', /(\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families, the call for each/g,
+    (f) => f.builders + ' builders in ' + famWord + ' families, the call for each', 'the llms.txt model line'],
+  ['llms-full.txt', /The library carries (\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families, (\d+) shapes and (\d+) declared variants/g,
+    (f) => 'The library carries ' + f.builders + ' builders in ' + famWord + ' families, ' + f.shapes + ' shapes and ' + f.variants + ' declared variants', 'the llms-full model line'],
   ['models.html', /(\d+) names in the taxonomy, (\d+) builder functions, (\d+) of them declared variants/g,
     (f) => f.builders + ' names in the taxonomy, ' + f.builders + ' builder functions, ' + f.variants + ' of them declared variants', 'the cross-check sentence'],
 ];
