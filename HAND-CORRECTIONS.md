@@ -101,6 +101,9 @@ Newest first. Each entry says what changed, where, and the reason.
 - The setup on the pages is still `AvelrikSetup-1.3.7-580a5ab3.exe`: no 1.3.8 setup exists yet. Both pages say which version it carries, and say that a GUI build needs the 1.3.8 tarball. When the 1.3.8 setup lands, both move together.
 - The artifact's own Tests line says 64 with 3 skipped for the gui suite. The verified run from a clean extract of this artifact is 77 passed, 0 failed, 0 skipped. The changelog page carries 77 and, under it, a note quoting the artifact's line and saying why the two differ. The artifact's Tests line is to be corrected in 1.3.9; the site is not to render the stale number without that note.
 
+- `built-with/site-generator.txt` is the site generator's source, quoted as an artifact. It pointed its no-video fallback and its download caption at `/media/promo-1080.mp4`, which the v10 film push deleted. Both now point at `/media/promo-720.mp4`, the file that exists, and the caption says "the same film" instead of "1080p master" so it does not describe a 720 file as a master. The comment above `COMMIT` also said `promo-poster.jpg`; the poster is a `.png`. When the 1080p master of the v10 cut arrives, that push restores the 1080 link and the "1080p master" caption together, and drops this note.
+- `docs/limits.html` said "There is no installer and no icon" inside the Windows bullet. True of the `.exe` that `--target windows` produces, false as a reader takes it since 1.3.7 ships an installer. The sentence now reads "There is no installer and no icon for the `.exe` it produces", which is the claim it always meant.
+
 ## Standing rules for whoever replays these
 
 - Never state that anything was tested on Windows. It has not been.

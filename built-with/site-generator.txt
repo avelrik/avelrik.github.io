@@ -28,8 +28,8 @@ let SETUP_BYTES = "331425"
 let INSTALLED_MB = "11"
 let COMMIT = "e4d2be85"
 
-# The promo film: the file base name under /media/ (promo-1080.mp4, promo-720.mp4,
-# promo-poster.jpg), the length in whole seconds, and the program that rendered it.
+# The promo film: the file base name under /media/ (promo-720.mp4,
+# promo-poster.png), the length in whole seconds, and the program that rendered it.
 # Empty PROMO means no promo section on the home page at all, which is the state
 # until the rendered film exists.
 let PROMO = "promo"
@@ -1041,14 +1041,14 @@ fn promo_block() -> str {
   var b = "<section class=\"promo\" id=\"film\">\n"
   b = b + "<video autoplay controls muted loop playsinline preload=\"metadata\" poster=\"/media/promo-poster.png\" aria-label=\"" + NAME + " promo film, starts muted, unmute it in the player\">\n"
   b = b + "<source src=\"/media/promo-720.mp4\" type=\"video/mp4\">\n"
-  b = b + "Your browser does not play video. <a href=\"/media/promo-1080.mp4\">Open the film</a>.\n"
+  b = b + "Your browser does not play video. <a href=\"/media/promo-720.mp4\">Open the film</a>.\n"
   b = b + "</video>\n"
   var cap = "<p class=\"cap\">" + PROMO_SECS + " seconds, " + PROMO_FRAMES + " frames at 1920x1080 and 30 fps, rendered frame by frame by a program written in " + NAME + " itself"
   if len(PROMO_SRC) > 0 { cap = cap + ": the frames come from <code>" + PROMO_SRC + "</code>" }
   if len(PROMO_COMMIT) > 0 { cap = cap + " at commit " + PROMO_COMMIT }
   cap = cap + ", and ffmpeg only joins and encodes them. The figure in it is the model library's own: built from the primitives, rigged with fourteen joints and posed with its walk."
   if len(PROMO_AUDIO) > 0 { cap = cap + " " + PROMO_AUDIO }
-  cap = cap + " The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href=\"/media/promo-1080.mp4\" download>1080p master</a> is the same film at full size.</p>\n"
+  cap = cap + " The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. The <a href=\"/media/promo-720.mp4\" download>same film</a> can be downloaded at full size.</p>\n"
   b = b + cap
   b = b + "</section>\n"
   return b
