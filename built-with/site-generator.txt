@@ -373,6 +373,10 @@ fn layout(p: Page) -> str {
   s = s + "<title>" + esc(p.title) + "</title>\n"
   s = s + "<meta name=\"description\" content=\"" + esc(p.desc) + "\">\n"
   s = s + "<link rel=\"canonical\" href=\"" + page_url(p) + "\">\n"
+  s = s + "<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"any\">\n"
+  s = s + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon-96.png\">\n"
+  s = s + "<link rel=\"icon\" type=\"image/png\" sizes=\"48x48\" href=\"/favicon-48.png\">\n"
+  s = s + "<link rel=\"apple-touch-icon\" href=\"/apple-touch-icon.png\">\n"
   # link previews: absolute https URLs, because a crawler reads these from outside
   s = s + "<meta property=\"og:type\" content=\"website\">\n"
   s = s + "<meta property=\"og:site_name\" content=\"" + NAME + "\">\n"
