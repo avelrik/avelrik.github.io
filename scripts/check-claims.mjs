@@ -80,7 +80,6 @@ const ALLOWED = {
   },
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
   "index.html": { "1.2.0": "says what 1.2.0 added to the language" },
-  "shelf.html": { "1.3.8": "the release the builder counts were taken from" },
   "docs/limits.html": {
     "1.1.0": "the release the limits were measured on",
     "1.0.0": "the first release, whose meaning the page explains",

@@ -191,11 +191,13 @@ if [ -z "$src" ]; then
   shelfunrun=1
 elif [ ! -d "$src/lib/models" ]; then
   # Not a could-not-run: nothing in this environment is missing. The artifact does
-  # not carry the model library, and models-facts.json records the tree the page's
-  # numbers did come from, so they cannot be re-derived from what the site
-  # publishes. This line retires itself the day an archive carries lib/models.
-  factsfrom=$(node -p "require('./models-facts.json').source" 2>/dev/null || echo "see models-facts.json")
-  echo "model count check: the $v artifact carries no lib/models, so shelf.html's numbers are of $factsfrom, which this site does not publish; nothing to compare"
+  # not carry the model library, and no page quotes a count of it: shelf.html says
+  # the catalogue is being rebuilt, and models-facts.json - which held the 1.3.9
+  # numbers and was served at /models-facts.json - was deleted on 10 December 2026
+  # rather than left describing a catalogue that no longer exists. This line
+  # retires itself the day an archive carries lib/models, when the count becomes a
+  # real comparison again.
+  echo "model count check: the $v artifact carries no lib/models and no page quotes a current model count (shelf.html says the catalogue is being rebuilt; the 507 figures survive only inside dated changelog entries); nothing to count"
 else
   shelfbad=0
   node scripts/gen-shelf.mjs "$src/lib/models" --check > "$tmp/shelf.log" 2>&1 || shelfbad=$?
