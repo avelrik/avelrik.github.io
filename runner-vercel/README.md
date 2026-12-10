@@ -95,3 +95,32 @@ break if someone changed it: the next push to `main` would deploy a runner with 
 bundle to production, and the service would answer 500 until the previous deployment was
 promoted back. Change it only after a build has produced `api/run.cjs` on a builder and
 the acceptance set has passed against a preview.
+
+## A credential that exists on this project: the automation protection bypass
+
+Preview deployments are behind Vercel Authentication and answer 401 to a plain request,
+so a preview cannot be checked by anything that is not signed in. The project therefore
+has one **Protection Bypass for Automation** secret. It was added by the Vercel CLI as a
+side effect of `vercel curl` on 10 December 2026 and is kept deliberately, because
+preview acceptance runs will happen again and a bypass that is revoked and re-added
+every time ends up pasted somewhere.
+
+What it grants: read access to this project's protected deployments. That means preview
+URLs and the per-deployment URLs of production deployments. It does **not** grant
+anything on the public service: the project's own domain (`avelrik-run.vercel.app`) is
+not behind Vercel Authentication at all, which is why an ordinary request to it works
+with no bypass. Protection is set to `all_except_custom_domains`, so the live service is
+public by design and this secret adds nothing to it. It is scoped to this project, not to
+the account or to other projects.
+
+Where it is used: nowhere automatically. `acceptance.mjs` takes it at run time as
+`--bypass <secret>`, or reads `VERCEL_AUTOMATION_BYPASS_SECRET` from the environment, and
+adds it to each request as a query parameter. It is not stored in this repository, not in
+any commit, and not in `.vercel/project.json`. Use it for an acceptance run against a
+preview URL and nothing else.
+
+Where to revoke it: Vercel, project `avelrik-run`, Settings, Deployment Protection,
+Protection Bypass for Automation. The CLI can also do it (`vercel project protection`,
+which names the project id), and the API is `PATCH /v9/projects/<id>` with
+`protectionBypass` emptied. Revoking it breaks nothing except the ability to run
+acceptance against a protected preview.
