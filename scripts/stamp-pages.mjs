@@ -30,6 +30,7 @@
 // own name.
 
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,6 +145,32 @@ const languageVersion = limitsRecord && limitsRecord.runner_version ? limitsReco
 const archiveName = languageVersion && fs.existsSync(path.join(root, 'download'))
   ? (fs.readdirSync(path.join(root, 'download')).find((f) => f === 'avelrik-' + languageVersion + '.tar.gz') || null)
   : null;
+// The download page states the archive's byte count and SHA-256 in a sentence. Nothing
+// stamped that sentence, so it kept 1.3.34's name, size and hash while the archive beside
+// it was 1.3.36 - the same shape as the setup sizes, and caught by the same idea: a figure
+// that describes a file on the page is read from that file.
+const archiveBytes = archiveName ? fs.statSync(path.join(root, 'download', archiveName)).size : null;
+const archiveSha = archiveName
+  ? createHash('sha256').update(fs.readFileSync(path.join(root, 'download', archiveName))).digest('hex')
+  : null;
+// How many files the archive carries, counted out of the archive: install.html states the
+// number as the proof that the setup's payload was compared file for file, and a number
+// typed into a page is the number that goes stale at the next release.
+function countFilesInTarGz(file) {
+  const tar = zlib.gunzipSync(fs.readFileSync(file));
+  let n = 0, off = 0;
+  while (off + 512 <= tar.length) {
+    const block = tar.subarray(off, off + 512);
+    if (block.every((b) => b === 0)) break;
+    const name = block.subarray(0, 100).toString('utf8').replace(/\0.*$/, '');
+    const size = parseInt(block.subarray(124, 136).toString('utf8').trim() || '0', 8) || 0;
+    const type = String.fromCharCode(block[156] || 48);
+    if (name && (type === '0' || type === '\0') && !name.endsWith('/')) n++;
+    off += 512 + Math.ceil(size / 512) * 512;
+  }
+  return n;
+}
+const archiveFileCount = archiveName ? countFilesInTarGz(path.join(root, 'download', archiveName)) : null;
 
 // The stylesheet's cache key is the first twelve hex of the file's own hash. It was
 // typed into every page and had gone stale against style.css, so a style change would
@@ -169,6 +196,16 @@ const RULES = [
   // its own rule: without it a page names 1.3.20 and links 1.3.19, which is how the
   // download page has shipped before. The same shape sits in index.html's JSON-LD.
   [/(\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, '$1' + exe, null],
+  // The source archive's own sentence: name, byte count and hash, all read off the file.
+  ...(archiveName ? [[
+    /(<a href="\/download\/)avelrik-\d+\.\d+\.\d+\.tar\.gz(">)avelrik-\d+\.\d+\.\d+\.tar\.gz(<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>\. That is the \d+\.\d+\.\d+ tree/g,
+    '$1' + archiveName + '$2' + archiveName + '$3' + archiveBytes + ' bytes, SHA-256 <code>' + archiveSha + '</code>. That is the ' + languageVersion + ' tree',
+    ['download.html'],
+  ], [
+    /(all )\d+( files of the )\d+\.\d+\.\d+( archive this site publishes)/g,
+    '$1' + archiveFileCount + '$2' + languageVersion + '$3',
+    ['install.html'],
+  ]] : []),
   // The footer says which release the site is serving. It was never stamped, so every
   // page kept the footer of whichever release last touched it by hand.
   [/(<p>Avelrik\s+)\d+\.\d+\.\d+(\.)/g, '$1' + version + '$2', null],

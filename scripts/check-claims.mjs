@@ -184,6 +184,14 @@ for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-w
 // other archive is still refused, and so is an archive sitting in the repo that no
 // page links.
 const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
+// An archive that stays served after a newer release replaces it, and is deliberately not
+// linked from any page. Removing one is not an option - a link in someone's hand must not
+// 404, and the setup published beside it was proved by extraction against it - so it is
+// named here with the reason, rather than deleted from the repo to quiet the check.
+const SERVED_UNLINKED_ARCHIVES = {
+  "avelrik-1.3.34.tar.gz":
+    "the archive the 1.3.34 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.36 is the current archive",
+};
 const linkedArchives = new Set();
 for (const page of pages) {
   const html = read(page);
@@ -208,6 +216,7 @@ for (const dir of [".", "download"]) {
     if (f === "avelrik-examples.zip") continue;
     if (!/\.(tgz|tar\.gz|zip)$/.test(f)) continue;
     if (dir === "download" && linkedArchives.has(f)) continue;
+    if (dir === "download" && SERVED_UNLINKED_ARCHIVES[f]) continue;
     fail("archive", dir, `${f} is an archive in the repo that no page links with its size and hash`);
   }
 }

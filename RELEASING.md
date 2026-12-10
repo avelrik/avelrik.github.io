@@ -65,6 +65,12 @@ CLI login, and it deploys that line's bundle, never its own tree. The deploy dir
      stdout `2`.
    - **A save.** One `POST /save` returns `saved: true`, `recorded: true`, and
      `GET /run/<id>?format=json` reads the record back.
+   - **The delete trace.** `/health` carries a `last_delete` field. On a bundle without the
+     trace it is absent or null, and null is correct there. On a bundle with the trace it
+     must name a time and counts, and the time must be one you can account for: the store
+     production uses already holds delete rows from the checks that ran against it, so a
+     fresh-looking null on a trace bundle is a fault, not a clean start. Do not try to make
+     it null - removing the row is itself a delete and writes a newer trace in its place.
 4. Report the sha deployed, the `x-vercel-id` header verbatim, the store fields, and whether
    the run recorded. A successful deploy is not a working store.
 
