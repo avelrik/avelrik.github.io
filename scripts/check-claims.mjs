@@ -202,6 +202,8 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
+  "avelrik-1.3.40.tar.gz":
+    "served at its stable URL and no longer linked: 1.3.41 is the current archive, and 1.3.40's nine node_modules/.bin links do not resolve, which 1.3.41 fixes",
   "avelrik-1.3.37.tar.gz":
     "the archive the 1.3.37 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.40 is the current archive",
   "avelrik-1.3.36.tar.gz":

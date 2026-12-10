@@ -137,13 +137,9 @@ for (const d of docs) {
 // reaches that release the exception must be gone, or this check fails - so it
 // cannot quietly become permanent, which is what an exception without an end does.
 const DECLARED = [
-  {
-    name: 'finite',
-    missingFrom: 'SPEC.md (tarball)',
-    until: '1.3.41',
-    owner: 'the language line',
-    why: 'the compiler has had finite since 1.3.34 and SPEC.md never documented it; the language line documents it in 1.3.41',
-  },
+  // Empty since 1.3.41: SPEC.md documents finite, so the debt this list carried for
+  // 1.3.40 is paid. A new entry needs a name, the document missing it, the release
+  // that closes it and its owner, or it is a permanent hole with a comment.
 ];
 
 const siteVersion = (() => {

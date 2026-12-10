@@ -44,8 +44,25 @@ tar -xzf "$TMP/$archive" -C "$TMP/tree" --strip-components=1 || { echo "check-se
 
 # The setup carries the archive's tree plus the two files that make it runnable on a
 # machine with no Node, and an uninstaller. Everything else must match the archive.
-( cd "$TMP/tree"  && find . -type f | sort | xargs -d'\n' sha256sum ) | sed 's|  \./|  |' > "$TMP/tree.sha"
-( cd "$TMP/setup" && find . -type f ! -name uninstall.exe ! -path './$PLUGINSDIR/*' | sort | xargs -d'\n' sha256sum ) | sed 's|  \./|  |' > "$TMP/setup.sha"
+# The archive may carry a symbolic link. A Windows installer cannot store one, so the
+# setup carries the bytes of the file the link points at, under the link's own name.
+# Both sides are therefore hashed by the bytes that end up on disk after an install:
+# sha256sum follows a link and reads the file behind it. A link that does not resolve
+# is a fault in the archive itself, and this check says so instead of skipping it.
+links=$(cd "$TMP/tree" && find . -type l | sort)
+nlinks=0
+if [ -n "$links" ]; then
+  for l in $links; do
+    if [ ! -f "$TMP/tree/$l" ]; then
+      echo "check-setup-payload: FAILED - $archive carries the link $l, which points at nothing"
+      exit 1
+    fi
+    nlinks=$((nlinks + 1))
+    echo "carried as its target's bytes: ${l#./} -> $(readlink "$TMP/tree/$l")"
+  done
+fi
+( cd "$TMP/tree"  && find . \( -type f -o -type l \) | sort | xargs -d'\n' sha256sum ) | sed 's|  \./|  |' > "$TMP/tree.sha"
+( cd "$TMP/setup" && find . \( -type f -o -type l \) ! -name uninstall.exe ! -path './$PLUGINSDIR/*' | sort | xargs -d'\n' sha256sum ) | sed 's|  \./|  |' > "$TMP/setup.sha"
 
 n=$(wc -l < "$TMP/tree.sha")
 diffs=$(awk 'NR==FNR { want[$2]=$1; next } { if (!($2 in want)) { print "extra in the setup: " $2; next } if (want[$2] != $1) print "differs: " $2; seen[$2]=1 } END { for (f in want) if (!(f in seen)) print "missing from the setup: " f }' "$TMP/tree.sha" "$TMP/setup.sha")
@@ -60,4 +77,4 @@ if [ -n "$(printf '%s' "$diffs")" ]; then
   echo "check-setup-payload: FAILED - the setup is not the archive it claims to be"
   exit 1
 fi
-echo "check-setup-payload: $n files in the archive, all present in the setup with the same bytes"
+echo "check-setup-payload: $n files in the archive, all present in the setup with the same bytes ($nlinks of them links, carried as their target's bytes)"
