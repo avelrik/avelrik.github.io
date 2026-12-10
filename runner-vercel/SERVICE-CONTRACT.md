@@ -99,6 +99,17 @@ but not the program name, which is what 1.3.30 changes: the 1.3.30 bundle alone
 produces `program.avk: line 1: unknown name 'nope'`. So after a swap the accepted
 string is name and line in one string, and this live answer is the before-picture.
 
+### POST /run with a program that fails at run time, status 200 with ok:false
+Body `{"code":"let a: [int] = [1, 2, 3]\nprint(str(a[5]))"}`:
+```
+{"ok":false,"image":null,"stdout":"","error":"runtime error at line 2: index 5 out of range (length 3)","width":0,"height":0,"compile_ms":1,...}
+```
+Observed on 10 December 2026. This is the important one for the name-and-line question:
+the live service already puts a line in a runtime error, and no program name. So the
+missing half is the name only, in both error kinds, and the 1.3.31 bundle supplies it.
+A program that merely indexes past the end without printing does not raise: an earlier
+probe, `print(xs[5])` inside a `main`, answered ok:true and tested nothing.
+
 ### GET /save with no query, 400
 ```
 {"ok":false,...,"error":"GET needs ?code=<program> (plain or base64url) or ?src=<http(s) URL of a .avk file>","compile_ms":0}

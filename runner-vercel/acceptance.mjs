@@ -82,7 +82,11 @@ async function checkCompileError() {
 // A runtime failure: same shape of requirement, and only meaningful if the program
 // actually reaches the runtime.
 async function checkRuntimeError() {
-  const code = "fn main() {\n  let xs = [1]\n  print(xs[5])\n}";
+  // Probed against the live 1.3.20 service on 10 Dec 2026: this program reaches the
+  // runtime error and answers "runtime error at line 2: index 5 out of range (length 3)".
+  // The earlier probe here, print(xs[5]) inside a main(), ran cleanly and so tested
+  // nothing, which is why it is written down.
+  const code = "let a: [int] = [1, 2, 3]\nprint(str(a[5]))";
   let r;
   try {
     r = await get("/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
