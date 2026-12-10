@@ -130,6 +130,18 @@ const versionsOn = (page) => {
     ...[...h.matchAll(/v(1\.\d+\.\d+)\b/g)].map((m) => m[1]),
   ];
 };
+// A page's <title> is a claim about the page, not a version listing, so the
+// changelog's exemption from the version scan does not reach it. That is how
+// changelog.html carried "what 1.2.3 adds" in its title through every check
+// after 1.2.3 was current: the body may list every version on purpose, the
+// title may not name one. A title needs no version number at all, so any one
+// there is a fault, whatever version it names.
+const titleOf = (h) => (h.match(/<title>([\s\S]*?)<\/title>/i) || [null, ""])[1];
+for (const page of pages) {
+  const t = titleOf(read(page));
+  const inTitle = [...t.matchAll(/\b\d+\.\d+\.\d+\b/g), ...t.matchAll(/v(1\.\d+\.\d+)\b/g)].map((m) => m[1] || m[0]);
+  if (inTitle.length) fail("version", page, `<title> names the version ${[...new Set(inTitle)].join(", ")}; a title carries no version number, so it cannot go stale`);
+}
 for (const page of pages) {
   if (HISTORICAL[page]) continue;
   for (const v of new Set(versionsOn(page))) {
