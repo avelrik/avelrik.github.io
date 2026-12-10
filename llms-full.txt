@@ -235,7 +235,7 @@ Avelrik 1.3.7 is a working language with sharp edges, and these are the ones tha
 Flags: --gui (canvas; with --target wasm it also writes one self-contained HTML page), --embed a.png,b.wav, --unsafe, --no-gc, --no-opt.
 
 # Built-ins
-Built-in reference: 126 built-in names, 134 rows, from the compiler's own tables and type checker. Per target: 49 in the core, on every target, +25 for the browser canvas, +30 for the native window, +10 for native files, +16 for media, +4 for AI calls. A name that exists on two targets has a row on each: mouse_clicked (web and window), text_width (web and window), rect_outline (web and window), key_pressed (web and window), text_input (web and window), text_set (web and window), text_clear (web and window), text_height (web and window).
+Built-in reference: 133 built-in names, 141 rows, from the compiler's own tables and type checker. Per target: 55 in the core, on every target, +25 for the browser canvas, +30 for the native window, +11 for native files, +16 for media, +4 for AI calls. A name that exists on two targets has a row on each: mouse_clicked (web and window), text_width (web and window), rect_outline (web and window), key_pressed (web and window), text_input (web and window), text_set (web and window), text_clear (web and window), text_height (web and window).
 
 ## Core
 Every backend accepts these unless the note says otherwise.

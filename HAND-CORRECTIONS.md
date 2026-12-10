@@ -473,3 +473,11 @@ reports not run instead of vanishing from the output.
   the runner is 1.3.33 while the installer this site serves is still 1.3.20.
 - limits.json: runner_version 1.3.33, re-measured on 10 December 2026, every limit now
   carries produced_by (service or language) because two producers answer these requests.
+
+## 2026-12-10, built-in count to 1.3.33
+- builtins-facts.json and the four pages now carry 133 names in 141 rows, measured on the 1.3.33
+  compiler by compiling a call for each of 134 candidate names (133 accepted, match refused as a
+  keyword) and cross-checked against the tables, which agree at this release.
+- docs/builtins.html: a sentence added above the table saying the table itself is still the 1.3.20
+  listing of 126 names in 134 rows and is being regenerated, so the page does not read as one number
+  in the header and another in the table.
