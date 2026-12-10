@@ -359,3 +359,21 @@ undefined, both rules dropped themselves behind their own guard, and the run rep
 success. It now prints `examined N page(s), changed M` on every run, and a rule that
 matches nothing is a fault that exits 1 - the population is counted, then the count is
 checked.
+
+## Why there is no CI, and what stands in for it
+
+`.github/workflows/1-claims.yml` cannot be pushed with the token this line has: GitHub
+refuses a personal access token without `workflow` scope, and that is a boundary, not an
+obstacle to route around. The workflow file exists here as the record of what the check
+should be; the file in the repo is the old one until a token with that scope is available.
+
+What runs instead is `sh scripts/prepublish.sh`, the gate this line runs before every
+push: the stamp check, the built-ins table and count check, the claims check, the numbers
+audit with its behaviour sentences, and a job that downloads the archive the site
+publishes, unpacks it and re-measures `builtins-facts.json` against it. The site line is
+the only thing that pushes this repo, so a gate before the push does the same work as one
+after it.
+
+Two open items, and they are one blocker: CI needs a token with `workflow` scope, and
+`check-version.sh` needs its language-tree discovery fixed, because it exits 2 in a job
+with no `AVELRIK_TREE` and a workflow that cannot go green is worse than no workflow.

@@ -1,0 +1,38 @@
+#!/bin/sh
+# prepublish.sh - the gate the site line runs before it pushes.
+#
+# There is no CI here on purpose: the push token cannot write .github/workflows, and a
+# workflow that cannot go green is worse than none. The site line is the only thing that
+# pushes this repo, so a gate that runs before the push is equivalent to one that runs
+# after it, and it can see the local tree.
+#
+#   sh scripts/prepublish.sh
+#
+# Exit 0 means: the pages carry the record's filenames and numbers, the built-ins table
+# matches the measured facts, the facts match the archive the site actually publishes,
+# and every claim check passes. Exit 2 means a check could not run, which is not a pass.
+set -eu
+
+echo '== the pages against the record'
+node scripts/stamp-pages.mjs --check
+
+echo '== the built-ins table and the counts'
+node scripts/gen-builtins.mjs --check
+
+echo '== the claims'
+node scripts/check-claims.mjs
+
+echo '== the numbers audit, including the behaviour sentences'
+node scripts/audit-numbers.mjs > /tmp/audit-numbers.txt || { cat /tmp/audit-numbers.txt; exit 1; }
+tail -4 /tmp/audit-numbers.txt
+
+echo '== the facts against the archive the site publishes'
+V=$(node -p "require('./limits.json').runner_version")
+TMP=$(mktemp -d)
+curl -fsSL -o "$TMP/avelrik-$V.tar.gz" "https://avelrik.github.io/download/avelrik-$V.tar.gz"
+tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
+DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
+node scripts/gen-builtins.mjs --verify-source "$DIR"
+rm -rf "$TMP"
+
+echo 'prepublish: all checks passed'

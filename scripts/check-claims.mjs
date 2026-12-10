@@ -55,8 +55,8 @@ for (const page of pages) {
 const HISTORICAL = { "changelog.html": "every version it lists" };
 const ALLOWED = {
   "api.html": {
-    "1.3.34": "the runner version, which is ahead of the installer this site still serves at 1.3.20",
-    "1.3.33": "the released bundle whose language-side behaviour this page records, measured before the runner moved",
+    "1.3.34": "the runner version, and the bundle whose language-side behaviour this page records: re-measured on it on 10 December 2026",
+    "1.3.33": "named as history only: the release where exhausting memory was a silent kernel kill with exit 137",
   },
   "docs/3d-film.html": {
     "1.3.33": "the tree the film module's signatures and the program's output were read from on 10 December 2026",
