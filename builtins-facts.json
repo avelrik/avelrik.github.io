@@ -1,6 +1,6 @@
 {
-  "source": "avelrik-1.3.36 src/compiler.js",
-  "release": "1.3.36",
+  "source": "avelrik-1.3.37 src/compiler.js",
+  "release": "1.3.37",
   "measured_at": "2026-12-10",
   "measured_from": "the switch that types a call and the WEB, GUI_ONLY, DOWNLOAD, NATIVE_FS, MEDIA and AI tables; the release's own scripts/builtin-probe.js for the keyword and built-in classes (a name is a built-in only if a call to it compiles, a keyword only if a definition of it is refused); docs/reserved-names.txt for the library functions and the distinct count",
   "names": 133,
