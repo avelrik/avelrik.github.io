@@ -56,6 +56,9 @@ const ALLOWED = {
   "api.html": {
     "1.3.33": "the runner version, which is ahead of the installer this site still serves at 1.3.20",
   },
+  "docs/builtins.html": {
+    "1.3.33": "the release the built-in count was measured on, ahead of the installer this site serves",
+  },
   "download.html": {
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
