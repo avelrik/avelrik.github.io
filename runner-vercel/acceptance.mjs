@@ -23,6 +23,11 @@ const opt = (name, fallback) => {
 };
 const BASE = (opt("base", "https://avelrik-run.vercel.app")).replace(/\/+$/, "");
 const WANT = opt("version", null);
+// A preview deployment is behind Vercel Authentication, so its URL answers 401 to a
+// plain request. Pass --bypass <secret> to add the project's automation bypass to each
+// request. The secret is never stored here: it is read from the command line or from
+// the environment at the moment of the run.
+const BYPASS = opt("bypass", process.env.VERCEL_AUTOMATION_BYPASS_SECRET || null);
 
 const results = [];
 const record = (name, verdict, detail) => {
@@ -31,7 +36,9 @@ const record = (name, verdict, detail) => {
 };
 
 async function get(path, init) {
-  const res = await fetch(BASE + path, { redirect: "manual", ...init });
+  let url = BASE + path;
+  if (BYPASS) url += (path.includes("?") ? "&" : "?") + "x-vercel-protection-bypass=" + encodeURIComponent(BYPASS);
+  const res = await fetch(url, { redirect: "manual", ...init });
   const text = await res.text();
   return { status: res.status, headers: res.headers, text };
 }
