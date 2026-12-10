@@ -82,11 +82,12 @@ async function checkCompileError() {
   }
   if (body.ok !== false) return record("compile error carries name and line", "FAIL", `ok is ${JSON.stringify(body.ok)}, expected false; a program that does not compile must not report success`);
   const err = String(body.error || "");
-  const hasName = /program\.avk/.test(err);
+  const names = (err.match(/program\.avk/g) || []).length;
   const hasLine = /\bline \d+/.test(err);
-  if (!hasName || !hasLine) {
+  if (names !== 1 || !hasLine) {
+    const nameVerdict = names === 0 ? "MISSING" : names === 1 ? "present once" : `present ${names} times, which is one too many`;
     return record("compile error carries name and line", "FAIL",
-      `error is ${JSON.stringify(err)}; program.avk ${hasName ? "present" : "MISSING"}, line number ${hasLine ? "present" : "MISSING"} (HTTP ${r.status} is not evidence either way)`);
+      `error is ${JSON.stringify(err)}; program.avk ${nameVerdict}, line number ${hasLine ? "present" : "MISSING"} (HTTP ${r.status} is not evidence either way)`);
   }
   record("compile error carries name and line", "PASS", JSON.stringify(err));
 }
@@ -107,11 +108,12 @@ async function checkRuntimeError() {
   if (!body) return record("runtime error carries name and line", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
   if (body.ok === true) return record("runtime error carries name and line", "NOT RUN", "the probe program ran without error, so nothing was tested; the probe needs a program that fails at run time");
   const err = String(body.error || "");
-  const hasName = /program\.avk/.test(err);
+  const names = (err.match(/program\.avk/g) || []).length;
   const hasLine = /\bline \d+/.test(err);
-  if (!hasName || !hasLine) {
+  if (names !== 1 || !hasLine) {
+    const nameVerdict = names === 0 ? "MISSING" : names === 1 ? "present once" : `present ${names} times, which is one too many`;
     return record("runtime error carries name and line", "FAIL",
-      `error is ${JSON.stringify(err)}; program.avk ${hasName ? "present" : "MISSING"}, line number ${hasLine ? "present" : "MISSING"}`);
+      `error is ${JSON.stringify(err)}; program.avk ${nameVerdict}, line number ${hasLine ? "present" : "MISSING"}`);
   }
   record("runtime error carries name and line", "PASS", JSON.stringify(err));
 }
