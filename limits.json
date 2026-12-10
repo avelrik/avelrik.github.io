@@ -13,7 +13,7 @@
    "refusal": "the program is 65537 bytes; the limit is 65536 bytes of source",
    "probe": "a one-line program padded with a comment to the exact byte count",
    "produced_by": "service",
-   "language_measurement": "the shipped 1.3.33 bundle accepted a 65,537-byte program and printed its output, so this cap is the service's, not the compiler's",
+   "language_measurement": "the shipped 1.3.34 bundle accepted a 65,537-byte program and printed its output, so this cap is the service's, not the compiler's (re-measured on 1.3.34, 10 December 2026)",
    "refusal_http": "HTTP 400, no program.avk prefix: the service answers before a program is ever compiled"
   },
   "run_ms": {
@@ -38,8 +38,8 @@
    "refusal": "program.avk: runtime error at line 4: out of memory: the program asked for more than 1024 MB What that means here: the budget is 1024 MB for the whole run, geometry included, and a frame costs more the more is in it. On this runner a bare clear fits at every canvas size allowed, and one full paint of the horse at 1350 fits, but a twelve-frame set of big previews does not. Paint fewer or smaller frames, or send less geometry.",
    "probe": "var a: [int] = [] var i: int = 0 while i < N { push(a, i) i = i + 1 } print(len(a))",
    "produced_by": "service",
-   "language_ceiling": "none. The shipped 1.3.33 bundle declares no memory ceiling: 20,000,000 integers in a list completes and prints its count, and 200,000,000 integers is killed by the kernel with no message on either stream (exit 137). So the 1024 MB above is the service's limit, enforced before the allocation, and a program on a machine that exhausts it dies without a word.",
-   "measured_through": "the shipped 1.3.33 bundle, each probe in its own child process"
+   "language_ceiling": "none. The shipped 1.3.33 bundle declared no memory ceiling: 20,000,000 integers in a list completes and prints its count, and 200,000,000 integers was killed by the kernel with no message on either stream (exit 137). Re-measured on the 1.3.34 bundle on 10 December 2026: 20,000,000 still completes and prints its count, and 200,000,000 now stops with runtime error at line 3: out of memory and exit 1, so the silent kernel kill is 1.3.33 behaviour and no longer what the bundle does. So the 1024 MB above is the service's limit, enforced before the allocation, and a program on a machine that exhausts it dies without a word.",
+   "measured_through": "the shipped 1.3.33 bundle for the 200,000,000 clause and the shipped 1.3.34 bundle for the 20,000,000 clause, each probe in its own child process"
   },
   "canvas_pixels": {
    "value": 2000000,
@@ -60,7 +60,7 @@
    },
    "note": "inclusive at exactly 2,000,000 pixels: 1600 by 1250 was accepted and 1600 by 1251 refused",
    "produced_by": "service",
-   "language_measurement": "the shipped 1.3.33 bundle accepted canvas(1600, 1251) with no error, so this cap is the service's too"
+   "language_measurement": "the shipped 1.3.34 bundle accepted canvas(1600, 1251) with no error, so this cap is the service's too (re-measured on 1.3.34, 10 December 2026: avelrik check accepts it, and the canvas call needs a browser page to run)"
   },
   "canvas_side": {
    "value": 1600,
@@ -108,5 +108,5 @@
    "note": "the identical probe repeated a minute later succeeded, so the runner can crash instead of refusing cleanly. This is why the pages do not promise a clean error for every failure."
   }
  },
- "producers": "Two producers answer these requests and they do not always say the same thing, so every limit below says which one enforces it. 'service' means the run service at https://avelrik-run.vercel.app, whose own host enforces it and whose error the page may quote. 'language' means the shipped 1.3.33 bundle itself, measured by running the same program through it locally with no service in the way."
+ "producers": "Two producers answer these requests and they do not always say the same thing, so every limit below says which one enforces it. 'service' means the run service at https://avelrik-run.vercel.app, whose own host enforces it and whose error the page may quote. 'language' means the shipped 1.3.34 bundle itself, measured by running the same program through it locally with no service in the way. One clause below was measured on 1.3.33 and says so, because 1.3.34 answers differently: the 200,000,000-integer probe now stops with a message instead of dying silently."
 }

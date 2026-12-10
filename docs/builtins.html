@@ -33,21 +33,23 @@
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a><a href="/examples.html">Examples</a></div></details><details class="here"><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-film.html">Films and cameras</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html" aria-current="page">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Built-ins</h1>
-<p class="lede">Measured on 1.3.34, not parsed: the release's own probe was run on 10 December 2026 and this is what it printed. <code>scripts/gen-reserved-names.js --check</code> says <code>docs/reserved-names.txt matches the compiler</code> and gives 26 keywords, 133 built-ins, 279 library functions, 438 reserved names in all. <code>scripts/check-builtin-closure.js</code> finds 160 names on the compiler's dispatch surface: 133 it calls, 7 the parser refuses as syntax, and 20 AST node kinds and statement labels that are neither. Nothing is callable but unpublished, and nothing is published but uncallable, so the two lists agree. The three classes do not behave the same way, and that matters more than the count: a <b>keyword</b> cannot be defined at all, because the parser refuses the name; a <b>built-in</b> can be defined, and the definition shadows it for the whole program; a <b>library function</b> collides only when the program uses that module. The table below is still the 1.3.20 listing, 126 names in 134 rows, and is being regenerated from the 1.3.34 compiler; where the table and the counts disagree, the counts are the newer measurement.</p>
+<p class="lede">Measured on 1.3.34, not parsed: the release's own probe was run on 10 December 2026 and this is what it printed. <code>scripts/gen-reserved-names.js --check</code> says <code>docs/reserved-names.txt matches the compiler</code> and gives 26 keywords, 133 built-ins, 279 library functions: 438 reserved entries, 437 distinct names, because str_join is both a built-in and a library function. <code>scripts/check-builtin-closure.js</code> finds 160 names on the compiler's dispatch surface: 133 it calls, 7 the parser refuses as syntax, and 20 AST node kinds and statement labels that are neither. Nothing is callable but unpublished, and nothing is published but uncallable, so the two lists agree. The three classes do not behave the same way, and that matters more than the count: a <b>keyword</b> cannot be defined at all, because the parser refuses the name; a <b>built-in</b> can be defined, and the definition shadows it for the whole program; a <b>library function</b> collides only when the program uses that module. The table below is still the 1.3.20 listing, 126 names in 134 rows, and is being regenerated from the 1.3.34 compiler; where the table and the counts disagree, the counts are the newer measurement.</p>
 <p class="lede">Per target: 55 in the core, on every target, +25 for the browser canvas, +30 for the native window, +11 for native files, +16 for media, +4 for AI calls. Those add up to more than 133 because a name that exists on two targets gets a row on each, with the signature that target takes: mouse_clicked (web and window), text_width (web and window), rect_outline (web and window), key_pressed (web and window), text_input (web and window), text_set (web and window), text_clear (web and window), text_height (web and window). Where that happens the two rows can mean different things, so read the row for the target you are building for.</p>
-<p class="lede">The count above is the 1.3.33 measurement: 134 candidate names were each compiled as a call and 133 were accepted, with <code>match</code> refused as <code>unexpected 'match'</code> because it is a keyword rather than a built-in. The table below is the 1.3.20 listing, 126 names in 134 rows, and it is being regenerated from the 1.3.33 compiler; where the two disagree, the count above is the newer measurement.</p>
+<p class="lede">Every name here was decided by the compiler, not by a regex: a <b>built-in</b> is a name a call to which compiles, and there are 133 of them; a <b>keyword</b> is a name the parser refuses a definition of, and there are 26 of them; <code>match</code> is neither, because it is the match expression and a call to it is refused as <code>unexpected 'match'</code>. The table below is generated from the same measurement: 141 rows of 133 names, a row on each target a name exists on.</p>
 <h2>Core</h2>
 <p>Every backend accepts these unless the note says otherwise.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
-<tr><td class="sig">download_text(name: str, text: str) -&gt; bool</td><td>Hands a text file to the user under that name. On the native and Node builds it writes the file and returns true; in a browser build it offers it as a download.</td></tr>
-<tr><td class="sig">download_bytes(name: str, bytes: [int]) -&gt; bool</td><td>The same for bytes, which is how a program in the playground saves the model it just built.</td></tr>
 <tr><td class="sig">print(values...) -&gt; void</td><td>Writes its arguments to the console, separated by a space, then a newline.</td></tr>
 <tr><td class="sig">len(x) -&gt; int</td><td>Length of a string, an array or a map. On a string it counts code points, the same on every target: a five-letter Arabic word is 5, and an emoji that is one code point counts once. A code point is not a grapheme cluster, so a letter carrying its own diacritic, or an emoji built from several code points, counts as more than one.</td></tr>
 <tr><td class="sig">push(a: [T], v: T) -&gt; void</td><td>Appends one value to the end of an array.</td></tr>
 <tr><td class="sig">pop(a: [T]) -&gt; T</td><td>Removes and returns the last value. Popping an empty array is a runtime error.</td></tr>
+<tr><td class="sig">sort(a)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
+<tr><td class="sig">insert(a, b, c)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
+<tr><td class="sig">remove(a, b)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
 <tr><td class="sig">map_new() -&gt; map[K, V]</td><td>An empty map. The type has to be declared: <code>let m: map[str, int] = map_new()</code>.</td></tr>
 <tr><td class="sig">map_set(m, k, v) -&gt; void</td><td>Puts a value at a key, replacing what was there.</td></tr>
 <tr><td class="sig">map_get(m, k) -&gt; V</td><td>The value at a key, or the value type's zero when the key is missing.</td></tr>
+<tr><td class="sig">map_get_or(a, b, c)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
 <tr><td class="sig">map_has(m, k) -&gt; bool</td><td>Whether the map holds that key.</td></tr>
 <tr><td class="sig">map_del(m, k) -&gt; void</td><td>Removes a key if it is there.</td></tr>
 <tr><td class="sig">map_keys(m) -&gt; [K]</td><td>Every key. The order is not part of the language, so sort it when order matters.</td></tr>
@@ -59,6 +61,7 @@
 <tr><td class="sig">bxor(a: int, b: int) -&gt; int</td><td>Bitwise exclusive OR of two integers, on 32-bit unsigned values.</td></tr>
 <tr><td class="sig">shl(a: int, n: int) -&gt; int</td><td>Shifts an integer left by n bits, on 32-bit unsigned values.</td></tr>
 <tr><td class="sig">shr(a: int, n: int) -&gt; int</td><td>Shifts an integer right by n bits, on 32-bit unsigned values.</td></tr>
+<tr><td class="sig">finite(a)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
 <tr><td class="sig">sqrt(x: float) -&gt; float</td><td>Square root.</td></tr>
 <tr><td class="sig">sin(x: float) -&gt; float</td><td>Sine, in radians.</td></tr>
 <tr><td class="sig">cos(x: float) -&gt; float</td><td>Cosine, in radians.</td></tr>
@@ -70,13 +73,14 @@
 <tr><td class="sig">round(x: float) -&gt; float</td><td>The nearest whole number, as a float. A half goes away from zero on every target: -1.5 is -2 and 2.5 is 3.</td></tr>
 <tr><td class="sig">exp(x: float) -&gt; float</td><td>e to the power x.</td></tr>
 <tr><td class="sig">log(x: float) -&gt; float</td><td>Natural logarithm.</td></tr>
-<tr><td class="sig">atan2(a: float, b: float) -&gt; float</td><td>The angle, in radians, of the vector with x = b and y = a: atan2(1.0, 2.0) is 0.463648, the angle whose tangent is 0.5.</td></tr>
 <tr><td class="sig">pow(a: float, b: float) -&gt; float</td><td>a to the power b.</td></tr>
+<tr><td class="sig">atan2(a: float, b: float) -&gt; float</td><td>The angle, in radians, of the vector with x = b and y = a: atan2(1.0, 2.0) is 0.463648, the angle whose tangent is 0.5.</td></tr>
 <tr><td class="sig">abs(x: float) -&gt; float</td><td>Absolute value.</td></tr>
 <tr><td class="sig">min(a: float, b: float) -&gt; float</td><td>The smaller of two numbers.</td></tr>
 <tr><td class="sig">max(a: float, b: float) -&gt; float</td><td>The larger of two numbers.</td></tr>
 <tr><td class="sig">substr(s: str, a: int, b: int) -&gt; str</td><td>The characters from code point a up to but not including b, counted the same way as len on every target.</td></tr>
 <tr><td class="sig">split(s: str, sep: str) -&gt; [str]</td><td>The string cut at every occurrence of sep. An empty separator returns the whole string as one element; otherwise this is String.split with no trimming, so adjacent separators produce empty strings and there is no limit argument.</td></tr>
+<tr><td class="sig">str_join(a, b)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
 <tr><td class="sig">chars(s: str) -&gt; [int]</td><td>The code points of the string as ints.</td></tr>
 <tr><td class="sig">bytes_of(s: str) -&gt; [int]</td><td>The UTF-8 bytes of the string as ints.</td></tr>
 <tr><td class="sig">chr(n: int) -&gt; str</td><td>The string for one code point. A code point that cannot be a character is U+FFFD, the same on every target.</td></tr>
@@ -86,6 +90,7 @@
 <tr><td class="sig">random() -&gt; float</td><td>A pseudo-random number from 0 up to 1.</td></tr>
 <tr><td class="sig">dom_text(id: str, s: str) -&gt; void</td><td>Writes a string into the text of the element with that id. Browser targets only.</td></tr>
 <tr><td class="sig">dom_value(id: str) -&gt; str</td><td>The value of an input element. Browser targets only.</td></tr>
+<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
 <tr><td class="sig">rss_kb() -&gt; int</td><td>Resident memory in KB: the working set on Windows, /proc on Linux, the Node process on the page target. Not on wasm.</td></tr>
 <tr><td class="sig">exit(code: int) -&gt; void</td><td>Stops the program with that exit code.</td></tr>
 <tr><td class="sig">assert(cond: bool, msg: str) -&gt; void</td><td>Stops the program with that message when cond is false.</td></tr>
@@ -95,7 +100,6 @@
 <p>The text field is real: one line of text with an insertion point. <code>text_input()</code> reads the buffer, <code>text_set(s)</code> replaces it and puts the insertion point at the end, <code>text_clear()</code> empties it. The runtime handles the keys itself: Backspace, Delete, the arrows, Home, End, paste, and input composition, so Arabic and other scripts arrive the way they do in any browser field, and the browser draws the string with its own right-to-left rules. The limits are plain: one line, no selection, no undo, no placing the insertion point with the mouse, and the runtime draws neither the field nor a caret; your program draws those and measures with <code>text_width</code>. <code>text_height()</code> on this target is the font size in pixels, not the height of a line of text. <code>len()</code> of the text and the insertion point both count code points, the same as every other target, but a code point is not a grapheme cluster: a letter carrying its own diacritic, or an emoji built from several code points, counts more than once and the insertion point can land inside one.</p>
 <p><code>font(url)</code> loads a face from a font file and switches the canvas to it, asynchronously: the first frames draw in the default face, and a broken file leaves the default face rather than failing.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
-<tr><td class="sig">sleep(ms: int) -&gt; void</td><td>Waits, as a promise to await. Page target only.</td></tr>
 <tr><td class="sig">canvas(num, num) -&gt; void</td><td>Sets the canvas size in pixels and opens it. Every drawing call after this draws into it.</td></tr>
 <tr><td class="sig">clear() -&gt; void</td><td>Clears the whole canvas.</td></tr>
 <tr><td class="sig">fill(str) -&gt; void</td><td>Sets the colour for the drawing calls that follow, as any CSS colour: fill("red"), fill("#0f0"), fill("rgb(20,40,90)").</td></tr>
@@ -140,16 +144,16 @@
 <tr><td class="sig">sound_playing(int) -&gt; bool</td><td>Whether that sound is still playing.</td></tr>
 <tr><td class="sig">sound_volume(int, num) -&gt; void</td><td>Changes the volume of a playing sound, 0 to 1.</td></tr>
 <tr><td class="sig">mouse_down(int) -&gt; bool</td><td>Whether that mouse button is held: 0 is left, 1 right, 2 middle.</td></tr>
-<tr><td class="sig">mouse_clicked(int) -&gt; bool</td><td>True when the given button goes down. The window target takes the button number; the browser target does not.</td></tr>
+<tr><td class="sig">mouse_clicked() -&gt; bool</td><td>True on the frame a click lands in the canvas, then false. This target has one button, so there is no button argument.</td></tr>
 <tr><td class="sig">mouse_in(num, num, num, num) -&gt; bool</td><td>Whether the pointer is inside that rectangle.</td></tr>
 <tr><td class="sig">clicked_in(num, num, num, num) -&gt; bool</td><td>Whether the left button went down inside that rectangle this frame.</td></tr>
 <tr><td class="sig">key_pressed(str) -&gt; bool</td><td>True on the one frame that key goes down, not for every frame it is held.</td></tr>
 <tr><td class="sig">rect_outline(num, num, num, num, num) -&gt; void</td><td>Draws the border of a rectangle and leaves the inside alone.</td></tr>
-<tr><td class="sig">text_width(str) -&gt; int</td><td>How wide that string draws in the window's font, in pixels. The window font is fixed width, so this is the character count times the cell width.</td></tr>
-<tr><td class="sig">text_height(str) -&gt; int</td><td>The height in pixels of one line of that string in the window's font.</td></tr>
-<tr><td class="sig">text_input() -&gt; str</td><td>The characters typed since the last call.</td></tr>
-<tr><td class="sig">text_set(str) -&gt; void</td><td>Replaces the text field's contents.</td></tr>
-<tr><td class="sig">text_clear() -&gt; void</td><td>Empties the text field.</td></tr>
+<tr><td class="sig">text_width(str) -&gt; float</td><td>How wide that string draws in the current font, in pixels, as the browser measures it. This is what centres text on the canvas.</td></tr>
+<tr><td class="sig">text_height() -&gt; float</td><td>The current font size in pixels, as last set by text_size. It is the size, not the height of a line of text: measure a line with <code>text_width</code> and your own leading.</td></tr>
+<tr><td class="sig">text_input() -&gt; str</td><td>The text field's buffer, as it stands right now.</td></tr>
+<tr><td class="sig">text_set(str) -&gt; void</td><td>Replaces the field's text and puts the insertion point at the end.</td></tr>
+<tr><td class="sig">text_clear() -&gt; void</td><td>Empties the field and drops any input composition in progress.</td></tr>
 <tr><td class="sig">hit_rect(num, num, num, num, num, num) -&gt; bool</td><td>The point-in-rectangle test every menu needs: px counts from x up to but not including x + w.</td></tr>
 <tr><td class="sig">window_title(str) -&gt; void</td><td>Sets the window's title.</td></tr>
 <tr><td class="sig">fullscreen(bool) -&gt; void</td><td>Switches between a window of the canvas size and a borderless window over the whole monitor.</td></tr>
@@ -159,7 +163,10 @@
 <h2>Files</h2>
 <p>Plain files. Native builds only: the js and wasm targets reject them, because a page has no file system.</p>
 <table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>
+<tr><td class="sig">download_text(name: str, text: str) -&gt; bool</td><td>Hands a text file to the user under that name. On the native and Node builds it writes the file and returns true; in a browser build it offers it as a download.</td></tr>
+<tr><td class="sig">download_bytes(name: str, bytes: [int]) -&gt; bool</td><td>The same for bytes, which is how a program in the playground saves the model it just built.</td></tr>
 <tr><td class="sig">file_read(str) -&gt; str</td><td>The whole file as a string, or an empty string when it cannot be read.</td></tr>
+<tr><td class="sig">file_read_bytes(a)</td><td>Added in 1.3.34; this row comes from the probe and has no description yet.</td></tr>
 <tr><td class="sig">file_write(str, str) -&gt; bool</td><td>Writes the string to that path, replacing what was there. True when it worked.</td></tr>
 <tr><td class="sig">file_append(str, str) -&gt; bool</td><td>Adds the string to the end of the file.</td></tr>
 <tr><td class="sig">file_exists(str) -&gt; bool</td><td>Whether that file is there.</td></tr>

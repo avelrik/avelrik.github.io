@@ -20,6 +20,15 @@ const mdAt = process.argv.indexOf('--md') > -1 ? process.argv[process.argv.index
 const rep = JSON.parse(execFileSync('node', [path.join(root, 'scripts/stamp-pages.mjs'), '--report'], { maxBuffer: 1 << 28 }).toString());
 const rules = rep.rules.map((r) => ({ ...r, re: new RegExp(r.pattern, 'g') }));
 
+// Files that are transcripts rather than pages, with the reason each is left out of the
+// live-number count:
+//   built-with/site-generator.txt - a snapshot of the site generator's own source, taken
+//   at avelrik 1.3.20 on 10 December 2026 and published as a working example of the
+//   language writing a file. Its numbers are that program's, not this release's, and it
+//   carries the date and version it was taken from at its head. To make it current, take
+//   a new snapshot and change that line.
+const TRANSCRIPTS = ['built-with/site-generator.txt'];
+
 const stampedFiles = [];
 for (const d of fs.readdirSync(root, { withFileTypes: true })) if (d.isFile() && d.name.endsWith('.html')) stampedFiles.push(d.name);
 for (const dir of ['docs', '3d']) {
@@ -28,6 +37,11 @@ for (const dir of ['docs', '3d']) {
 }
 stampedFiles.push('llms.txt', 'for-ai.txt');
 const extraFiles = ['llms-full.txt', 'sitemap.xml', 'robots.txt'].filter((f) => fs.existsSync(path.join(root, f)));
+for (const t of TRANSCRIPTS) {
+  const at = stampedFiles.indexOf(t);
+  if (at > -1) stampedFiles.splice(at, 1);
+  if (fs.existsSync(path.join(root, t))) console.log('excluded (a transcript, not a page): ' + t);
+}
 
 const CLS = [
   ['hash64', /\b[0-9a-f]{64}\b/g],

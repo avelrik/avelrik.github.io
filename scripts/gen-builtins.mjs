@@ -1,5 +1,6 @@
-// gen-builtins.mjs - the built-in count is measured from the compiler's own
-// tables and written into every page that states it.
+// gen-builtins.mjs - the built-in counts and the built-ins table are measured from
+// the release's own compiler, written to builtins-facts.json, and every page that
+// states one of these numbers reads it from there.
 //
 // Why this exists: the same count was typed into five places at five different
 // times and no two agreed - index.html said 110, docs/builtins.html said 119 in
@@ -10,38 +11,35 @@
 // and every page reading it.
 //
 // Usage:
-//   node scripts/gen-builtins.mjs /path/to/avelrik-<version>   measure, write builtins-facts.json, stamp the pages
-//   node scripts/gen-builtins.mjs --check                      change nothing, exit 1 if a page disagrees with the facts
+//   node scripts/gen-builtins.mjs /path/to/avelrik-<version>   measure, write builtins-facts.json, regenerate the table, stamp the counts
+//   node scripts/gen-builtins.mjs --check                      change nothing, compare every page with the facts, exit 1 on any disagreement
 //   node scripts/gen-builtins.mjs --verify-source <dir>        change nothing, exit 1 if the facts disagree with that artifact
 //
-// What it measures, from <dir>/src/compiler.js:
-//   - the switch that types a call: every case label is a built-in that exists
-//     on every target (the core). 'match' is a case label there but it is the
-//     match expression, not a callable: `match("a","b")` is rejected as
-//     "unexpected 'match'", so it is excluded by name and the exclusion is
-//     asserted against the compiler rather than assumed.
-//   - the per-target tables WEB (browser canvas), GUI_ONLY (native window),
-//     DOWNLOAD + NATIVE_FS (files), MEDIA, AI. An entry is either
-//     `name: { p: [...] }` or `name: { special: true }`; both count.
-// Rows are per-target, so a name that exists on two targets is a row on each:
-// rows is larger than names, and the difference is the number of shared names.
-
-// Do not "fix" this back to the compiler's own scripts/gen-builtins.js. That
-// script reports 116 and is wrong twice:
-//   1. its table regex is anchored to two leading spaces, and those tables put
-//      several entries on one line, so it only sees the first entry of each
-//      line and misses 11 names;
-//   2. it counts `match` as a built-in, because `case 'match':` sits in the
-//      same switch. It is the match expression, not a callable: the compiler
-//      rejects match("a","b") with "unexpected 'match'".
-// Both are asserted against the compiler below rather than assumed, and the
-// count that comes out of here is 126 names in 134 rows, which is what the
-// builtins page's own table has always contained.
-
+// What it measures, from <dir>:
+//   - src/compiler.js: the switch that types a call (every case label is a
+//     built-in on every target, except 'match', which is the match expression and
+//     is refused as a call), and the per-target tables WEB, GUI_ONLY, DOWNLOAD,
+//     NATIVE_FS, MEDIA, AI. Rows are per-target, so a name on two targets is a row
+//     on each and rows is larger than names.
+//   - scripts/builtin-probe.js, the release's own probe: a name is a built-in only
+//     if the compiler accepts a call to it, and a keyword only if the parser
+//     refuses a DEFINITION of it. That is how the 26 keywords are counted, the
+//     same way the 133 built-ins are: by compiling, not by reading a list.
+//   - docs/reserved-names.txt: the three classes and their counts, cross-checked
+//     against the probe, plus how many names are distinct (str_join is both a
+//     built-in and a library function, so the classes add up to more than the
+//     number of names).
+//
+// The check compares the NUMBERS IN THE TABLE with the probe's output - rows per
+// section and names in total - not a sentence. A check that matches a sentence
+// breaks the day someone rewrites the sentence, and then it is a check people
+// switch off; a check that counts rows cannot go stale without saying so.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FACTS = path.join(root, 'builtins-facts.json');
 const checkOnly = process.argv.includes('--check');
@@ -56,6 +54,29 @@ const TARGETS = [
   ['ai', ['AI']],
 ];
 const NOT_A_BUILTIN = ['match']; // a case label in the typing switch, but the match expression
+const SECTIONS = ['core', 'canvas', 'window', 'files', 'media', 'ai'];
+
+function reserved(dir) {
+  const file = path.join(dir, 'docs', 'reserved-names.txt');
+  if (!fs.existsSync(file)) throw new Error('no docs/reserved-names.txt in ' + dir);
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const at = (label) => lines.findIndex((l) => l.startsWith('# ' + label));
+  const a = at('keywords:'), b = at('built-ins:'), c = at('library functions:');
+  if (a < 0 || b < 0 || c < 0) throw new Error('reserved-names.txt does not have the three class headers any more');
+  const names = (from, to) => lines.slice(from, to).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/)[0]);
+  const kw = names(a + 1, b), bi = names(b + 1, c), lib = names(c + 1, lines.length);
+  const all = [...kw, ...bi, ...lib];
+  const seen = new Map();
+  for (const n of all) seen.set(n, (seen.get(n) || 0) + 1);
+  return {
+    keywords: kw.length,
+    builtins: bi.length,
+    library: lib.length,
+    entries: all.length,
+    distinct: seen.size,
+    duplicates: [...seen].filter(([, c2]) => c2 > 1).map(([n]) => n).sort(),
+  };
+}
 
 function measure(dir) {
   const file = path.join(dir, 'src', 'compiler.js');
@@ -90,9 +111,31 @@ function measure(dir) {
 
   const rows = core.length + Object.values(per).reduce((a, b) => a + b, 0);
   const shared = rows - all.size;
+
+  // the release's own probe: compiles a call to every candidate, and a definition
+  // of every candidate, so neither class is read off a list
+  const probe = require(path.join(dir, 'scripts', 'builtin-probe.js'));
+  const p = probe.probeAll();
+  if (p.builtins.length !== all.size) {
+    throw new Error('the probe accepts ' + p.builtins.length + ' calls but the tables name ' + all.size + ' built-ins; one of the two is wrong and this cannot guess which');
+  }
+  const kwm = src.match(/const KEYWORDS = new Set\(\[([^\]]*)\]\)/);
+  if (!kwm) throw new Error('cannot find the KEYWORDS set in ' + file);
+  const kwset = [...kwm[1].matchAll(/'([a-z_][a-z_0-9]*)'/g)].map((x) => x[1]);
+  if (kwset.length !== p.keywords.length) {
+    throw new Error('the KEYWORDS set holds ' + kwset.length + ' but the probe found ' + p.keywords.length + ' names the parser refuses to define');
+  }
+  const res = reserved(dir);
+  if (res.keywords !== p.keywords.length || res.builtins !== all.size) {
+    throw new Error('reserved-names.txt says ' + res.keywords + ' keywords and ' + res.builtins + ' built-ins, the compiler says ' + p.keywords.length + ' and ' + all.size);
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   return {
-    source: path.basename(path.dirname(path.dirname(file))) + ' src/compiler.js',
-    measured_from: 'the switch that types a call, and the WEB, GUI_ONLY, DOWNLOAD, NATIVE_FS, MEDIA and AI tables',
+    source: 'avelrik-' + pkg.version + ' src/compiler.js',
+    release: pkg.version,
+    measured_at: new Date().toISOString().slice(0, 10),
+    measured_from: 'the switch that types a call and the WEB, GUI_ONLY, DOWNLOAD, NATIVE_FS, MEDIA and AI tables; the release\'s own scripts/builtin-probe.js for the keyword and built-in classes (a name is a built-in only if a call to it compiles, a keyword only if a definition of it is refused); docs/reserved-names.txt for the library functions and the distinct count',
     names: all.size,
     rows,
     core: core.length,
@@ -102,33 +145,117 @@ function measure(dir) {
     media: per.media,
     ai: per.ai,
     shared,
+    keywords: p.keywords,
+    arity: Object.fromEntries(p.builtins),
+    sections: { core, canvas: tables.WEB, window: tables.GUI_ONLY, files: [...tables.DOWNLOAD, ...tables.NATIVE_FS], media: tables.MEDIA, ai: tables.AI },
+    reserved: res,
   };
 }
 
-const fmt = (f) =>
-  '<b>' + f.names + ' built-in names</b>, in ' + f.rows + ' rows';
+// The six tables, regenerated from the measurement. A row already on the page keeps
+// its signature and its description; a name the release added gets a row with its
+// arity and says plainly that it has no description yet; a name the release no
+// longer has is dropped and printed, because the page is a reference for this
+// release and a name that does not exist is worse than a missing description.
+function regenTables(html, f) {
+  const re = /<table><thead><tr><th>Signature<\/th><th>What it does<\/th><\/tr><\/thead><tbody>([\s\S]*?)<\/tbody><\/table>/g;
+  const tables = [...html.matchAll(re)];
+  if (tables.length !== SECTIONS.length) {
+    throw new Error('expected ' + SECTIONS.length + ' tables on docs/builtins.html, found ' + tables.length + '; the page shape changed and this cannot guess the mapping');
+  }
+  const rowRe = /<tr><td class="sig">([^<]*)<\/td><td>([\s\S]*?)<\/td><\/tr>/g;
+  let out = html;
+  const added = [], dropped = [];
+  // A row's description belongs to the name, not to the section it sat under: the
+  // 1.3.20 page filed download_text under core and sleep under core, and both of them
+  // live in another table now. Read every row on the page first, then place each name
+  // in the section the measurement puts it in, so a moved name keeps its words.
+  const known = new Map();
+  for (const t of tables) {
+    for (const m of t[1].matchAll(rowRe)) {
+      const name = (m[1].match(/^([a-z_][a-z_0-9]*)\(/) || [])[1];
+      if (!name) throw new Error('a row has no name: ' + m[1].slice(0, 40));
+      if (!known.has(name)) known.set(name, m[0]);
+    }
+  }
+  const measuredNames = new Set(SECTIONS.flatMap((s) => f.sections[s]));
+  for (const [i] of SECTIONS.entries()) {
+    const section = SECTIONS[i];
+    const have = new Map(known);
+    const want = f.sections[section];
+    const rows = want.map((name) => {
+      if (have.has(name)) { const row = have.get(name); have.delete(name); return row; }
+      added.push(section + ': ' + name);
+      const a = f.arity[name];
+      const args = a ? Array.from({ length: a }, (_, k) => String.fromCharCode(97 + k)).join(', ') : '...';
+      return '<tr><td class="sig">' + name + '(' + args + ')</td><td>Added in ' + f.release +
+        '; this row comes from the probe and has no description yet.</td></tr>';
+    });
+    for (const name of have.keys()) if (!measuredNames.has(name)) dropped.push(section + ': ' + name);
+    const newTable = '<table><thead><tr><th>Signature</th><th>What it does</th></tr></thead><tbody>\n' + rows.join('\n') + '\n</tbody></table>';
+    out = out.replace(tables[i][0], newTable);
+  }
+  return { html: out, added, dropped };
+}
+
+// The numbers a page states, read out of the page's own table: one row per name per
+// target. This is what the check compares, not a sentence.
+function pageTables(html) {
+  const re = /<table><thead><tr><th>Signature<\/th><th>What it does<\/th><\/tr><\/thead><tbody>([\s\S]*?)<\/tbody><\/table>/g;
+  const tables = [...html.matchAll(re)];
+  if (tables.length !== SECTIONS.length) return { error: 'found ' + tables.length + ' tables, expected ' + SECTIONS.length };
+  const out = {};
+  for (let i = 0; i < SECTIONS.length; i++) {
+    const names = [...tables[i][1].matchAll(/<tr><td class="sig">([^<]*)<\/td>/g)]
+      .map((m) => (m[1].match(/^([a-z_][a-z_0-9]*)\(/) || [])[1]);
+    out[SECTIONS[i]] = names;
+  }
+  return out;
+}
+
+const prettyDate = (iso) => {
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const [y, m, d] = iso.split('-').map(Number);
+  return Number(d) + ' ' + months[m - 1] + ' ' + y;
+};
+
+const fmtTargets = (f) =>
+  'Per target: ' + f.core + ' in the core, on every target, +' + f.canvas + ' for the browser canvas, +' + f.window +
+  ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls.';
 
 // [file, pattern, replacement built from the facts, what it is]
 const PAGES = [
   ['index.html', /(\d+) built-in names, with signatures/,
     (f) => f.names + ' built-in names, with signatures', 'the home page count'],
-  ['docs/builtins.html', /<b>\d+ built-in names<\/b>, in \d+ rows/,
-    (f) => fmt(f), 'the builtins header'],
-  ['docs/builtins.html',
-    /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
-    (f) => 'Per target: ' + f.core + ' in the core, on every target, +' + f.canvas + ' for the browser canvas, +' + f.window +
-      ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls.',
-    'the per-target breakdown'],
-  ['docs/builtins.html', /Those add up to more than \d+ because/,
-    (f) => 'Those add up to more than ' + f.names + ' because', 'the "adds up to more than" clause'],
   ['llms.txt', /all \d+ built-in names/, (f) => 'all ' + f.names + ' built-in names', 'the llms.txt count'],
   ['llms-full.txt', /\d+ built-in names, \d+ rows/,
     (f) => f.names + ' built-in names, ' + f.rows + ' rows', 'the llms-full count'],
   ['llms-full.txt',
     /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
-    (f) => 'Per target: ' + f.core + ' in the core, on every target, +' + f.canvas + ' for the browser canvas, +' + f.window +
-      ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls.',
-    'the llms-full per-target breakdown'],
+    fmtTargets, 'the llms-full per-target breakdown'],
+  ['docs/builtins.html',
+    /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
+    fmtTargets, 'the builtins per-target breakdown'],
+  ['docs/builtins.html', /Measured on \d+\.\d+\.\d+, not parsed: the release's own probe was run on \d+ \w+ \d+ and this is what it printed\./,
+    (f) => 'Measured on ' + f.release + ", not parsed: the release's own probe was run on " + prettyDate(f.measured_at) + ' and this is what it printed.',
+    'the measurement date and release'],
+  ['docs/builtins.html',
+    /gives \d+ keywords, \d+ built-ins, \d+ library functions[^.]*\./,
+    (f) => 'gives ' + f.reserved.keywords + ' keywords, ' + f.reserved.builtins + ' built-ins, ' + f.reserved.library +
+      ' library functions: ' + f.reserved.entries + ' reserved entries, ' + f.reserved.distinct + ' distinct names' +
+      (f.reserved.duplicates.length
+        ? ', because ' + f.reserved.duplicates.join(' and ') + (f.reserved.duplicates.length > 1 ? ' are' : ' is') + ' both a built-in and a library function'
+        : '') + '.',
+    'the three classes and the distinct count'],
+  ['docs/builtins.html', /<p class="lede">(?:The count above is the \d+\.\d+\.\d+ measurement:|Every name here was decided by the compiler)[\s\S]*?<\/p>/,
+    (f) => '<p class="lede">Every name here was decided by the compiler, not by a regex: a <b>built-in</b> is a name a call to which compiles, and there are ' +
+      f.names + ' of them; a <b>keyword</b> is a name the parser refuses a definition of, and there are ' + f.keywords.length +
+      ' of them; <code>match</code> is neither, because it is the match expression and a call to it is refused as <code>unexpected \'match\'</code>. ' +
+      'The table below is generated from the same measurement: ' + f.rows + ' rows of ' + f.names +
+      ' names, a row on each target a name exists on.</p>',
+    'the table\'s provenance'],
+  ['for-ai.txt', /## The \d+ keywords/, (f) => '## The ' + f.keywords.length + ' keywords', 'the for-ai.txt keyword count'],
+  ['for-ai.html', /the \d+ keywords/, (f) => 'the ' + f.keywords.length + ' keywords', 'the for-ai.html keyword count'],
 ];
 
 let facts;
@@ -136,13 +263,16 @@ if (checkOnly || verifySource) {
   facts = JSON.parse(fs.readFileSync(FACTS, 'utf8'));
   if (verifySource) {
     const fresh = measure(srcDir);
-    const diff = Object.keys(fresh).filter((k) => JSON.stringify(fresh[k]) !== JSON.stringify(facts[k]));
+    // measured_at is when the facts were taken, not a property of the artifact: a
+    // re-measurement on another day would differ there and nowhere else, so it is
+    // not a disagreement about the release.
+    const diff = Object.keys(fresh).filter((k) => k !== 'measured_at' && JSON.stringify(fresh[k]) !== JSON.stringify(facts[k]));
     if (diff.length) {
-      for (const k of diff) console.error('gen-builtins: ' + k + ': facts say ' + facts[k] + ', the artifact says ' + fresh[k]);
+      for (const k of diff) console.error('gen-builtins: ' + k + ': facts say ' + JSON.stringify(facts[k]).slice(0, 120) + ', the artifact says ' + JSON.stringify(fresh[k]).slice(0, 120));
       console.error('gen-builtins: builtins-facts.json is stale against ' + fresh.source + '; re-run without --verify-source');
       process.exit(1);
     }
-    console.log('gen-builtins: builtins-facts.json matches ' + fresh.source + ' (' + fresh.names + ' names, ' + fresh.rows + ' rows)');
+    console.log('gen-builtins: builtins-facts.json matches ' + fresh.source + ' (' + fresh.names + ' names, ' + fresh.rows + ' rows, ' + fresh.keywords.length + ' keywords)');
     process.exit(0);
   }
 } else {
@@ -152,10 +282,52 @@ if (checkOnly || verifySource) {
   }
   facts = measure(srcDir);
   fs.writeFileSync(FACTS, JSON.stringify(facts, null, 2) + '\n');
-  console.log('gen-builtins: measured ' + facts.names + ' names in ' + facts.rows + ' rows from ' + facts.source);
+  console.log('gen-builtins: measured ' + facts.names + ' names in ' + facts.rows + ' rows and ' + facts.keywords.length +
+    ' keywords from ' + facts.source + '; ' + facts.reserved.entries + ' reserved entries, ' + facts.reserved.distinct + ' distinct');
 }
 
 let bad = 0;
+
+// 1. the table itself, section by section, against the measurement
+const builtinsPage = path.join(root, 'docs', 'builtins.html');
+const pageNow = fs.readFileSync(builtinsPage, 'utf8');
+if (checkOnly) {
+  const got = pageTables(pageNow);
+  if (got.error) {
+    console.error('gen-builtins: docs/builtins.html: ' + got.error);
+    bad++;
+  } else {
+    const lines = [];
+    for (const s of SECTIONS) {
+      const mine = facts.sections[s] || [];
+      const theirs = got[s] || [];
+      const same = mine.length === theirs.length && mine.every((n) => theirs.includes(n));
+      lines.push('  ' + s.padEnd(7) + ' table ' + String(theirs.length).padStart(3) + ' rows, measured ' + String(mine.length).padStart(3) + ' rows' + (same ? '  ok' : '  DIFFER'));
+      if (!same) {
+        const missing = mine.filter((n) => !theirs.includes(n));
+        const extra = theirs.filter((n) => !mine.includes(n));
+        if (missing.length) lines.push('    missing from the page: ' + missing.join(', '));
+        if (extra.length) lines.push('    on the page but not in ' + facts.release + ': ' + extra.join(', '));
+        bad++;
+      }
+    }
+    const totalRows = SECTIONS.reduce((a, s) => a + (got[s] || []).length, 0);
+    const totalNames = new Set(SECTIONS.flatMap((s) => got[s] || [])).size;
+    lines.push('  total   table ' + totalRows + ' rows, ' + totalNames + ' names, measured ' + facts.rows + ' rows, ' + facts.names + ' names');
+    if (totalRows !== facts.rows || totalNames !== facts.names) bad++;
+    console.log('built-ins table against ' + facts.source + ':\n' + lines.join('\n'));
+  }
+} else {
+  const r = regenTables(pageNow, facts);
+  if (r.added.length) console.log('  docs/builtins.html: rows added: ' + r.added.join(', '));
+  if (r.dropped.length) console.log('  docs/builtins.html: rows dropped (not in ' + facts.release + '): ' + r.dropped.join(', '));
+  if (r.html !== pageNow) {
+    fs.writeFileSync(builtinsPage, r.html);
+    console.log('  docs/builtins.html: the six tables regenerated from the measurement');
+  }
+}
+
+// 2. every sentence that states a count
 for (const [file, re, build, what] of PAGES) {
   const p = path.join(root, file);
   const before = fs.readFileSync(p, 'utf8');
@@ -179,15 +351,18 @@ for (const [file, re, build, what] of PAGES) {
   }
 }
 
-// The numbers must be on the pages when this finishes: a regex that stopped
-// matching leaves the page untouched and the diff empty, so assert the result.
+// 3. the numbers must be on the pages when this finishes: a regex that stopped
+// matching leaves the page untouched and the diff empty, so assert the result
 const MUST = [
   ['index.html', String(facts.names) + ' built-in names'],
-  ['docs/builtins.html', '<b>' + facts.names + ' built-in names</b>, in ' + facts.rows + ' rows'],
+  ['docs/builtins.html', String(facts.reserved.entries) + ' reserved entries, ' + facts.reserved.distinct + ' distinct names'],
+  ['docs/builtins.html', '+' + facts.files + ' for native files'],
+  ['docs/builtins.html', facts.rows + ' rows of ' + facts.names + ' names'],
   ['llms.txt', 'all ' + facts.names + ' built-in names'],
   ['llms-full.txt', facts.names + ' built-in names, ' + facts.rows + ' rows'],
-  ['docs/builtins.html', '+' + facts.files + ' for native files'],
   ['llms-full.txt', '+' + facts.files + ' for native files'],
+  ['for-ai.txt', 'The ' + facts.keywords.length + ' keywords'],
+  ['for-ai.html', 'the ' + facts.keywords.length + ' keywords'],
 ];
 for (const [file, needle] of MUST) {
   if (!fs.readFileSync(path.join(root, file), 'utf8').includes(needle)) {
@@ -200,5 +375,5 @@ if (bad) {
   process.exit(1);
 }
 console.log(checkOnly
-  ? 'gen-builtins check passed: every page carries ' + facts.names + ' names in ' + facts.rows + ' rows'
-  : 'gen-builtins: pages stamped from builtins-facts.json');
+  ? 'gen-builtins check passed: the table and every page carry ' + facts.names + ' names in ' + facts.rows + ' rows, ' + facts.keywords.length + ' keywords'
+  : 'gen-builtins: pages and table stamped from builtins-facts.json');

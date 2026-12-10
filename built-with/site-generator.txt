@@ -1,3 +1,9 @@
+# Snapshot of the site generator's own source, taken at avelrik 1.3.20 on 10 December 2026.
+# It is a transcript of a program, not a page about the current release: the numbers in
+# it (the 25 keywords and the rest) are that program's, and they are left as they were
+# written. This file is excluded from the live-number check for that reason - see
+# scripts/audit-numbers.mjs, where the exclusion and this reason are written beside each
+# other. To make it current, take a new snapshot and change the date and version above.
 # Avelrik's plain-text prose form, rendered to HTML. This program reads the form this
 # site's prose is written in and writes HTML from it. It is compiled by Avelrik and
 # run natively, which is the only backend with file_write:

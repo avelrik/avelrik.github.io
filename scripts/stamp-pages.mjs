@@ -319,6 +319,7 @@ const FILES = fs.readdirSync(root, { withFileTypes: true })
   );
 
 let stale = 0;
+let examined = 0;
 // How many times each rule found its shape. The count is taken on the text the
 // rule is applied to, so a rule that depends on an earlier rule's rewrite is
 // measured on the result it actually sees rather than on the raw page.
@@ -328,6 +329,7 @@ for (const rel of FILES) {
   const p = path.join(root, rel);
   if (!fs.existsSync(p)) continue;
   const before = fs.readFileSync(p, 'utf8');
+  examined++;
   let after = before;
   for (let r = 0; r < RULES.length; r++) {
     const [re, to, scope] = RULES[r];
@@ -457,6 +459,13 @@ if (app) {
     ['download.html', "read from the app's manifest, is " + appVersion, 'the app version the manifest names'],
   );
 }
+// The structured data a machine reads first. The language node's version comes from
+// limits.json's runner_version and its downloadUrl from the archive that version names;
+// the Windows setup keeps its own version from site-version.txt.
+if (languageVersion) MUST.push(['index.html', '"softwareVersion":"' + languageVersion + '"', 'the language node softwareVersion']);
+if (archiveName) MUST.push(['index.html', '"downloadUrl":"/download/' + archiveName + '"', 'the language node downloadUrl']);
+MUST.push(['index.html', '/#setup"', 'the Windows setup node']);
+MUST.push(['index.html', '"softwareVersion":"' + version + '"', 'the Windows setup softwareVersion']);
 if (zip) {
   MUST.push(
     ['download.html', zip.bytes + ' bytes', 'the examples zip size'],
@@ -516,6 +525,8 @@ if (!hasTgz) {
   if (archives) process.exit(1);
 }
 
+
+console.log('stamp: examined ' + examined + ' page(s), ' + (checkOnly ? 'would change ' : 'changed ') + stale);
 
 if (checkOnly) {
   if (stale) { console.log('stamp check FAILED: ' + stale + ' page(s) do not carry ' + version + "'s filenames and numbers"); process.exit(1); }

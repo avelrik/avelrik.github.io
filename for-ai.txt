@@ -10,7 +10,7 @@ Every rule, signature and sample below was taken from the Avelrik compiler, and 
 
 A small statically typed language with English keywords. One file is one program: no imports and no modules of your own, no package manager, and no standard library beyond the built-ins below and the six standard modules a program splices in with `use`. One source file builds to a native program, a page for any browser, a standalone Windows .exe, or an Android APK. Code runs top to bottom; a `main` function is not required.
 
-## The 25 keywords
+## The 26 keywords
 
 `fn let var if else while for in return break continue struct true false and or not test enum match trait impl self async await`
 
