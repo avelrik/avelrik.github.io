@@ -415,3 +415,34 @@ The rule now: any size on a page that describes the setup the page links to is s
 the record by `scripts/stamp-pages.mjs`, so it moves with the file. `node scripts/stamp-pages.mjs`
 reports pages examined and pages changed; on 10 Dec it examined 34 and changed 1, install.html,
 on exactly those two sentences.
+
+## A watch that can tell a quiet day from a deleted one
+
+The stranger watch reads two endpoints, `https://avelrik-run.vercel.app/users?format=json` and
+`/stats?format=json`, and decides whether a person who is not ours has arrived. That decision
+has one failure mode that no amount of careful reading catches, and it happened on 10 December:
+a cleanup script deleted every row in both store tables at 11:07Z. A day that had read three
+runs read one, the one survivor being our own control written a minute after the delete. A day
+whose records were dropped and a day nobody visited produce the same reading.
+
+Four rules, so the watch reports what it knows rather than what it hopes.
+
+- **A counter never falls on the same day.** `all_runs_today`, `test_runs_today`,
+  `runs_by_visitors_today` and `page_visitors_today` only go up until midnight. If one of them
+  is lower than the last reading for the same day, rows were deleted: report that, and do not
+  report the day as quiet. The working copy of the last reading is
+  `/home/sandbox/avelrik-watch-state.json` in the agent's sandbox, holding the day, the four
+  counts and the people seen. The rule lives here; the file is scratch.
+- **A new day seeds, it does not judge.** At midnight the counters legitimately return to zero.
+  When the day in the state file differs from the day the endpoint reports, write the new day
+  down as the baseline and make no comparison against yesterday. A watch that calls midnight a
+  deletion teaches everyone to ignore it within a week.
+- **Report what was seen and what could not be seen, separately.** "One visitor, `live-mxhgecx8`,
+  our control, counters intact" is evidence. "Quiet" on a day whose rows were deleted, or whose
+  counters fell, is not evidence and must be said as such.
+- **The positive control is the one id that begins with `live-`.** The run API line proved the
+  visitor classification on the live bytes by sending a browser user-agent page view and a run
+  and deliberately leaving it unlabelled, so it lands in `runs_by_visitors_today` rather than in
+  `test_runs_today`. An id with that prefix is our own proof that the counter moves. It is never
+  a stranger, and a stranger's id, user-agent and country are reported verbatim beside it so the
+  two can never be confused again.
