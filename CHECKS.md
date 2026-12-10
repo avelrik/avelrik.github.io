@@ -374,9 +374,17 @@ publishes, unpacks it and re-measures `builtins-facts.json` against it. The site
 the only thing that pushes this repo, so a gate before the push does the same work as one
 after it.
 
-Two open items, and they are one blocker: CI needs a token with `workflow` scope, and
-`check-version.sh` needs its language-tree discovery fixed, because it exits 2 in a job
-with no `AVELRIK_TREE` and a workflow that cannot go green is worse than no workflow.
+Open items, and they are one blocker, not three: CI needs a token with `workflow` scope;
+`check-version.sh` needs its language-tree discovery fixed, because it exits 2 in a job with
+no `AVELRIK_TREE` and a workflow that cannot go green is worse than no workflow; and the
+Windows install itself has never been run, because no machine here is a Windows machine.
+
+They are one item because they are one shape: a claim no machine here can make. The setup's
+payload is proved by extraction against the archive (see the check below), so the files are
+not in doubt; what is unproved is the install path - the PATH entry, the Add or Remove
+Programs entry and the uninstaller - and that needs a real Windows machine and nothing else.
+Chasing the CI gap will not close it, and closing the CI gap will not prove it. Both are
+written down here so the next person reads one paragraph instead of two.
 
 ## The setup must be the archive it claims to be
 
