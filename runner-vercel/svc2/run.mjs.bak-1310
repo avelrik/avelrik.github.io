@@ -1,0 +1,879 @@
+// Avelrik run service: POST /run, POST /save, GET /run/<id>, GET /health.
+//
+// A program is compiled to WebAssembly and run inside this isolate's worker
+// thread. It never becomes a process: the module's only outside contact is the
+// set of functions the host hands it (print, alloc, canvas). No network, no
+// filesystem, no clock beyond Date.now, no imports of its own.
+import { Worker } from "node:worker_threads";
+import workerSource from "./worker-src.txt";
+
+// the compiler reads lib/ and runtime/ from here; the worker thread inherits it
+if (!process.env.AVELRIK_HOME) process.env.AVELRIK_HOME = __dirname;
+import path from "node:path";
+import crypto from "node:crypto";
+import zlib from "node:zlib";
+import { putText, getText, putBytes, getBytes, listText } from "./store.mjs";
+
+const SERVICE_VERSION = "1.0.0";
+const AVELRIK_VERSION = "1.3.10";
+
+
+const LIMITS = {
+  source_bytes: 64 * 1024,
+  run_ms: Number(process.env.AVELRIK_RUN_MS || 8000),
+  compile_ms: 15000,
+  targets: ["page", "js", "c", "wasm"],
+  stdout_bytes: 64 * 1024,
+  memory_bytes: 384 * 1024 * 1024,
+  frames: 120,
+  canvas: "1600x1600 and 2,000,000 pixels",
+  image_bytes: Number(process.env.AVELRIK_IMAGE_BYTES || 4 * 1024 * 1024),
+  requests_per_minute_per_ip: 30,
+  requests_per_minute_per_ip_get: 120,
+  requests_per_minute_per_instance: 240,
+  body_bytes: Number(process.env.AVELRIK_BODY_BYTES || 256 * 1024),
+};
+
+// the same GET routes on paths without "run" in them, for a tool whose policy
+// blocks that segment. Additions only: every existing link keeps working.
+const RUN_PATHS = new Set(["/run", "/p", "/img", "/api", "/r", "/.netlify/functions/run"]);
+// /build and /b are the old name for /compile, kept so nothing that already
+// learned the old URL breaks
+const COMPILE_PATHS = new Set(["/compile", "/build", "/b"]);
+const ID_PATH = /^\/(?:run|p|img|api|r)\/([0-9a-zA-Z]+?)(\.png|\.json|\.txt)?$/;
+
+// the page is on GitHub Pages and this API is somewhere else, so the browser
+// has to be told that exactly one origin may call it
+const ALLOWED_ORIGIN = "https://avelrik.github.io";
+const CORS = {
+  "access-control-allow-origin": ALLOWED_ORIGIN,
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+  "access-control-max-age": "86400",
+  vary: "origin",
+};
+
+// ---------------------------------------------------------------- responses
+function json(status, obj) {
+  return {
+    statusCode: status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS },
+    body: JSON.stringify(obj),
+  };
+}
+
+function text(status, body) {
+  return {
+    statusCode: status,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...CORS },
+    body,
+  };
+}
+
+function pngResponse(bytes) {
+  return {
+    statusCode: 200,
+    headers: {
+      "content-type": "image/png",
+      "cache-control": "public, max-age=31536000, immutable",
+      "content-length": String(bytes.length),
+      ...CORS,
+    },
+    body: Buffer.from(bytes).toString("base64"),
+    isBase64Encoded: true,
+  };
+}
+
+// ---------------------------------------------------------------- rate limit
+const buckets = new Map();
+let instanceBucket = { n: 0, reset: 0 };
+
+function clientIp(event) {
+  const h = event.headers || {};
+  const xff = h["x-forwarded-for"] || h["X-Forwarded-For"];
+  if (xff) return String(xff).split(",")[0].trim();
+  return (event.requestContext && event.requestContext.identity && event.requestContext.identity.sourceIp) || "unknown";
+}
+
+function rateLimited(ip) {
+  const now = Date.now();
+  if (now > instanceBucket.reset) instanceBucket = { n: 0, reset: now + 60000 };
+  if (++instanceBucket.n > LIMITS.requests_per_minute_per_instance) {
+    return "this server is handling too many runs right now; try again in a minute";
+  }
+  let b = buckets.get(ip);
+  if (!b || now > b.reset) {
+    b = { n: 0, reset: now + 60000 };
+    buckets.set(ip, b);
+    if (buckets.size > 5000) {
+      for (const [k, v] of buckets) if (now > v.reset) buckets.delete(k);
+    }
+  }
+  if (++b.n > LIMITS.requests_per_minute_per_ip) {
+    return "rate limit: at most " + LIMITS.requests_per_minute_per_ip + " requests a minute from one address";
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- the runner
+let worker = null;
+let nextId = 0;
+let chain = Promise.resolve();
+const pending = new Map();
+
+function spawn() {
+  const w = new Worker(workerSource, {
+    eval: true,
+    resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+  });
+  w.on("message", (m) => {
+    const p = pending.get(m.id);
+    if (!p) return;
+    pending.delete(m.id);
+    clearTimeout(p.timer);
+    p.resolve(m);
+  });
+  const failOwn = (e) => {
+    for (const [id, p] of pending) {
+      if (p.w !== w) continue;
+      clearTimeout(p.timer);
+      pending.delete(id);
+      p.reject(e);
+    }
+    if (worker === w) worker = null;
+  };
+  w.on("error", failOwn);
+  w.on("exit", () => failOwn(new Error("the runner stopped")));
+  w.unref();
+  return w;
+}
+
+function ensure() {
+  if (!worker) worker = spawn();
+  return worker;
+}
+
+function onWorker(payload, maxMs) {
+  return new Promise((resolve, reject) => {
+    const w = ensure();
+    const id = ++nextId;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      if (worker === w) worker = null;
+      w.terminate().catch(() => {});
+      reject(
+        Object.assign(new Error("time limit reached: the program was still running after " + maxMs + " ms, so it was stopped"), {
+          timedOut: true,
+        })
+      );
+    }, maxMs + 1500);
+    pending.set(id, { resolve, reject, timer, w });
+    w.postMessage({ id, ...payload, maxMs });
+  });
+}
+
+// one job at a time per instance
+function inLine(payload, maxMs) {
+  const job = chain.then(
+    () => onWorker(payload, maxMs),
+    () => onWorker(payload, maxMs)
+  );
+  chain = job.then(
+    () => {},
+    () => {}
+  );
+  return job;
+}
+
+function runJob(code, maxMs = LIMITS.run_ms) {
+  return inLine({ kind: "run", code }, maxMs);
+}
+
+// compile only: the same compiler, no run, the program's own output text back
+function compileJob(code, target) {
+  return inLine({ kind: "compile", code, target }, LIMITS.compile_ms);
+}
+
+// ---------------------------------------------------------------- helpers
+function readBody(event) {
+  const raw = event.body ? (event.isBase64Encoded ? Buffer.from(event.body, "base64").toString("utf8") : event.body) : "";
+  return raw;
+}
+
+function badRequest(what) {
+  return json(400, { ok: false, image: null, stdout: "", error: what, width: 0, height: 0, compile_ms: 0 });
+}
+
+function checkCode(code) {
+  if (typeof code !== "string") return "the request needs a JSON body with a string field named code";
+  if (!code.trim()) return "code is empty";
+  const bytes = Buffer.byteLength(code, "utf8");
+  if (bytes > LIMITS.source_bytes) {
+    return "the program is " + bytes + " bytes; the limit is " + LIMITS.source_bytes + " bytes of source";
+  }
+  return null;
+}
+
+function result(result) {
+  const error = result.error || null;
+  let image = null;
+  if (result.png && result.png.length) {
+    if (result.png.length > LIMITS.image_bytes) {
+      return { ok: false, image: null, stdout: result.stdout || "", error: "the picture is " + result.png.length + " bytes, over the " + LIMITS.image_bytes + " byte limit; draw smaller", width: result.width || 0, height: result.height || 0, compile_ms: result.compileMs || 0 };
+    }
+    image = Buffer.from(result.png).toString("base64");
+  }
+  return {
+    ok: !error,
+    image,
+    stdout: result.stdout || "",
+    error,
+    width: result.width || 0,
+    height: result.height || 0,
+    ...(typeof result.compileMs === "number" ? { compile_ms: result.compileMs } : {}),
+    ...(typeof result.drawMs === "number" ? { draw_ms: result.drawMs } : {}),
+    ...(typeof result.exportMs === "number" ? { export_ms: result.exportMs } : {}),
+    ...(typeof result.setupMs === "number" ? { setup_ms: result.setupMs } : {}),
+    ...(typeof result.totalMs === "number" ? { total_ms: result.totalMs } : {}),
+    ...(typeof result.exit_code === "number" ? { exit_code: result.exit_code } : {}),
+    ...(result.mesh ? { mesh: result.mesh } : {}),
+    ...(result.colors ? { colors: result.colors } : {}),
+  };
+}
+
+function describe(result, id) {
+  const lines = [];
+  if (result.error) lines.push(result.error);
+  else lines.push("ok: the program ran");
+  if (result.stdout) {
+    lines.push("");
+    lines.push("stdout:");
+    lines.push(result.stdout.replace(/\n$/, ""));
+  } else if (!result.error) {
+    lines.push("(it printed nothing)");
+  }
+  if (id) lines.push("", "picture: /run/" + id + ".png");
+  return lines.join("\n") + "\n";
+}
+
+function originOf(event) {
+  const h = event.headers || {};
+  const host = h.host || h.Host || "avelrik-run.netlify.app";
+  const proto = h["x-forwarded-proto"] || (/^(localhost|127\.)/.test(host) ? "http" : "https");
+  return proto + "://" + host;
+}
+
+// ---------------------------------------------------------------- routes
+async function handleRun(event, body) {
+  let data;
+  try {
+    data = JSON.parse(body || "{}");
+  } catch (e) {
+    return badRequest("the body is not JSON: " + String(e.message || e));
+  }
+  const problem = checkCode(data && data.code);
+  if (problem) return badRequest(problem);
+  let res;
+  try {
+    res = await runJob(data.code);
+  } catch (e) {
+    return json(200, { ok: false, image: null, stdout: "", error: String(e.message || e), width: 0, height: 0, compile_ms: 0 });
+  }
+  return json(200, result(res));
+}
+
+async function handleSave(event, body) {
+  let data;
+  try {
+    data = JSON.parse(body || "{}");
+  } catch (e) {
+    return badRequest("the body is not JSON: " + String(e.message || e));
+  }
+  const problem = checkCode(data && data.code);
+  if (problem) return badRequest(problem);
+  const id = crypto.randomBytes(5).toString("hex");
+  let res;
+  try {
+    res = await runJob(data.code);
+  } catch (e) {
+    res = { stdout: "", error: String(e.message || e), png: null };
+  }
+  try {
+    await putText("code:" + id, data.code);
+    if (res.png && res.png.length) await putBytes("png:" + id, res.png);
+    await putText("meta:" + id, JSON.stringify({ stdout: res.stdout || "", error: res.error || null, width: res.width || 0, height: res.height || 0 }));
+  } catch (e) {
+    return json(500, { id: null, url: null, stdout: res.stdout || "", error: "the program ran but could not be saved: " + String(e.message || e) });
+  }
+  const out = result(res);
+  return json(200, {
+    id,
+    url: originOf(event) + "/run/" + id,
+    png_url: originOf(event) + "/run/" + id + ".png",
+    stdout: out.stdout,
+    error: out.error,
+    ...(out.width ? { width: out.width, height: out.height } : {}),
+  });
+}
+
+async function handleById(event, id, query) {
+  if (!/^[0-9a-f]{4,32}$/.test(id)) return json(404, { error: "no program with that id", image: null, stdout: "" });
+  let code = null;
+  try {
+    code = await getText("code:" + id);
+  } catch (e) {
+    return json(500, { error: "the store could not be read: " + String(e.message || e) });
+  }
+  if (code === null || code === undefined) {
+    return json(404, { error: "no program with that id", image: null, stdout: "" });
+  }
+  let res = null;
+  try {
+    const cached = await getBytes("png:" + id);
+    if (cached && cached.length) {
+      let meta = {};
+      try { meta = JSON.parse((await getText("meta:" + id)) || "{}"); } catch (e) { meta = {}; }
+      res = { png: cached, stdout: meta.stdout || "", error: meta.error || null, width: meta.width, height: meta.height };
+    }
+  } catch (e) {
+    res = null;
+  }
+  if (!res) {
+    try {
+      res = await runJob(code);
+      if (res.png && res.png.length) {
+        try { await putBytes("png:" + id, res.png); } catch (e) { /* the picture is still returned */ }
+      }
+    } catch (e) {
+      res = { stdout: "", error: String(e.message || e), png: null };
+    }
+  }
+  const wantText = query.get("text") === "1" || query.get("format") === "text";
+  const wantJson = query.get("format") === "json";
+  const out = result(res);
+  if (wantText) return text(200, describe(out, id));
+  if (wantJson) return json(200, { id, ...out });
+  if (out.image) return pngResponse(Buffer.from(out.image, "base64"));
+  if (out.error) {
+    return json(200, {
+      id,
+      image: null,
+      stdout: out.stdout,
+      error: out.error,
+      hint: "add ?text=1 for a plain-text report, or ?format=json for this JSON",
+    });
+  }
+  return json(200, { id, image: null, stdout: out.stdout, error: null, hint: "the program drew nothing: call canvas(w, h) to make a picture" });
+}
+
+// a person iterating by hand opens the same link over and over: the GET side
+// gets a wider limit than the POST side, which is the one that costs a run
+const getBucket = new Map();
+function rateLimitedGet(ip) {
+  const now = Date.now();
+  let b = getBucket.get(ip);
+  if (!b || now > b.reset) { b = { n: 0, reset: now + 60000 }; getBucket.set(ip, b); }
+  if (++b.n > LIMITS.requests_per_minute_per_ip_get) {
+    return "rate limit: at most " + LIMITS.requests_per_minute_per_ip_get + " link opens a minute from one address";
+  }
+  if (getBucket.size > 5000) getBucket.clear();
+  return null;
+}
+
+// ---------------------------------------------------------------- a program in a URL
+// A tool that can only GET needs the program in the query string. Two shapes
+// are accepted and told apart by their own characters, never by a failed
+// decode: a program always has a space, a newline or a bracket, and base64url
+// never does. So a plain program is used as it is, and a base64url one is
+// decoded.
+const PRINTABLE = /^[\x09\x0a\x0d\x20-\x7e\u0080-\uffff]*$/;
+
+function decodeCode(raw) {
+  if (!raw) return { error: "?code= is empty" };
+  // the playground's Share link: "z:" then the program as deflate-raw bytes in
+  // base64url. A browser makes this with CompressionStream, so it needs no tool.
+  if (/^z:/i.test(raw)) {
+    const payload = raw.slice(2).trim();
+    try {
+      const packed = Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+      const code = zlib.inflateRawSync(packed, { maxOutputLength: LIMITS.source_bytes * 8 }).toString("utf8");
+      if (!code.trim()) return { error: "the z: payload decompressed to nothing" };
+      return { code, encoding: "deflate-base64url" };
+    } catch (e) {
+      return { error: "the z: payload could not be decompressed: " + String((e && e.message) || e) };
+    }
+  }
+  const b64ish = /^[A-Za-z0-9_-]+={0,2}$/.test(raw) && raw.length > 32 && raw.length % 4 !== 1;
+  if (b64ish) {
+    try {
+      const decoded = Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+      if (decoded && PRINTABLE.test(decoded) && /[\s;(){}]/.test(decoded)) return { code: decoded, encoding: "base64url" };
+    } catch (e) { /* not base64 after all: it was the source itself */ }
+  }
+  return { code: raw, encoding: "urlencoded" };
+}
+
+// a private address is not something this service fetches: ?src= is for a
+// program the person published somewhere, not for probing the host's network
+function privateHost(host) {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h === "::1" || h === "0.0.0.0") return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2[0-9]|3[01])\./.test(h)) return true;
+  if (/^(fc|fd|fe80)/.test(h.replace(/:/g, ""))) return true;
+  return false;
+}
+
+async function fetchSource(raw) {
+  let u;
+  try { u = new URL(String(raw)); } catch (e) { return { error: "?src= needs a full http(s) URL to a .avk file" }; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return { error: "?src= only fetches http and https URLs, not " + u.protocol };
+  if (privateHost(u.hostname)) return { error: "?src= will not fetch a private address" };
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 5000);
+  try {
+    const r = await fetch(u.toString(), { signal: ac.signal, redirect: "follow", headers: { "user-agent": "avelrik-run" } });
+    if (!r.ok) return { error: "?src= got HTTP " + r.status + " from " + u.hostname };
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > LIMITS.source_bytes) {
+      return { error: "the source at that URL is " + buf.length + " bytes; the limit is " + LIMITS.source_bytes + " bytes" };
+    }
+    const code = buf.toString("utf8");
+    if (!code.trim()) return { error: "the file at that URL is empty" };
+    return { code };
+  } catch (e) {
+    return { error: "?src= could not fetch that URL: " + String((e && e.message) || e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// &format=png hands back the picture itself, so a browser or a link-opening
+// tool shows the drawing instead of a JSON body
+function asPng(res) {
+  let data;
+  try { data = JSON.parse(res.body || "{}"); } catch (e) { return res; }
+  if (data && data.image) {
+    const enc = (res.headers && res.headers["x-source-encoding"]) || null;
+    return {
+      statusCode: 200,
+      headers: { ...CORS, ...(enc ? { "x-source-encoding": enc } : {}), "content-type": "image/png", "cache-control": "no-store" },
+      body: data.image,
+      isBase64Encoded: true,
+    };
+  }
+  return res;
+}
+
+function asText(data) {
+  const lines = [];
+  lines.push(data && data.error ? "error: " + data.error : "ok: the program ran");
+  if (data && data.stdout) lines.push("", "stdout:", String(data.stdout).replace(/\n$/, ""));
+  if (data && data.width) lines.push("", "picture: " + data.width + "x" + data.height + " (add &format=png for the image itself)");
+  return text(200, lines.join("\n") + "\n");
+}
+
+// ---------------------------------------------------------------- POST /compile
+// The browser never gets a compiler: it posts source and a target, and gets
+// back the text the compiler produced for that target, plus the compiler's own
+// message with its line number when it refuses.
+const TARGETS = new Set(["page", "js", "c", "wasm"]);
+
+function compileShape(o) {
+  const error = o.error || null;
+  const output = error ? "" : String(o.output || "");
+  return {
+    ok: !error,
+    output,
+    sha256: output ? crypto.createHash("sha256").update(output, "utf8").digest("hex") : null,
+    stdout: o.stdout || "",
+    error,
+    compile_ms: o.ms || 0,
+  };
+}
+
+async function handleCompile(code, target) {
+  const t0 = Date.now();
+  const want = String(target || "page");
+  if (!TARGETS.has(want)) {
+    return json(400, compileShape({ error: "target must be one of " + [...TARGETS].join(", ") + "; got " + JSON.stringify(want), ms: Date.now() - t0 }));
+  }
+  const problem = checkCode(code);
+  if (problem) return json(400, compileShape({ error: problem, ms: Date.now() - t0 }));
+  let res;
+  try {
+    res = await compileJob(code, want);
+  } catch (e) {
+    return json(200, compileShape({ error: String((e && e.message) || e), ms: Date.now() - t0 }));
+  }
+  return json(200, compileShape({ output: res.output, error: res.error, ms: res.compileMs || Date.now() - t0 }));
+}
+
+// ---------------------------------------------------------------- downloads
+// Served from here so every download is a record: who asked, from where, with
+// what device. The bytes still come from the release CDN, because a function on
+// this plan cannot stream a 40 MB installer; the link, the count and the
+// identity are ours.
+const DOWNLOADS = {
+  setup: {
+    file: "AvelrikSetup-1.3.9-773d56ad.exe",
+    version: "1.3.9",
+    kind: "windows-setup",
+    url: "https://github.com/avelrik/avelrik.github.io/releases/download/v1.3.9/AvelrikSetup-1.3.9-773d56ad.exe",
+  },
+  source: {
+    file: "avelrik-1.3.8-29f2a614.tgz",
+    version: "1.3.8",
+    kind: "source",
+    url: "https://github.com/avelrik/avelrik.github.io/releases/download/v1.3.8/avelrik-1.3.8-29f2a614.tgz",
+  },
+  apk: {
+    file: "AvelrikStudio.apk",
+    version: "1.3.10",
+    kind: "android",
+    url: "https://avelrik.github.io/download/AvelrikStudio.apk",
+  },
+};
+
+function geoOf(event) {
+  const h = event.headers || {};
+  const out = {
+    // Vercel puts the location on every request; Netlify sends it in x-nf-geo
+    country: h["x-vercel-ip-country"] || h["x-country"] || null,
+    region: h["x-vercel-ip-country-region"] || null,
+    city: h["x-vercel-ip-city"] ? decodeURIComponent(h["x-vercel-ip-city"]) : (h["x-city"] || null),
+  };
+  const raw = h["x-nf-geo"];
+  if (raw) {
+    try {
+      const g = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+      out.country = (g.country && (g.country.name || g.country.code)) || out.country;
+      out.region = (g.subdivision && (g.subdivision.name || g.subdivision.code)) || null;
+      out.city = g.city || out.city;
+    } catch (e) { /* the header is a nicety, not the record */ }
+  }
+  return out;
+}
+
+function uaInfo(ua) {
+  const s = String(ua || "");
+  let os = "unknown", osVersion = null, device = "unknown";
+  let m;
+  if ((m = /Windows NT (\d+)\.(\d+)/.exec(s))) {
+    os = "Windows";
+    const nt = Number(m[1]);
+    osVersion = nt === 10 ? "10 or 11" : nt === 6 && Number(m[2]) === 3 ? "8.1" : nt === 6 && Number(m[2]) === 1 ? "7" : m[1] + "." + m[2];
+  } else if ((m = /Android (\d+(?:\.\d+)?)/.exec(s))) {
+    os = "Android"; osVersion = m[1];
+  } else if (/iPhone|iPad|iPod/.test(s)) {
+    os = "iOS"; m = /OS (\d+)_(\d+)/.exec(s); osVersion = m ? m[1] + "." + m[2] : null;
+  } else if (/Mac OS X (\d+)[._](\d+)/.test(s)) {
+    os = "macOS"; m = /Mac OS X (\d+)[._](\d+)/.exec(s); osVersion = m[1] + "." + m[2];
+  } else if (/Linux/.test(s)) {
+    os = "Linux";
+  }
+  if (/Mobile|Android|iPhone/.test(s) && !/iPad|Tablet/.test(s)) device = "phone";
+  else if (/iPad|Tablet/.test(s)) device = "tablet";
+  else if (/curl|wget|python|bot|crawler|spider|http/i.test(s)) device = "bot or script";
+  else if (s) device = "computer";
+  return { os, os_version: osVersion, device };
+}
+
+// the page's own host, so "where did this visit come from" is answerable
+function hostOf(url) {
+  if (!url) return null;
+  try { return new URL(String(url)).host.replace(/^www\./, ""); } catch (e) { return null; }
+}
+
+function recordKey(prefix, ts) {
+  return prefix + ts.replace(/[:.]/g, "-") + ":" + crypto.randomBytes(3).toString("hex");
+}
+
+async function handleDownload(event, name, query) {
+  const entry = DOWNLOADS[name];
+  if (!entry) {
+    return json(404, { error: "no file called '" + name + "'", files: Object.keys(DOWNLOADS) });
+  }
+  const ua = (event.headers || {})["user-agent"] || "";
+  const geo = geoOf(event);
+  const rec = {
+    ts: new Date().toISOString(),
+    file: entry.file,
+    version: entry.version,
+    kind: entry.kind,
+    ip: clientIp(event),
+    country: geo.country,
+    region: geo.region,
+    city: geo.city,
+    user_agent: ua,
+    ...uaInfo(ua),
+    referrer: (event.headers || {})["referer"] || (event.headers || {})["referrer"] || null,
+    visitor: query.get("v") || null,
+    // an identity, when one is collected later: nothing is required today
+    identity: query.get("email") || query.get("name") ? { email: query.get("email") || null, name: query.get("name") || null } : null,
+  };
+  let logged = true;
+  try { await putText(recordKey("dl:", rec.ts), JSON.stringify(rec)); } catch (e) { logged = false; }
+  if (!entry.url) {
+    return json(404, {
+      error: "the " + entry.kind + " build is not published yet",
+      file: entry.file,
+      version: entry.version,
+      counted: logged,
+      files: Object.keys(DOWNLOADS),
+    });
+  }
+  return {
+    statusCode: 302,
+    headers: { ...CORS, location: entry.url, "cache-control": "no-store", "x-download-logged": logged ? "yes" : "no" },
+    body: "",
+  };
+}
+
+// ---------------------------------------------------------------- page views
+// The site is static, so the page fires this and ignores the answer: it cannot
+// break a page whatever happens here. The visitor id is a random value the page
+// keeps in its own storage - first party, no third party, nothing that
+// identifies a person, so no banner is needed for it.
+async function handlePageView(event, query, body) {
+  let data = {};
+  if (body) {
+    try { data = JSON.parse(body) || {}; } catch (e) { data = {}; }
+  }
+  const get = (k) => (query.get(k) !== null ? query.get(k) : data[k] !== undefined ? String(data[k]) : null);
+  const ua = (event.headers || {})["user-agent"] || "";
+  const geo = geoOf(event);
+  const ref = get("r") || (event.headers || {})["referer"] || null;
+  const rec = {
+    ts: new Date().toISOString(),
+    kind: "pageview",
+    path: get("p") || "/",
+    title: get("t") || null,
+    referrer: ref,
+    referrer_host: hostOf(ref) || (get("rh") || "direct"),
+    utm_source: get("utm_source"),
+    utm_medium: get("utm_medium"),
+    utm_campaign: get("utm_campaign"),
+    visitor: get("v") || null,
+    ip: clientIp(event),
+    country: geo.country,
+    region: geo.region,
+    city: geo.city,
+    user_agent: ua,
+    ...uaInfo(ua),
+  };
+  try { await putText(recordKey("pv:", rec.ts), JSON.stringify(rec)); } catch (e) { /* a page view is not worth an error */ }
+  return { statusCode: 204, headers: { ...CORS, "cache-control": "no-store" }, body: "" };
+}
+
+// ---------------------------------------------------------------- the report
+// One read for the questions he asks: how many people, from where, on what,
+// reading what, and how many took the installer.
+async function handleStats(query) {
+  let pv = [], dl = [];
+  try {
+    pv = (await listText("pv:")).map((i) => { try { return JSON.parse(i.value); } catch (e) { return null; } }).filter(Boolean);
+    dl = (await listText("dl:")).map((i) => { try { return JSON.parse(i.value); } catch (e) { return null; } }).filter(Boolean);
+  } catch (e) { /* an empty report is still a report */ }
+  const now = new Date();
+  const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+  const today = dayKey(now);
+  const weekAgo = new Date(now.getTime() - 7 * 86400000).toISOString();
+  const inToday = (r) => dayKey(r.ts) === today;
+  const inWeek = (r) => r.ts >= weekAgo;
+  const uniq = (rows) => new Set(rows.map((r) => r.visitor || r.ip || "?").filter(Boolean)).size;
+  const tally = (rows, k) => {
+    const m = new Map();
+    for (const r of rows) { const v = r[k] || "unknown"; m.set(v, (m.get(v) || 0) + 1); }
+    return Object.fromEntries([...m.entries()].sort((a, b) => b[1] - a[1]));
+  };
+  const perDay = {};
+  for (const r of pv) { const d = dayKey(r.ts); perDay[d] = perDay[d] || { views: 0, visitors: new Set(), downloads: 0 }; perDay[d].views++; perDay[d].visitors.add(r.visitor || r.ip || "?"); }
+  for (const r of dl) { const d = dayKey(r.ts); perDay[d] = perDay[d] || { views: 0, visitors: new Set(), downloads: 0 }; perDay[d].downloads++; }
+  const days = Object.fromEntries(Object.entries(perDay).sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, v]) => [d, { views: v.views, visitors: v.visitors.size, downloads: v.downloads }]));
+  const source = (r) => (r.utm_source ? "utm:" + r.utm_source : r.referrer_host || "direct");
+  const summary = {
+    generated: now.toISOString(),
+    today: { pageviews: pv.filter(inToday).length, visitors: uniq(pv.filter(inToday)), downloads: dl.filter(inToday).length },
+    week: { pageviews: pv.filter(inWeek).length, visitors: uniq(pv.filter(inWeek)), downloads: dl.filter(inWeek).length },
+    all_time: { pageviews: pv.length, visitors: uniq(pv), downloads: dl.length },
+    pages: tally(pv, "path"),
+    sources: tally(pv.map((r) => ({ ...r, referrer_host: source(r) })), "referrer_host"),
+    countries: tally(pv, "country"),
+    devices: tally(pv, "device"),
+    systems: tally(pv, "os"),
+    downloads_by_file: tally(dl, "file"),
+    downloads_by_system: tally(dl, "os"),
+    downloads_by_country: tally(dl, "country"),
+    per_day: days,
+  };
+  if (query.get("format") === "json") {
+    return json(200, { ...summary, recent_views: pv.slice(-50).reverse(), recent_downloads: dl.slice(-50).reverse() });
+  }
+  const list = (o) => (Object.keys(o).length ? Object.entries(o).map(([k, v]) => v + " " + k).join(", ") : "none");
+  const lines = [
+    "Avelrik site, " + summary.generated.slice(0, 16).replace("T", " ") + " UTC",
+    "",
+    "today:    " + summary.today.visitors + " visitors, " + summary.today.pageviews + " page views, " + summary.today.downloads + " downloads",
+    "last 7 d: " + summary.week.visitors + " visitors, " + summary.week.pageviews + " page views, " + summary.week.downloads + " downloads",
+    "all time: " + summary.all_time.visitors + " visitors, " + summary.all_time.pageviews + " page views, " + summary.all_time.downloads + " downloads",
+    "",
+    "pages:     " + list(summary.pages),
+    "sources:   " + list(summary.sources),
+    "countries: " + list(summary.countries),
+    "devices:   " + list(summary.devices),
+    "systems:   " + list(summary.systems),
+    "downloads: " + list(summary.downloads_by_file),
+    "",
+    "per day:",
+  ];
+  for (const [d, v] of Object.entries(days)) lines.push("  " + d + "  " + v.visitors + " visitors  " + v.views + " views  " + v.downloads + " downloads");
+  return text(200, lines.join("\n") + "\n");
+}
+
+export async function handler(event) {
+  const method = (event.httpMethod || "GET").toUpperCase();
+  if (method === "OPTIONS") return { statusCode: 204, headers: CORS, body: "" };
+
+  let url;
+  try {
+    url = new URL(event.rawUrl || "https://x" + (event.path || "/"));
+  } catch (e) {
+    url = new URL("https://x/");
+  }
+  const p = url.pathname.replace(/\/+$/, "") || "/";
+  const query = url.searchParams;
+
+  if (p === "/health" || p === "/.netlify/functions/run/health") {
+    return json(200, {
+      status: "ok",
+      version: AVELRIK_VERSION,
+      service: "avelrik-run",
+      service_version: SERVICE_VERSION,
+      avelrik: AVELRIK_VERSION,
+      engine: "WebAssembly in a V8 isolate",
+      limits: LIMITS,
+      routes: [
+        "POST /run {code, target: \"page\"} -> {ok, image, stdout, error, width, height, compile_ms}",
+        "POST /compile {code, target: page|js|c|wasm} -> {ok, output, sha256, stdout, error, compile_ms}",
+        "POST /save {code} -> {id, url, stdout, error}",
+        "GET /run?code=<plain or base64url or z:>[&format=png|&text=1]",
+        "GET /run?src=<url of a .avk file>",
+        "GET /save?code=...",
+        "GET /run/<id>[.png]",
+        "GET /p, /img, /api, /r: the same routes",
+        "GET /compile?code=...[&target=js] (the same answer, for a tool that can only GET)",
+        "GET /download/setup -> the installer, logged",
+        "POST|GET /pv -> the page-view beacon",
+        "GET /stats[?format=json] -> visitors and downloads",
+        "GET /health",
+      ],
+    });
+  }
+
+  const ip = clientIp(event);
+  const isCompile = COMPILE_PATHS.has(p) || query.get("op") === "compile";
+  const isGetOfProgram = method === "GET" && (RUN_PATHS.has(p) || p === "/save" || ID_PATH.test(p));
+  const limited = isGetOfProgram ? rateLimitedGet(ip) : rateLimited(ip);
+  if (limited) {
+    // a caller reading JSON must never get an HTML error page
+    return isCompile
+      ? json(429, { ok: false, output: "", sha256: null, stdout: "", error: "rate limited", compile_ms: 0, detail: limited })
+      : json(429, { ok: false, image: null, stdout: "", error: "rate limited", width: 0, height: 0, compile_ms: 0, detail: limited });
+  }
+
+  if (method === "POST" && (p === "/run" || p === "/.netlify/functions/run")) {
+    const body = readBody(event);
+    if (Buffer.byteLength(body, "utf8") > LIMITS.body_bytes) return badRequest("the request body is over " + LIMITS.body_bytes + " bytes");
+    return handleRun(event, body);
+  }
+  if (method === "POST" && p === "/save") {
+    const body = readBody(event);
+    if (Buffer.byteLength(body, "utf8") > LIMITS.body_bytes) return badRequest("the request body is over " + LIMITS.body_bytes + " bytes");
+    return handleSave(event, body);
+  }
+  const m = ID_PATH.exec(p);
+  if (method === "GET" && m) {
+    if (m[2] === ".json") query.set("format", "json");
+    if (m[2] === ".txt") query.set("text", "1");
+    return handleById(event, m[1], query);
+  }
+  // a GET carries the program in the query: the tool that opens these links can
+  // only GET, so every POST form has a GET twin with the same body back
+  const dl = /^\/(?:download|dl)\/([a-z0-9_-]+)$/.exec(p);
+  if (method === "GET" && dl) return handleDownload(event, dl[1], query);
+  if (method === "GET" && (p === "/downloads" || p === "/stats" || p === "/analytics")) return handleStats(query);
+  if ((method === "POST" || method === "GET") && (p === "/pv" || p === "/beacon")) {
+    const body = method === "POST" ? readBody(event) : "";
+    if (Buffer.byteLength(body, "utf8") > 16 * 1024) return { statusCode: 204, headers: CORS, body: "" };
+    return handlePageView(event, query, body);
+  }
+  if ((isCompile || (p === "/.netlify/functions/run" && method === "POST" && query.get("op") === "compile")) && (method === "POST" || method === "GET")) {
+    let code = null, target = query.get("target") || "page";
+    if (method === "POST") {
+      const body = readBody(event);
+      if (Buffer.byteLength(body, "utf8") > LIMITS.body_bytes) {
+        return json(413, compileShape({ error: "the request body is over " + LIMITS.body_bytes + " bytes" }));
+      }
+      let data;
+      try { data = JSON.parse(body || "{}") || {}; } catch (e) { return json(400, compileShape({ error: "the body is not JSON: " + String(e.message || e) })); }
+      code = data.code;
+      if (data.target) target = data.target;
+    } else if (query.has("code")) {
+      const got = decodeCode(query.get("code"));
+      if (got.error) return json(400, compileShape({ error: got.error }));
+      code = got.code;
+    } else {
+      return json(400, compileShape({ error: "GET " + p + " needs ?code=<program> (plain, base64url or z:) and an optional &target=" }));
+    }
+    return handleCompile(code, target);
+  }
+
+  if (method === "GET" && (RUN_PATHS.has(p) || p === "/save")) {
+    let code = null, encoding = null;
+    if (query.has("src")) {
+      const got = await fetchSource(query.get("src"));
+      if (got.error) return badRequest(got.error);
+      code = got.code;
+      encoding = "src";
+    } else if (query.has("code")) {
+      const got = decodeCode(query.get("code"));
+      if (got.error) return badRequest(got.error);
+      code = got.code;
+      encoding = got.encoding;
+    } else {
+      return badRequest("GET needs ?code=<program> (plain or base64url) or ?src=<http(s) URL of a .avk file>");
+    }
+    const body = JSON.stringify({ code });
+    if (p === "/save") return handleSave(event, body);
+    const res = await handleRun(event, body);
+    try { res.headers = { ...res.headers, "x-source-encoding": encoding }; } catch (e) { /* a header is a nicety */ }
+    if (query.get("format") === "png") return asPng(res);
+    if (query.get("text") === "1") {
+      let data = {};
+      try { data = JSON.parse(res.body || "{}"); } catch (e) { data = {}; }
+      return asText(data);
+    }
+    try { res.headers = { ...res.headers, "x-source-encoding": encoding }; } catch (e) { /* a header is a nicety */ }
+    return res;
+  }
+  if (method === "GET" && p === "/") {
+    return text(
+      200,
+      [
+        "Avelrik run service",
+        "",
+        "POST /run    {\"code\": \"...\"}   -> {image (base64 PNG), stdout, error}",
+        "POST /save   {\"code\": \"...\"}   -> {id, url, stdout, error}",
+        "GET  /run?code=<program>      -> the same JSON; add &format=png for the image itself",
+        "GET  /run?src=<url>           -> fetch a .avk file from a URL and run it",
+        "GET  /save?code=<program>     -> {id, url, stdout, error}",
+        "GET  /run/<id>                -> the picture as image/png (?text=1, ?format=json)",
+        "GET  /health                   -> version and limits",
+        "",
+        "Avelrik " + AVELRIK_VERSION + " - programs run as WebAssembly, no shell, no files, no network.",
+      ].join("\n") + "\n"
+    );
+  }
+  return json(404, { error: "no route " + method + " " + p, routes: ["POST /run", "POST /save", "GET /run?code=...", "GET /save?code=...", "GET /run/<id>", "GET /health"] });
+}

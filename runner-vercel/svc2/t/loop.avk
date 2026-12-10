@@ -1,0 +1,6 @@
+fn main() {
+  var i: int = 0
+  while i >= 0 {
+    i = i + 1
+  }
+}

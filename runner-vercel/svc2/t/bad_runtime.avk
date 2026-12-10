@@ -1,0 +1,7 @@
+fn main() {
+  var a: [int] = [1, 2, 3]
+  print("before")
+  var i: int = 0
+  var x: int = 9
+  print(a[x])
+}

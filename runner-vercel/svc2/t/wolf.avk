@@ -1,0 +1,318 @@
+# Mencx's wolf - the next step
+#
+# This file is the wolf built in Avelrik 1.2.2, with his name on it: the same
+# program, nothing removed, so the next thing to change is a number in one of
+# the tables below. Every section is a superellipse (|cos|^(2/n)) whose width,
+# height above and reach below are read from a profile table through a
+# Catmull-Rom, so a change of one number is a change of one part of the animal:
+#   body_t  the spine, from the tail root to the nose
+#   fl_t    a front leg, from the shoulder to the toe
+#   hl_t    a hind leg, hip, stifle, hock, toe
+#   tail_t  the tail, thick at the root and a point at the end
+#   ear_t   one ear, a flat section stacked up to a point
+# wolf.avk - a wolf, built from parametric surfaces on Avelrik 1.2.2
+#
+# There is no swept circle anywhere in this file. Every closed surface is a loft
+# of superellipse sections: |cos|^(2/n) instead of cos, which squares the section
+# off as n rises. That is what turns a round tube into a body with a full flank
+# and a hard shoulder edge, and it is the one curve in the language's math that
+# does it without textures.
+#
+# Each section also carries a different reach above and below the centreline
+# (hu, hd). One radius cannot make a straight back and a belly that tucks up
+# behind the ribs at the same time; two can, and that pair is the whole
+# difference between an animal and a sausage.
+#
+# Sections are sampled from a profile table through a Catmull-Rom in each
+# coordinate, so the back line and the belly line curve instead of stepping.
+# The library supplies loft() for the closed surfaces, sphere() for eyes and
+# nose, the rig for the pose, draw_model() with a key and a fill, paint_studio(),
+# ground_shadow() and vignette().
+
+use shape
+use model
+
+struct Sec {
+  z: float,    # where along the spine
+  y: float,    # centreline height there
+  w: float,    # half width, left to right
+  hu: float,   # how far the section reaches above the centreline
+  hd: float,   # and below it
+  n: float,    # section exponent: 2 is an ellipse, larger squares the flanks
+}
+
+struct Limb {
+  cx: float,   # where the ring sits in x
+  cy: float,   # its height
+  cz: float,   # and its z
+  rx: float,   # half width
+  rz: float,   # half length
+}
+
+fn sgnf(v: float) -> float {
+  if v < 0.0 { return -1.0 }
+  return 1.0
+}
+
+# the superellipse, one coordinate at a time
+fn sx(a: float, n: float) -> float {
+  let e: float = 2.0 / n
+  return sgnf(cos(a)) * pow(abs(cos(a)), e)
+}
+fn sy(a: float, n: float) -> float {
+  let e: float = 2.0 / n
+  return sgnf(sin(a)) * pow(abs(sin(a)), e)
+}
+
+# the Catmull-Rom basis for one coordinate: a curve through the table, not steps
+fn cr(a: float, b: float, c: float, d: float, t: float) -> float {
+  let t2: float = t * t
+  let t3: float = t2 * t
+  return 0.5 * ((2.0 * b) + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
+}
+
+fn sec(z: float, y: float, w: float, hu: float, hd: float, n: float) -> Sec {
+  return Sec { z: z, y: y, w: w, hu: hu, hd: hd, n: n }
+}
+fn limb(cx: float, cy: float, cz: float, rx: float, rz: float) -> Limb {
+  return Limb { cx: cx, cy: cy, cz: cz, rx: rx, rz: rz }
+}
+
+fn sec_at(t: [Sec], u: float) -> Sec {
+  let last: int = len(t) - 1
+  var x: float = u * float(last)
+  if x < 0.0 { x = 0.0 }
+  if x > float(last) { x = float(last) }
+  var i: int = int(floor(x))
+  if i >= last { i = last - 1 }
+  let f: float = x - float(i)
+  let p0: Sec = t[max(0, i - 1)]
+  let p1: Sec = t[i]
+  let p2: Sec = t[i + 1]
+  let p3: Sec = t[min(last, i + 2)]
+  return Sec {
+    z: cr(p0.z, p1.z, p2.z, p3.z, f),
+    y: cr(p0.y, p1.y, p2.y, p3.y, f),
+    w: cr(p0.w, p1.w, p2.w, p3.w, f),
+    hu: cr(p0.hu, p1.hu, p2.hu, p3.hu, f),
+    hd: cr(p0.hd, p1.hd, p2.hd, p3.hd, f),
+    n: cr(p0.n, p1.n, p2.n, p3.n, f),
+  }
+}
+
+fn limb_at(t: [Limb], u: float) -> Limb {
+  let last: int = len(t) - 1
+  var x: float = u * float(last)
+  if x < 0.0 { x = 0.0 }
+  if x > float(last) { x = float(last) }
+  var i: int = int(floor(x))
+  if i >= last { i = last - 1 }
+  let f: float = x - float(i)
+  let p0: Limb = t[max(0, i - 1)]
+  let p1: Limb = t[i]
+  let p2: Limb = t[i + 1]
+  let p3: Limb = t[min(last, i + 2)]
+  return Limb {
+    cx: cr(p0.cx, p1.cx, p2.cx, p3.cx, f),
+    cy: cr(p0.cy, p1.cy, p2.cy, p3.cy, f),
+    cz: cr(p0.cz, p1.cz, p2.cz, p3.cz, f),
+    rx: cr(p0.rx, p1.rx, p2.rx, p3.rx, f),
+    rz: cr(p0.rz, p1.rz, p2.rz, p3.rz, f),
+  }
+}
+
+# a section across the body: a vertical plane at z, x across, y up
+fn ring_z(s: Sec, seg: int) -> [V3] {
+  var out: [V3] = []
+  var j: int = 0
+  while j < seg {
+    let a: float = 6.283185307 * float(j) / float(seg)
+    let cx: float = s.w * sx(a, s.n)
+    let cy: float = sy(a, s.n)
+    var h: float = s.hu
+    if cy < 0.0 { h = s.hd }
+    push(out, v3(cx, s.y + h * cy, s.z))
+    j = j + 1
+  }
+  return out
+}
+
+# a section across a limb: a horizontal plane at y, x across, z along
+fn ring_y(l: Limb, seg: int, n: float) -> [V3] {
+  var out: [V3] = []
+  var j: int = 0
+  while j < seg {
+    let a: float = 6.283185307 * float(j) / float(seg)
+    push(out, v3(l.cx + l.rx * sx(a, n), l.cy, l.cz + l.rz * sy(a, n)))
+    j = j + 1
+  }
+  return out
+}
+
+fn body_part(t: [Sec], stations: int, seg: int, name: str) -> Part {
+  var rings: [[V3]] = []
+  var i: int = 0
+  while i < stations {
+    push(rings, ring_z(sec_at(t, float(i) / float(stations - 1)), seg))
+    i = i + 1
+  }
+  let p: Part = loft(rings, true, true)
+  return Part { name: name, verts: p.verts, faces: p.faces }
+}
+
+fn limb_part(t: [Limb], stations: int, seg: int, n: float, name: str) -> Part {
+  var rings: [[V3]] = []
+  var i: int = 0
+  while i < stations {
+    push(rings, ring_y(limb_at(t, float(i) / float(stations - 1)), seg, n))
+    i = i + 1
+  }
+  let p: Part = loft(rings, true, true)
+  return Part { name: name, verts: p.verts, faces: p.faces }
+}
+
+# a mirrored limb has its winding reversed, or every face points inward and the
+# lighting puts the far side of the animal in shadow
+fn mirror_x(p: Part) -> Part {
+  var vs: [V3] = []
+  for v in p.verts { push(vs, v3(-v.x, v.y, v.z)) }
+  var fs: [[int]] = []
+  for f in p.faces {
+    var g: [int] = []
+    var k: int = len(f) - 1
+    while k >= 0 {
+      push(g, f[k])
+      k = k - 1
+    }
+    push(fs, g)
+  }
+  return Part { name: p.name, verts: vs, faces: fs }
+}
+
+# ---- the profile table: rump, tucked waist, deep chest, withers, neck, cranium,
+# cheek, the step down into the muzzle, the muzzle, the nose base
+var body_t: [Sec] = []
+push(body_t, sec(-0.98, 0.86, 0.055, 0.060, 0.060, 2.00))
+push(body_t, sec(-0.82, 0.88, 0.150, 0.150, 0.160, 2.40))
+push(body_t, sec(-0.58, 0.87, 0.205, 0.170, 0.190, 2.60))
+push(body_t, sec(-0.28, 0.84, 0.155, 0.130, 0.150, 2.50))
+push(body_t, sec( 0.00, 0.83, 0.175, 0.160, 0.190, 2.50))
+push(body_t, sec( 0.26, 0.81, 0.235, 0.220, 0.300, 2.50))
+push(body_t, sec( 0.48, 0.86, 0.195, 0.210, 0.200, 2.40))
+push(body_t, sec( 0.62, 0.91, 0.165, 0.150, 0.140, 2.30))
+push(body_t, sec( 0.72, 0.94, 0.190, 0.160, 0.155, 2.70))
+push(body_t, sec( 0.82, 0.93, 0.175, 0.150, 0.145, 2.80))
+push(body_t, sec( 0.88, 0.90, 0.115, 0.105, 0.100, 2.90))
+push(body_t, sec( 0.96, 0.88, 0.080, 0.075, 0.070, 2.60))
+push(body_t, sec( 1.02, 0.87, 0.045, 0.046, 0.042, 2.30))
+
+# ---- front leg: straight, a wrist and a paw that runs forward
+var fl_t: [Limb] = []
+push(fl_t, limb(0.120, 0.86, 0.34, 0.022, 0.024))
+push(fl_t, limb(0.115, 0.72, 0.335, 0.056, 0.062))
+push(fl_t, limb(0.155, 0.38, 0.32, 0.048, 0.050))
+push(fl_t, limb(0.155, 0.18, 0.32, 0.044, 0.046))
+push(fl_t, limb(0.155, 0.065, 0.35, 0.048, 0.048))
+push(fl_t, limb(0.155, 0.035, 0.42, 0.050, 0.042))
+push(fl_t, limb(0.155, 0.030, 0.465, 0.040, 0.032))
+
+# ---- hind leg: hip, stifle forward, hock back, metatarsus forward, paw
+var hl_t: [Limb] = []
+push(hl_t, limb(0.130, 0.88, -0.42, 0.026, 0.030))
+push(hl_t, limb(0.125, 0.70, -0.35, 0.064, 0.075))
+push(hl_t, limb(0.175, 0.38, -0.48, 0.048, 0.052))
+push(hl_t, limb(0.175, 0.17, -0.44, 0.044, 0.046))
+push(hl_t, limb(0.175, 0.055, -0.39, 0.048, 0.044))
+push(hl_t, limb(0.175, 0.032, -0.32, 0.048, 0.038))
+push(hl_t, limb(0.175, 0.028, -0.27, 0.038, 0.030))
+
+# ---- tail: thick at the root, bushy in the middle, carried out and up, a point
+var tail_t: [Limb] = []
+push(tail_t, limb(0.0, 0.88, -0.92, 0.060, 0.065))
+push(tail_t, limb(0.0, 0.95, -1.10, 0.090, 0.095))
+push(tail_t, limb(0.0, 1.01, -1.30, 0.095, 0.100))
+push(tail_t, limb(0.0, 1.05, -1.46, 0.065, 0.070))
+push(tail_t, limb(0.0, 1.06, -1.58, 0.024, 0.026))
+push(tail_t, limb(0.0, 1.06, -1.63, 0.004, 0.004))
+
+# ---- ear: a flat section stacked upward, narrowing to a point
+var ear_t: [Limb] = []
+push(ear_t, limb(0.100, 1.02, 0.720, 0.062, 0.044))
+push(ear_t, limb(0.110, 1.10, 0.712, 0.056, 0.036))
+push(ear_t, limb(0.120, 1.18, 0.704, 0.039, 0.025))
+push(ear_t, limb(0.127, 1.25, 0.696, 0.014, 0.010))
+push(ear_t, limb(0.130, 1.28, 0.692, 0.003, 0.002))
+
+let BODY: [int] = [198, 198, 205]
+let LEG: [int] = [150, 150, 158]
+let EAR: [int] = [172, 172, 180]
+let NOSE: [int] = [26, 24, 27]
+let EYE: [int] = [14, 14, 16]
+let NO_TINT: [int] = [0, 0, 0]
+
+var rig: Rig = rig_new()
+let j_root: int = rig_add(rig, "root", -1, 0.0, 0.80, 0.0)
+let j_head: int = rig_add(rig, "head", j_root, 0.0, 0.92, 0.62)
+
+var parts: [Part] = []
+var joints: [int] = []
+var cols: [[int]] = []
+fn add(p: Part, j: int, col: [int]) {
+  push(parts, p)
+  push(joints, j)
+  push(cols, col)
+}
+
+# Draw order is the depth order here: the parts that sit inside the body go
+# down first, then the body over them, then the eyes and the nose, which stand
+# proud of the surface and have to survive it.
+let fl: Part = limb_part(fl_t, 12, 12, 2.30, "leg_fl")
+add(fl, j_root, LEG)
+add(mirror_x(fl), j_root, LEG)
+
+let hl: Part = limb_part(hl_t, 12, 12, 2.30, "leg_hl")
+add(hl, j_root, LEG)
+add(mirror_x(hl), j_root, LEG)
+
+add(limb_part(tail_t, 14, 12, 2.10, "tail"), j_root, BODY)
+
+let ear: Part = limb_part(ear_t, 6, 12, 2.60, "ear")
+add(ear, j_head, EAR)
+add(mirror_x(ear), j_head, EAR)
+
+add(body_part(body_t, 34, 16, "body"), j_root, BODY)
+
+add(move_part(sphere(0.023, 0.0, 10, 8), 0.115, 0.985, 0.845), j_head, EYE)
+add(move_part(sphere(0.023, 0.0, 10, 8), -0.115, 0.985, 0.845), j_head, EYE)
+add(move_part(sphere(0.038, 0.0, 10, 8), 0.0, 0.875, 1.055), j_head, NOSE)
+let asm: Assembly = assemble(parts)
+let bind: [int] = bind_parts(parts, joints)
+print("parts:", len(parts), "| points:", len(asm.mesh.verts), "| faces:", len(asm.mesh.faces))
+
+let pose: Skeleton = rig_solve(rig)
+let key: V3 = norm3(-0.55, 0.72, 0.42)
+let fill: V3 = norm3(0.62, 0.22, -0.55)
+let cam: Cam = make_cam(v3(-2.30, 1.05, 2.40), v3(0.0, 0.66, -0.02), v3(0.0, 1.0, 0.0))
+
+paint_studio(900, 700)
+let focal: float = focal_for(700, 30.0)
+ground_shadow(cam, focal, 0.0, -0.05, 250, 70, 0.25)
+vignette(0.20)
+
+var pi: int = 0
+while pi < len(parts) {
+  var lbind: [int] = []
+  var q: int = 0
+  while q < len(parts[pi].verts) {
+    push(lbind, joints[pi])
+    q = q + 1
+  }
+  let pv: [V3] = parts[pi].verts
+  let pf: [[int]] = parts[pi].faces
+  let pmesh: Mesh = deform(Mesh { verts: pv, faces: pf }, lbind, pose)
+  let cc: [int] = cols[pi]
+  draw_model(pmesh, cam, focal, key, fill, cc[0], cc[1], cc[2], NO_TINT, 0.20)
+  pi = pi + 1
+}
+
+print("saving wolf.png:", save_frame("wolf.png"))

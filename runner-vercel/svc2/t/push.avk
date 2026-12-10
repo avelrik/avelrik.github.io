@@ -1,0 +1,14 @@
+fn add(out: [int], v: int) -> [int] {
+  push(out, v)
+  return out
+}
+fn main() {
+  var a: [int] = []
+  var i: int = 0
+  while i < 20 {
+    a = add(a, i)
+    i = i + 1
+  }
+  print("len:", len(a))
+  print("last:", a[19])
+}

@@ -1,0 +1,25 @@
+# Deliberately not in the repo, and here rather than deleted from the tarball so
+# the exclusion is visible.
+#
+# Session residue from the sandbox this was written in. These are not source.
+*.log
+*.pid
+s.log
+s2.log
+s3.log
+s4.log
+s6.log
+s7.log
+s8.log
+s9.log
+s10.log
+s.pid
+
+# Build output. build.sh regenerates it.
+dist/
+node_modules/
+
+# The compiler core is not here on purpose: it is a release artifact named
+# compiler-core-<version>.js and build.sh refuses to run unless exactly one is
+# present. Copy it in from the language release being served; do not commit it.
+compiler-core-*.js

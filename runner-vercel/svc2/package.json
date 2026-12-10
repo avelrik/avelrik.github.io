@@ -1,0 +1,1 @@
+{"name":"avelrik-run","private":true,"version":"1.0.0","devDependencies":{"esbuild":"^0.28.2"},"dependencies":{"@netlify/blobs":"^8.1.0","@vercel/blob":"^2.9.0","wabt":"1.0.39"}}

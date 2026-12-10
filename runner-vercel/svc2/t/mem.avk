@@ -1,0 +1,9 @@
+fn main() {
+  var a: [int] = []
+  var i: int = 0
+  while i < 20000000 {
+    push(a, i)
+    i = i + 1
+  }
+  print(len(a))
+}
