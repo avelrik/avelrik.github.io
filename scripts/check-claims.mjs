@@ -105,7 +105,6 @@ const ALLOWED = {
     "1.3.9": "the last archive published under the MIT licence file, and the one this page says was withdrawn; both facts are about that release and no other",
   },
   "index.html": {
-    "1.3.37": "the structured data's softwareVersion, stamped from limits.json's runner_version because that is what the runner serves; the site's own release is 1.3.40 and the archive link beside it names that",
     "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",
   },
   "3d.html": {

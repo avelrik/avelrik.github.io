@@ -155,14 +155,16 @@ const limitsPath = path.join(root, 'limits.json');
 const limits = fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')).limits : null;
 const commas = (n) => Number(n).toLocaleString('en-US');
 const LIMIT_PAGES = ['api.html', 'for-ai.txt'];
-// One value for the language's version, and one for the archive that carries it.
 // The homepage's JSON-LD used to say softwareVersion 1.3.20 while the runner served
 // 1.3.34: the field a search engine or a model actually reads was the only place on
-// the site that nothing compared with anything. limits.json is the record of what the
-// runner serves, so the structured data is stamped from it, and the setup keeps its
-// own version from site-version.txt because it is a different artifact.
+// the site that nothing compared with anything. It is now stamped from site-version.txt
+// like every other version of the language on this site, because the SoftwareApplication
+// it describes is the language this site publishes. The runner is a separate deploy with
+// its own page (api.html and for-ai.txt carry its version from limits.json), so on
+// 10 December the structured data said 1.3.40 while the runner served 1.3.37, and that
+// is the truthful pair. The setup keeps its own node and its own version because it is
+// a different artifact again.
 const limitsRecord = limitsPath && fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')) : null;
-const languageVersion = limitsRecord && limitsRecord.runner_version ? limitsRecord.runner_version : null;
 // The archive on download.html is the release this site publishes, so it is named from
 // site-version.txt. It used to be named from limits.json's runner_version, which is the
 // same number only while the site and the runner are on the same release: on 10 December
@@ -348,15 +350,15 @@ const RULES = [
     [/"name":"Download Avelrik [0-9]+\.[0-9]+\.[0-9]+"/g, '"name":"Download Avelrik ' + version + '"', ['download.html']],
     [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
   ] : []),
-  // The language node describes the language, which is what the runner serves, and
-  // its download is the source archive that carries that version. The Windows setup
-  // is a separate artifact with its own node, its own version and its own file, so no
-  // field claims to describe both.
-  ...(languageVersion ? [[
+  // The language node describes the language this site publishes, and its download is
+  // the source archive that carries that version. The runner is a separate deploy: it
+  // has its own version on api.html and for-ai.txt, and no field here claims to describe
+  // both. The Windows setup is a third artifact with its own node and file.
+  [
     /("https:\/\/avelrik\.github\.io\/#software"[^}]*?"softwareVersion":")[^"]*"/g,
-    '$1' + languageVersion + '"',
+    '$1' + version + '"',
     ['index.html'],
-  ]] : []),
+  ],
   ...(archiveName ? [[
     /("https:\/\/avelrik\.github\.io\/#software"[^}]*?"downloadUrl":")[^"]*"/g,
     '$1/download/' + archiveName + '"',
@@ -543,7 +545,7 @@ if (app) {
 // The structured data a machine reads first. The language node's version comes from
 // limits.json's runner_version and its downloadUrl from the archive that version names;
 // the Windows setup keeps its own version from site-version.txt.
-if (languageVersion) MUST.push(['index.html', '"softwareVersion":"' + languageVersion + '"', 'the language node softwareVersion']);
+MUST.push(['index.html', '"softwareVersion":"' + version + '"', 'the language node softwareVersion']);
 if (archiveName) MUST.push(['index.html', '"downloadUrl":"/download/' + archiveName + '"', 'the language node downloadUrl']);
 MUST.push(['index.html', '/#setup"', 'the Windows setup node']);
 MUST.push(['index.html', '"softwareVersion":"' + version + '"', 'the Windows setup softwareVersion']);

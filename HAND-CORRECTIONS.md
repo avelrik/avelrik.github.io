@@ -577,9 +577,11 @@ for.
 
 `scripts/check-claims.mjs` gained declared exceptions for versions the pages name about something
 other than the current release: `download.html` 1.3.7, 1.3.8, 1.3.9 and 1.3.37, and `index.html`
-1.2.0 and 1.3.37. Each carries its reason in the map. `index.html`'s structured data keeps the
-runner's version because that is what a caller of the playground gets; the archive link beside it
-names 1.3.40.
+1.2.0 and 1.3.37. Each carries its reason in the map. `index.html`'s structured data was first left on the
+runner's version, and that was wrong: the `#software` node describes the language this site
+publishes, so its `softwareVersion` and `downloadUrl` now come from `site-version.txt` like every
+other version on the site. The runner's version belongs on `api.html` and `for-ai.txt`, which carry
+it from `limits.json`. The `#setup` node stays separate because the setup is a third artifact.
 
 `download/avelrik-1.3.37.tar.gz` stays served and no page links it; it is declared in
 `SERVED_UNLINKED_ARCHIVES` with that reason.
