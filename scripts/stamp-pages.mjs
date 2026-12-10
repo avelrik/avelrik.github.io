@@ -123,6 +123,27 @@ function assetClaim(name) {
   };
 }
 const film = assetClaim('film3d.txt');
+const filmFinal = assetClaim('film3d-final.txt');
+// The silent cut was built on avelrik 1.3.35, in a tree this site does not publish, so
+// none of its numbers can be read out of a file here. They live in one record, which the
+// rebuild script sources and this stamper fills the page from, so the page cannot state a
+// hash the script does not gate on, or the other way round.
+const filmBuild = (() => {
+  const f = path.join(root, 'built-with/film3d-build.txt');
+  if (!fs.existsSync(f)) { claimProblems.push('built-with/film3d-build.txt is missing: the film page quotes its numbers'); return null; }
+  const out = {};
+  for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+    const m = line.match(/^([A-Z_]+)=(\S+)$/);
+    if (m) out[m[1]] = m[2];
+  }
+  for (const k of ['TREE_BYTES', 'TREE_ENTRIES', 'TREE_SHA', 'COMPILER_SHA', 'LIB_SHA', 'PROGRAM_SHA', 'FRAMES', 'FILM_BYTES', 'FILM_SHA']) {
+    if (!out[k]) claimProblems.push('built-with/film3d-build.txt has no ' + k);
+  }
+  return out;
+})();
+if (filmFinal && filmBuild && filmFinal.sha !== filmBuild.PROGRAM_SHA) {
+  claimProblems.push('built-with/film3d-final.txt is sha256 ' + filmFinal.sha + ' and the build record says the film was rendered from ' + filmBuild.PROGRAM_SHA);
+}
 
 // The run service's limits are measured, not copied: limits.json holds each one with
 // the value, the bracket it was measured between, the refusal the runner gives and
@@ -288,11 +309,23 @@ const RULES = [
       if (!c) return m;
       return open + name + mid + c.bytes + ' bytes, SHA-256 <code>' + c.sha + '</code>';
     }],
+  ...(filmFinal ? [
+    [/(film3d-final\.txt<\/a>, the film's program: )\d+ lines, \d+ bytes, sha256 <code>[0-9a-f]{64}/g,
+      '$1' + filmFinal.newlines + ' lines, ' + filmFinal.bytes + ' bytes, sha256 <code>' + filmFinal.sha, ['3d.html', 'docs/3d-film.html']],
+  ] : []),
   ...(film ? [
-    [/(film3d\.txt<\/a>, the film's program: )\d+ lines, \d+ bytes/g,
-      '$1' + film.newlines + ' lines, ' + film.bytes + ' bytes', ['3d.html']],
-    [/(the file the cut above was rendered from, sha256 <code>)[0-9a-f]{64}/g,
-      '$1' + film.sha, ['3d.html']],
+    [/(film3d\.txt<\/a>, the earlier cut's program: )\d+ lines, \d+ bytes, sha256 <code>[0-9a-f]{64}/g,
+      '$1' + film.newlines + ' lines, ' + film.bytes + ' bytes, sha256 <code>' + film.sha, ['3d.html']],
+  ] : []),
+  ...(filmBuild ? [
+    [/(the avelrik 1\.3\.35 archive, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>, \d+ entries/g,
+      '$1' + filmBuild.TREE_BYTES + ' bytes, SHA-256 <code>' + filmBuild.TREE_SHA + '</code>, ' + filmBuild.TREE_ENTRIES + ' entries', ['3d.html']],
+    [/(whose <code>bin\/avelrik\.js<\/code> is SHA-256 <code>)[0-9a-f]{64}/g,
+      '$1' + filmBuild.COMPILER_SHA, ['3d.html']],
+    [/(whose <code>lib\/model\.avk<\/code> is SHA-256 <code>)[0-9a-f]{64}/g,
+      '$1' + filmBuild.LIB_SHA, ['3d.html']],
+    [/(with the file this site serves: )\d+ bytes, SHA-256 <code>[0-9a-f]{64}/g,
+      '$1' + filmBuild.FILM_BYTES + ' bytes, SHA-256 <code>' + filmBuild.FILM_SHA, ['3d.html']],
   ] : []),
   ...(zip ? [
     [/(avelrik-examples\.zip<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,

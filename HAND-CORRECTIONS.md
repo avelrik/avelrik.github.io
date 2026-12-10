@@ -525,3 +525,33 @@ reports not run instead of vanishing from the output.
   still lists: a size check that only asks "is this a size of something we serve" cannot see
   a sentence about the wrong file. Both sentences are now stamped from the record by
   scripts/stamp-pages.mjs.
+
+## 10 December 2026 - the film on the 3D page was replaced, and four sentences went false with it
+
+The landing page and `3d.html` were moved to the silent final cut (`/media/promo3d-final-1080.mp4`,
+2,118,435 bytes, sha256 14755d2f...). The video element and its caption were updated; four sentences
+around it were not, and each of them had been true of the cut that used to be there:
+
+- `3d.html` said `film3d.txt` (884 lines, c1f1a7c5...) "is the file the cut above was rendered from".
+  The cut above is now drawn by `film3d-final.txt` (1,220 lines, 3ed7f6ef...). Both programs are
+  served; the page now says which film each one draws, and the numbers are stamped from the files.
+- `3d.html` said a rebuild "produced a file byte for byte identical to the film above: 15282042
+  bytes". That is the earlier scored cut. The served film is 2,118,435 bytes. The sentence is gone.
+- `3d.html` named `lib/model.avk` e6f7ad13... as the library the film was rendered against. The
+  silent cut was rendered on avelrik 1.3.35, whose `lib/model.avk` is 48eda817....
+- `docs/3d-film.html` said the silent cut had no rebuild script. It has one now.
+
+`built-with/rebuild-film3d.sh` was rewritten for the silent cut from the film line's own record: it
+takes the unpacked 1.3.35 tree, stops unless `bin/avelrik.js` (3bbbd1be...) and `lib/model.avk`
+(48eda817...) are the two files the film was rendered with, runs the program for the 405 frames,
+muxes with the film line's own ffmpeg argument, and compares the result with the served film by byte
+count and sha256, exiting 2 with both hashes if they differ. Every number it gates on is read from
+`built-with/film3d-build.txt`, which `scripts/stamp-pages.mjs` also fills the page from, so the page
+cannot state a hash the script does not check. The script has not been run from this repository: the
+1.3.35 tree is not here and is not published on this site, and the page says that instead of implying
+the rebuild is repeatable from the site's own tree. Two of its gates were proved by running them: a
+missing tree and the 1.3.37 tree both stop with exit 2 and both hashes printed.
+
+The earlier cut keeps its program (`built-with/film3d.txt`), its score (`media/promo/score.avk`) and
+its file, all still served. Its rebuild was run and checked byte for byte on 10 December 2026; the
+script here now rebuilds the silent cut, and `docs/3d-film.html` says which cut each one is.

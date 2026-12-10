@@ -1,0 +1,29 @@
+# The build record for the silent 13.5 second 3D promo film this site serves at
+# /media/promo3d-final-1080.mp4. The film line ran this build and reported these
+# values; nothing in this file was measured again on this site.
+#
+# The page that states these numbers and the script that rebuilds the film both read
+# this file, so the page and the script's gates cannot disagree with each other.
+#
+# It was built on avelrik 1.3.35, not on the release this site publishes.
+
+TREE_TARBALL=avelrik-1.3.35-04e11328.tgz
+TREE_BYTES=3421893
+TREE_ENTRIES=535
+TREE_SHA=679af21d4fa87f36d3fdaf66bdf5d1fcf1cf3c1595da3d0f338bbfcd98ded85c
+COMPILER_SHA=3bbbd1bed22437fbd405c4825ce99ed45c32a31bbd0411f678143356e123fc55
+LIB_SHA=48eda81709971c7a807a7a2ccc3d97a51a12a502d61f1b00b9f038d35f547b7f
+PROGRAM_SHA=3ed7f6ef020ce893ab7d9d2a600ed6ad98028b7604021cce50a4ccc3f393d33f
+FRAMES=405
+FILM_BYTES=2118435
+FILM_SHA=14755d2f67bf2a4123eca2974f344893dc1ce9e64196f7bb9c25745fe09a9a44
+FFMPEG=8.1.3-instinct
+
+# The render, run from the unpacked tree's own root:
+#   node bin/avelrik.js run models/film3d.avk
+# writes models/frames3d/promo-0.png through promo-404.png.
+#
+# The mux, one stream, no audio:
+#   ffmpeg -y -framerate 30 -start_number 0 -i models/frames3d/promo-%d.png \
+#     -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+#     promo3d-final-1080.mp4

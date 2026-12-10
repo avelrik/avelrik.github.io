@@ -1,99 +1,109 @@
 #!/bin/sh
-# Rebuild the 13.5 second 3D promo film from this tree.
+# Rebuild the silent 13.5 second 3D promo film this site serves.
 #
-#   built-with/rebuild-film3d.sh <release tree> [output dir]
+#   built-with/rebuild-film3d.sh <unpacked avelrik 1.3.35 tree> [output dir]
 #
-# <release tree> is an unpacked Avelrik release: the directory that holds
-# bin/avelrik.js. Everything else comes from this tree: built-with/film3d.txt is
-# the program, media/promo/score.avk writes the score, and ffmpeg joins and muxes
-# them. Nothing is fetched.
+# The film was rendered on avelrik 1.3.35, in the tree unpacked from
+# avelrik-1.3.35-04e11328.tgz, and not on the release this site publishes. That tree
+# is not published here either, so this script cannot run from the site's own tree:
+# pass the 1.3.35 tree unpacked, and it stops unless bin/avelrik.js and lib/model.avk
+# are the two files the film was rendered with. Every number it checks comes from
+# built-with/film3d-build.txt, the same file the page reads.
 #
-# The film was rendered against lib/model.avk 1.3.2, whose sha256 is checked below
-# and which this site does not publish: the model library is a built artifact, not
-# a source listing. Pass that file in AVELRIK_LIB, or leave it at
-# <release tree>/lib/model.avk. The script stops rather than render with a different
-# library, because a different library is a different film.
+# What it runs is what the film line ran, in that order: the tree's own compiler over
+# the program for the 405 frames, then ffmpeg for the mux. It then compares the result
+# with the film the site serves, byte count and SHA-256, and exits 2 with both hashes
+# if they differ, rather than leave a different film behind under the same name.
 #
-# On a slow machine, render in pieces. The script writes the frames in the range it
-# was given, then muxes whatever it finds and refuses to mux fewer than 405, so the
-# last run of a sequence is the one that produces the film:
+# The encode is checked as well as the frames: libx264's output depends on its own
+# build, and the mux that made the served file ran on ffmpeg 8.1.3-instinct. A
+# different encoder can produce different bytes from identical frames, and the script
+# reports that rather than calling the frames wrong.
 #
-#   START=0   END=100 built-with/rebuild-film3d.sh ~/avelrik-1.3.20 /tmp/rebuild
-#   START=100 END=200 built-with/rebuild-film3d.sh ~/avelrik-1.3.20 /tmp/rebuild
-#   START=200 END=300 built-with/rebuild-film3d.sh ~/avelrik-1.3.20 /tmp/rebuild
-#   START=300 END=405 built-with/rebuild-film3d.sh ~/avelrik-1.3.20 /tmp/rebuild
+# This script has not been run from this repository. The tree it needs is not here,
+# and it is not on the site, so a stranger can read every gate and cannot repeat the
+# build; the page says that rather than implying the recipe is repeatable from here.
 #
-# A whole rebuild here took 245 seconds of rendering and 17 of encoding.
+# On a slow machine, render in pieces. START and END bound the frame range, and the
+# mux runs only when all 405 frames are in the output folder, so the last run is the
+# one that makes the film:
+#
+#   START=0   END=100 built-with/rebuild-film3d.sh ~/avelrik-1.3.35 /tmp/rebuild
+#   START=100 END=200 built-with/rebuild-film3d.sh ~/avelrik-1.3.35 /tmp/rebuild
+#   START=200 END=300 built-with/rebuild-film3d.sh ~/avelrik-1.3.35 /tmp/rebuild
+#   START=300 END=405 built-with/rebuild-film3d.sh ~/avelrik-1.3.35 /tmp/rebuild
 
 set -e
 
-TREE=${1:?usage: rebuild-film3d.sh <release tree holding bin/avelrik.js> [output dir]}
-OUT=${2:-/tmp/film3d-rebuild}
+TREE=${1:?usage: rebuild-film3d.sh <unpacked avelrik 1.3.35 tree> [output dir]}
+OUT=${2:-/tmp/film3d-final-rebuild}
 START=${START:-0}
-END=${END:-405}
-
-FILM_SHA=c1f1a7c5552a3605eac544ca32548fe03bb3de73e3e41a3e5d482fc1e2972a17
-SCORE_SHA=24dbc4a289138208f6757ab10e45246dffd6c9aa9937abe5cc882d68440c57b1
-LIB_SHA=e6f7ad132c273407ada389847908458f037cbbcd6a8bbe5681430548c5755488
+END=${END:-}
 
 cd "$(dirname "$0")/.." || exit 2
+
+REC=built-with/film3d-build.txt
+[ -f "$REC" ] || { echo "rebuild: $REC is missing: there is nothing to check against" >&2; exit 2; }
+. "./$REC"
+[ -n "$END" ] || END=$FRAMES
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 need() {
   if [ ! -f "$2" ]; then echo "rebuild: $2 is missing" >&2; exit 2; fi
   if [ "$(sha "$2")" != "$1" ]; then
-    echo "rebuild: $2 is not the file this film was made from: expected sha256 $1" >&2
+    echo "rebuild: $2 is not the file this film was made from." >&2
+    echo "rebuild: expected sha256 $1" >&2
+    echo "rebuild: found    sha256 $(sha "$2")" >&2
     exit 2
   fi
 }
 
 [ -f "$TREE/bin/avelrik.js" ] || {
-  echo "rebuild: $TREE/bin/avelrik.js is not there: pass an unpacked release tree" >&2
+  echo "rebuild: $TREE/bin/avelrik.js is not there: pass the unpacked $TREE_TARBALL" >&2
   exit 2
 }
-need "$FILM_SHA" built-with/film3d.txt
-need "$SCORE_SHA" media/promo/score.avk
-LIB=${AVELRIK_LIB:-$TREE/lib/model.avk}
-need "$LIB_SHA" "$LIB"
+need "$COMPILER_SHA" "$TREE/bin/avelrik.js"
+need "$LIB_SHA" "$TREE/lib/model.avk"
+need "$PROGRAM_SHA" built-with/film3d-final.txt
 
-mkdir -p "$OUT/models/frames3d" "$OUT/films"
+mkdir -p "$OUT"
 
-# The compiler splices the module from its own lib/, so the tree it runs from has to
-# hold the library this film was rendered with. A copy of the tree, so the release
-# the caller passed in is left exactly as it was.
+# A copy of the tree, so the release the caller passed in is left exactly as it was.
+# The compiler splices `use model` from its own lib/, and the program writes its frames
+# under models/frames3d relative to the directory it runs in.
 [ -d "$OUT/tree" ] || cp -a "$TREE" "$OUT/tree"
-cp "$LIB" "$OUT/tree/lib/model.avk"
-cp built-with/film3d.txt "$OUT/film3d.avk"
+mkdir -p "$OUT/tree/models/frames3d"
 
-# The score program writes its wav to a fixed path of its own.
-mkdir -p /tmp/qfilm
-if [ ! -f "$OUT/score.wav" ]; then
-  echo "rebuild: compiling the score"
-  node "$OUT/tree/bin/avelrik.js" build media/promo/score.avk --target c -o "$OUT/score.c"
-  gcc -O3 -o "$OUT/score" "$OUT/score.c" -lm
-  "$OUT/score"
-  cp /tmp/qfilm/score.wav "$OUT/score.wav"
+if [ "$START" = "0" ] && [ "$END" = "$FRAMES" ]; then
+  cp built-with/film3d-final.txt "$OUT/tree/models/film3d.avk"
+else
+  sed "s/^var START = 0\$/var START = $START/; s/^var END = 405\$/var END = $END/" \
+    built-with/film3d-final.txt > "$OUT/tree/models/film3d.avk"
 fi
 
-echo "rebuild: rendering frames $START to $END"
-sed "s/^var START = 0\$/var START = $START/; s/^var END = 405\$/var END = $END/" \
-  "$OUT/film3d.avk" > "$OUT/film3d.chunk.avk"
-( cd "$OUT" && node "$OUT/tree/bin/avelrik.js" run "$OUT/film3d.chunk.avk" )
+echo "rebuild: rendering frames $START to $END with the tree's own compiler"
+( cd "$OUT/tree" && node bin/avelrik.js run models/film3d.avk )
 
-have=$(ls "$OUT/models/frames3d" | grep -c '^promo-[0-9]*\.png$' || true)
-echo "rebuild: $have frames in $OUT/models/frames3d"
-if [ "$have" -ne 405 ]; then
-  echo "rebuild: not muxing: 405 frames are needed and $have are there; render the rest and run again" >&2
+have=$(ls "$OUT/tree/models/frames3d" 2>/dev/null | grep -c '^promo-[0-9]*\.png$' || true)
+echo "rebuild: $have of $FRAMES frames in $OUT/tree/models/frames3d"
+if [ "$have" -ne "$FRAMES" ]; then
+  echo "rebuild: not muxing: $FRAMES frames are needed and $have are there; render the rest and run again" >&2
   exit 3
 fi
 
-echo "rebuild: muxing"
-ffmpeg -y -hide_banner -loglevel error -framerate 30 -i "$OUT/models/frames3d/promo-%d.png" \
-  -i "$OUT/score.wav" -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
-  -c:a aac -b:a 192k -shortest -movflags +faststart "$OUT/films/promo3d_1080p.mp4"
+echo "rebuild: muxing, on ffmpeg $(ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3), the build that made the served file was $FFMPEG"
+( cd "$OUT/tree" && ffmpeg -y -framerate 30 -start_number 0 -i models/frames3d/promo-%d.png \
+    -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+    "$OUT/promo3d-final-1080.mp4" )
 
-echo "rebuild: wrote $OUT/films/promo3d_1080p.mp4"
-ffprobe -hide_banner -loglevel error -show_entries format=duration,size \
-  -show_entries stream=codec_type,codec_name,width,height,nb_frames,duration \
-  -of default=nw=1 "$OUT/films/promo3d_1080p.mp4"
-sha256sum "$OUT/films/promo3d_1080p.mp4"
+got_bytes=$(wc -c < "$OUT/promo3d-final-1080.mp4" | tr -d ' ')
+got_sha=$(sha "$OUT/promo3d-final-1080.mp4")
+echo "rebuild: wrote $OUT/promo3d-final-1080.mp4"
+echo "rebuild: $got_bytes bytes, sha256 $got_sha"
+if [ "$got_bytes" != "$FILM_BYTES" ] || [ "$got_sha" != "$FILM_SHA" ]; then
+  echo "rebuild: this is not the film the site serves." >&2
+  echo "rebuild: the site serves $FILM_BYTES bytes, sha256 $FILM_SHA" >&2
+  echo "rebuild: the frames and the encode are both in that hash, so a different encoder build or a different model library gives a different file, and neither is the film" >&2
+  exit 2
+fi
+echo "rebuild: identical to the film the site serves, $FILM_BYTES bytes, sha256 $FILM_SHA"

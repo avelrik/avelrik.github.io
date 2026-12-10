@@ -96,6 +96,11 @@ const ALLOWED = {
   "docs/3d-film.html": {
     "1.3.34": "the release the film program was run on, which produced the same frames as the 1.3.33 run",
     "1.3.33": "named only to say lib/film.avk is byte-identical in 1.3.33 and 1.3.34",
+    "1.3.35": "the release the silent cut was rendered on; the rebuild script checks that tree's compiler and model library by hash, so the page has to name it",
+  },
+  "3d.html": {
+    "1.3.35": "the release the film on this page was rendered on; its build record and the rebuild script both gate on that tree, so the page names it",
+    "8.1.3": "the ffmpeg build that muxed the served film; the encoder is part of the file's hash, so a rebuild on another build is not the same file",
   },
   "docs/3d.html": {
     "1.3.34": "the tree the library reference listing on this page was read out of",
