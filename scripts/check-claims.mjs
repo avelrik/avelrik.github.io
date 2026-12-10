@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Guards the sentences on this site that no stamp touches.
 // Four parts, cheapest first. Exits non-zero if any part fails.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -154,17 +155,31 @@ for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-w
   }
 }
 
-// ---- 4. the withdrawn archive stays withdrawn
-// Two pages say the tarball earlier releases carried is gone and one says the
-// 1.3.9 archive is no longer published. That is checkable without a network: no
-// page may link an archive, and no archive may sit in the repo.
+// ---- 4. an archive may be published, but only with its size and hash on the page
+// This rule used to ban archives outright, because the 1.3.9 tarball was withdrawn
+// and two pages said so. On 10 December the site was ordered to publish the 1.3.33
+// source archive at a stable URL, so the blanket ban would now fail a page for doing
+// the right thing. The rule that replaces it is stricter and checkable: a source
+// archive may be linked only if the page states its byte count and its SHA-256, and
+// both are read off the file in the repo rather than trusted from the page. Any
+// other archive is still refused, and so is an archive sitting in the repo that no
+// page links.
+const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
+const linkedArchives = new Set();
 for (const page of pages) {
   const html = read(page);
   for (const m of html.matchAll(/(?:href|src)="([^"]+\.(?:tgz|tar\.gz|zip))"/g)) {
-    // The examples zip is not a source archive: it holds six example programs
-    // and a START.txt, and the site says so in the same sentence that links it.
     if (m[1] === "/download/avelrik-examples.zip") continue;
-    fail("archive", page, `links an archive (${m[1]}) that the site says is withdrawn`);
+    const ok = SOURCE_ARCHIVE.exec(m[1]);
+    if (!ok) { fail("archive", page, `links an archive (${m[1]}) that is not a release source archive`); continue; }
+    const name = ok[1];
+    const file = path.join(ROOT, "download", name);
+    if (!fs.existsSync(file)) { fail("archive", page, `links ${m[1]}, which is not in download/`); continue; }
+    const bytes = fs.statSync(file).size;
+    const sha = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    if (!html.includes(String(bytes))) fail("archive", page, `links ${m[1]} but does not state its byte count (${bytes})`);
+    if (!html.includes(sha)) fail("archive", page, `links ${m[1]} but does not state its SHA-256 (${sha})`);
+    linkedArchives.add(name);
   }
 }
 for (const dir of [".", "download"]) {
@@ -172,7 +187,9 @@ for (const dir of [".", "download"]) {
   if (!fs.existsSync(base)) continue;
   for (const f of fs.readdirSync(base)) {
     if (f === "avelrik-examples.zip") continue;
-    if (/\.(tgz|tar\.gz|zip)$/.test(f)) fail("archive", dir, `${f} is an archive in the repo, and the site says archives are withdrawn`);
+    if (!/\.(tgz|tar\.gz|zip)$/.test(f)) continue;
+    if (dir === "download" && linkedArchives.has(f)) continue;
+    fail("archive", dir, `${f} is an archive in the repo that no page links with its size and hash`);
   }
 }
 

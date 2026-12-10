@@ -7,6 +7,10 @@ import os from "node:os";
 import path from "node:path";
 
 let backend = null; // { put, get, list }
+// A backend that fails to open used to be swallowed, so the service fell back to
+// a directory in /tmp and every counter read zero - a plausible number, which is
+// the worst kind of wrong. The error is kept now and reported on /health.
+let openError = null;
 let tried = false;
 let dir = null;
 
@@ -43,6 +47,7 @@ async function store() {
       return backend;
     } catch (e) {
       backend = null;
+      openError = 'vercel-blob: ' + String((e && e.message) || e);
     }
   }
   try {
@@ -58,9 +63,13 @@ async function store() {
     return backend;
   } catch (e) {
     backend = null;
+    openError = (openError ? openError + '; ' : '') + 'netlify-blobs: ' + String((e && e.message) || e);
   }
+  if (!backend && !openError) openError = 'no backend matched, writing to ' + localBackend();
   return backend;
 }
+
+export function storeError() { return openError; }
 
 export async function storeName() {
   const s = await store();
