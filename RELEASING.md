@@ -36,3 +36,53 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
 
 The rule behind all of it: the setup is not a follow-up. If the archive is not final, the
 setup is not built; if the setup is built, it names the archive it came from.
+
+# Deploying a bundle to avelrik-run
+
+The run API line owns the avelrik-run project and the tree that ships from it. The site line
+owns avelrik.github.io. The site line deploys avelrik-run only because it holds the Vercel
+CLI login, and it deploys that line's bundle, never its own tree. The deploy directory is
+`/tmp/pv1334`: `api/index.js` is the Vercel entry, `api/run.cjs` is the run API bundle, and
+`vercel.json` carries the rewrite and the function region.
+
+1. Hash the bundle on arrival against the hash the run API line reported. Stop on a
+   mismatch. Copy it over `api/run.cjs`, keeping the working bundle beside it as
+   `/tmp/run.working-<sha8>.cjs`, then hash `api/run.cjs` again. Stop on a mismatch.
+2. `vercel deploy --prod --yes` from `/tmp/pv1334`. One change per deploy, so a failure has
+   one cause and one undo. If it fails, revert in the same run; do not leave a broken deploy
+   up.
+3. Four checks on the deployed bytes, in this order:
+   - **The region.** `curl -D - -o /dev/null https://avelrik-run.vercel.app/health` and read
+     the `x-vercel-id` header. Its second segment is the function region and must read
+     `fra1`; `iad1` means the region did not travel with this deploy. The region lives in
+     `vercel.json`, and the run API line's source tarball carries no `vercel.json` at all, so
+     a deploy from a fresh directory silently puts the function back in `iad1` and the only
+     symptom is a number getting worse. Re-apply `"regions": ["fra1"]` and redeploy before
+     going further.
+   - **The store.** `/health` reads `store: neon`, `store_error: null`, the expected version,
+     `status: ok`.
+   - **A run.** One `POST /run` with `print(1+1)` returns `ok: true`, `recorded: true`,
+     stdout `2`.
+   - **A save.** One `POST /save` returns `saved: true`, `recorded: true`, and
+     `GET /run/<id>?format=json` reads the record back.
+4. Report the sha deployed, the `x-vercel-id` header verbatim, the store fields, and whether
+   the run recorded. A successful deploy is not a working store.
+
+Three rules that came out of 10 December:
+
+- **Never deploy the site line's tree over avelrik-run.** That happened once and cost a
+  rollback. The site line's own service is not the one that ships.
+- **Never create a page view or a visitor id to prove the page-view counter.** A fabricated
+  visitor in the counter used to detect a real stranger destroys the evidence it is meant to
+  provide. Verify the handler by reading the shipped code, and say plainly that the counter
+  moving is unproven until a real browser proves it.
+- **The first `/save` after a deploy is a cold start.** Exclude it from any timing figure,
+  and say that it was excluded rather than dropping it quietly.
+
+## 1.3.35 and after
+
+The site does not move its pages or `site-version.txt` to a new version until that version's
+bundle is live on avelrik-run and verified by the four checks above. Then the setup, both
+hashes, the version, the stamping and the gate go in one pass, as the drill at the top of
+this file describes. Three things that must never disagree are the API, the download and the
+pages, so they move in one step.
