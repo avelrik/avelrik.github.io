@@ -4,6 +4,14 @@
 //
 //   node scripts/stamp-pages.mjs            rewrite the pages in place
 //   node scripts/stamp-pages.mjs --check    change nothing, exit 1 if a page is stale
+//   node scripts/stamp-pages.mjs --report   print every rule and what it matched, change nothing
+//
+// Every rule must find its shape at least once, in both modes. A rule whose page
+// was restructured matches nothing, changes nothing, and leaves an empty diff:
+// on 10 Dec that is how index.html kept "1.5 MB" for a 0.79 MB app while
+// --check passed. A rule that matches nothing is now a failure, and --report
+// prints the population each rule actually covers, so the numbers a page carries
+// can be sorted into stamped and typed.
 //
 // Why this exists: those strings were typed into the pages by hand, and 1.3.5
 // shipped with a home page offering "Download 1.2.4" over a 1.3.5 link, a
@@ -22,11 +30,13 @@
 // own name.
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const checkOnly = process.argv.includes('--check');
+const report = process.argv.includes('--report');
 
 let version;
 try {
@@ -71,6 +81,48 @@ const appSha = app && line[11] && line[11] !== '-' ? line[11] : null;
 // The app's own version is read from the manifest that describes the app, so the
 // sentence on the page cannot disagree with the file a phone installs.
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'download/app-manifest.json'), 'utf8')).versionName;
+// The examples zip is a download on the same page as the setup. Its size and hash
+// are read from the file that ships, so the sentence beside it cannot drift.
+const zipPath = path.join(root, 'download/avelrik-examples.zip');
+let zip = null;
+if (fs.existsSync(zipPath)) {
+  const zbytes = fs.readFileSync(zipPath);
+  zip = { bytes: zbytes.length, sha: createHash('sha256').update(zbytes).digest('hex') };
+}
+// A sentence that quotes a served file's size and hash is a claim anyone can
+// check, so the numbers are read from the file itself. The file is found by the
+// name the sentence uses; a name this repo holds zero or two of is a failure,
+// because then the page is asserting something nothing here can settle.
+const byName = new Map();
+(function index(dir) {
+  for (const d of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+    if (d.name === '.git' || d.name === 'node_modules') continue;
+    const rel = dir === '.' ? d.name : dir + '/' + d.name;
+    if (d.isDirectory()) index(rel);
+    else {
+      const list = byName.get(d.name) || [];
+      list.push(rel);
+      byName.set(d.name, list);
+    }
+  }
+})('.');
+const claimProblems = [];
+function assetClaim(name) {
+  const list = byName.get(name) || [];
+  if (list.length !== 1) {
+    claimProblems.push(name + ' is quoted with a size and hash and this repo holds ' + list.length + ' file(s) named that');
+    return null;
+  }
+  const bytes = fs.readFileSync(path.join(root, list[0]));
+  return {
+    path: list[0],
+    bytes: bytes.length,
+    sha: createHash('sha256').update(bytes).digest('hex'),
+    newlines: (bytes.toString('utf8').match(/\n/g) || []).length,
+  };
+}
+const film = assetClaim('film3d.txt');
+
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
@@ -93,15 +145,19 @@ const RULES = [
   // the button that says what it downloads
   [/(Download\s+)\d+\.\d+\.\d+(<small>)/g, '$1' + version + '$2', ['index.html']],
 
-  // the release tag inside an asset URL: it must be the release that owns the
-  // file, and for the current assets that is this version. Scoped to the same
-  // pages as the names, so historical links in changelog.html are untouched.
-  [/(releases\/download\/)v\d+\.\d+\.\d+(\/(?:avelrik-|AvelrikSetup-|compiler-bundle-))/g, '$1v' + version + '$2', null],
+  // RETIRED 10 Dec: the rule that stamped the release tag inside a
+  // github.com/.../releases/download/ URL matched nothing, because no page links a
+  // release asset any more: the site serves its own files from /download/. The rule
+  // is deleted rather than left in place, since a rule that matches nothing is now
+  // a failure. If a page ever links a release asset again, restore it:
+  // /(releases\/download\/)v\d+\.\d+\.\d+(\/(?:avelrik-|AvelrikSetup-|compiler-bundle-))/
   // the machine-readable claim about which version this is
   [/("softwareVersion":")[0-9]+\.[0-9]+\.[0-9]+(")/g, '$1' + version + '$2', null],
 
   // the sizes, each in the sentence that carries it
-  [/(Windows setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['index.html']],
+  // RETIRED 10 Dec: this was the older button shape, "Windows setup<small>N MB".
+  // index.html's button now reads "<small>19.6 MB setup", which the rule below
+  // stamps, so this one matched nothing and is deleted for the same reason.
   [/(<small>)\d+\.\d+ MB( setup)/g, '$1' + exeMb + ' MB$2', ['index.html']],
   [/(Download the setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['install.html']],
   [/(It is )\d+\.\d+ MB(, because it brings)/g, '$1' + exeMb + ' MB$2', ['download.html']],
@@ -113,14 +169,35 @@ const RULES = [
   // a table row that links the name: <td><a href="...">name</a></td><td>N bytes</td><td class="sig">hash</td>
   // the older rules below assume a bare <td>name</td> and stopped matching when the
   // row grew a link, which is how 1.3.7 shipped a row with the last release's numbers
-  [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a><\/td><td>)\d+ bytes(<\/td><td class="sig">)[0-9a-f]{64}/g,
-    '$1' + exeBytes + ' bytes$2' + exeSha, ['download.html']],
-  [/<td>(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
-    '<td>' + exe + '</td><td>' + exeBytes + ' bytes</td><td class="sig">' + exeSha + '</td>', ['download.html']],
+  // RETIRED 10 Dec: these two stamped the setup's byte count and hash in an asset
+  // table row. download.html has no table any more; the same numbers are in the
+  // sentence the rule below stamps ("AvelrikSetup-...exe</a>, N bytes, SHA-256
+  // <code>...</code>"), and the MUST list checks that sentence carries them. Both
+  // row rules matched nothing, so they are deleted rather than left to report green.
   [/(AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,
     '$1' + exeBytes + ' bytes, SHA-256 <code>' + exeSha + '</code>', ['download.html']],
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
+  // Any sentence of the shape "name</a>, N bytes, SHA-256 <code>hash</code>" is
+  // filled from the file it names. This runs after the rules above, so those
+  // sentences are already correct here and this only confirms them; a sentence
+  // naming a file this repo does not hold is a failure, not a pass.
+  [/(>)([\w.-]+\.(?:mp4|zip|txt|obj|avk|apk|exe|json))(<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,
+    (m, open, name, mid) => {
+      const c = assetClaim(name);
+      if (!c) return m;
+      return open + name + mid + c.bytes + ' bytes, SHA-256 <code>' + c.sha + '</code>';
+    }],
+  ...(film ? [
+    [/(film3d\.txt<\/a>, the film's program: )\d+ lines, \d+ bytes/g,
+      '$1' + film.newlines + ' lines, ' + film.bytes + ' bytes', ['3d.html']],
+    [/(the file the cut above was rendered from, sha256 <code>)[0-9a-f]{64}/g,
+      '$1' + film.sha, ['3d.html']],
+  ] : []),
+  ...(zip ? [
+    [/(avelrik-examples\.zip<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g,
+      '$1' + zip.bytes + ' bytes, SHA-256 <code>' + zip.sha + '</code>', ['download.html']],
+  ] : []),
   ...(app ? [
     // the download button's own subtitle: the anchor text is "Download Avelrik Studio",
     // so the pattern has to key on the button's id, not on a name followed by </a>
@@ -166,26 +243,72 @@ const FILES = fs.readdirSync(root, { withFileTypes: true })
   );
 
 let stale = 0;
+// How many times each rule found its shape. The count is taken on the text the
+// rule is applied to, so a rule that depends on an earlier rule's rewrite is
+// measured on the result it actually sees rather than on the raw page.
+const hits = RULES.map(() => 0);
+const spans = [];
 for (const rel of FILES) {
   const p = path.join(root, rel);
   if (!fs.existsSync(p)) continue;
   const before = fs.readFileSync(p, 'utf8');
   let after = before;
-  for (const [re, to, scope] of RULES) {
+  for (let r = 0; r < RULES.length; r++) {
+    const [re, to, scope] = RULES[r];
     if (scope && !scope.includes(rel)) continue;
+    const found = after.match(re);
+    if (found && found.length) {
+      hits[r] += found.length;
+      if (report) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(after)) !== null) {
+          spans.push({ file: rel, rule: r, start: m.index, end: m.index + m[0].length, text: m[0].slice(0, 200) });
+          if (m[0].length === 0) re.lastIndex++;
+        }
+      }
+    }
     after = after.replace(re, to);
   }
   if (after === before) continue;
   stale++;
-  const a = before.split('\n'), b = after.split('\n');
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (a[i] !== b[i]) {
-      console.log('  ' + rel + ':' + (i + 1) +
-        '\n    was: ' + (a[i] || '').trim().slice(0, 200) +
-        '\n    now: ' + (b[i] || '').trim().slice(0, 200));
+  if (!report) {
+    const a = before.split('\n'), b = after.split('\n');
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i] !== b[i]) {
+        console.log('  ' + rel + ':' + (i + 1) +
+          '\n    was: ' + (a[i] || '').trim().slice(0, 200) +
+          '\n    now: ' + (b[i] || '').trim().slice(0, 200));
+      }
     }
   }
-  if (!checkOnly) fs.writeFileSync(p, after);
+  if (!checkOnly && !report) fs.writeFileSync(p, after);
+}
+
+if (report) {
+  console.log(JSON.stringify({
+    version,
+    rules: RULES.map(([re, , scope], i) => ({ rule: i, pattern: re.source, scope: scope || null, hits: hits[i] })),
+    matches: spans,
+  }, null, 1));
+  process.exit(0);
+}
+
+if (claimProblems.length) {
+  for (const c of claimProblems) console.error('stamp: ' + c);
+  console.error('stamp: ' + claimProblems.length + ' quoted file(s) cannot be checked');
+  process.exit(1);
+}
+
+// A rule that finds no anchor is a fault, not a pass. This is the check the
+// 1.5 MB button needed and did not have.
+const dead = RULES.map(([re, , scope], i) => ({ i, re, scope })).filter((r) => hits[r.i] === 0);
+if (dead.length) {
+  for (const d of dead) {
+    console.error('stamp: rule ' + d.i + ' matched nothing in ' + (d.scope ? d.scope.join(', ') : 'every page') + ': /' + d.re.source + '/');
+  }
+  console.error('stamp: ' + dead.length + ' rule(s) matched nothing: the page they stamp has lost the shape they key on');
+  process.exit(1);
 }
 
 // The pages must carry these strings when this finishes. A regex that has
@@ -207,6 +330,12 @@ if (app) {
     ['download.html', "read from the app's manifest, is " + appVersion, 'the app version the manifest names'],
   );
 }
+if (zip) {
+  MUST.push(
+    ['download.html', zip.bytes + ' bytes', 'the examples zip size'],
+    ['download.html', zip.sha, 'the examples zip SHA-256'],
+  );
+}
 if (hasTgz) {
   MUST.push(
     ['download.html', tgz, 'the tarball name'],
@@ -216,6 +345,24 @@ if (hasTgz) {
   );
 }
 let missing = 0;
+// The app's size is written by a rule that keys on id="apk-download". A page that
+// loses the id stops being stamped and says nothing about it, so the two buttons
+// are read back and compared to the record here.
+if (app) {
+  const want = (Number(appBytes) / 1e6).toFixed(1) + ' MB';
+  for (const rel of ['index.html', 'download.html']) {
+    const p4 = path.join(root, rel);
+    if (!fs.existsSync(p4)) continue;
+    const m = /id="apk-download"[^>]*>[^<]*<small>([0-9.]+ MB)/.exec(fs.readFileSync(p4, 'utf8'));
+    if (!m) {
+      console.error('stamp: ' + rel + ' has no id="apk-download" button carrying a size, so the app size there is not stamped');
+      missing++;
+    } else if (m[1] !== want) {
+      console.error('stamp: ' + rel + ' says the app is ' + m[1] + ' and the record says ' + want);
+      missing++;
+    }
+  }
+}
 for (const [file, needle, what] of MUST) {
   const p2 = path.join(root, file);
   if (!fs.existsSync(p2)) continue;
