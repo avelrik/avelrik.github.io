@@ -1,10 +1,13 @@
 # Checks in this tree
 
-Three programs assert anything here: `check-version.sh` (footers, release links, the
+Four programs assert anything here: `check-version.sh` (footers, release links, the
 stamped filenames and sizes, the published bytes, the release record, and that no
 archive and no compiler file are published), `scripts/check-docs.mjs` (the three
-lists of built-ins) and `scripts/check-examples.mjs` (the output quoted on
-/examples.html against what the runner returns for those files). `scripts/stamp-pages.mjs` does not assert: it writes the
+lists of built-ins), `scripts/check-examples.mjs` (the output quoted on
+/examples.html against what the runner returns for those files) and
+`scripts/check-beacon.mjs` (that each page which runs a program also sends a page
+view carrying the same visitor id, which is the only way the runner can count a
+visitor who loaded a page and then ran something). `scripts/stamp-pages.mjs` does not assert: it writes the
 version and the release's filenames into the pages, and its `--check` mode is what
 check-version.sh runs. Everything else is a page script or the built compiler.
 
@@ -243,6 +246,29 @@ gets a fresh 1.3.19 line - all three on 2026-12-09.
 | a module the engine refuses | compiled ok is not a passing build | n/a | yes, horse28.avk exits 1: `type mismatch in global.set, expected [i32] but got [f64]` | 2026-12-09 |
 | a publish that carries no compiler | a compiler defect does not hold up a page edit | yes, exit 0 with the red line printed | n/a | 2026-12-09 |
 | a publish that carries the compiler | a compiler defect stops a compiler | n/a | yes, release-assets.txt touched in the tree, exit 1: "a published program's module will not run, and this publish carries the compiler" | 2026-12-09 |
+
+## The page-view beacon (`scripts/check-beacon.mjs`)
+
+The runner counts a person by visitor id, and the id arrives with the run. A page view
+carries the same id, so the runner can tell a visitor who opened a page and then ran a
+program from a script that only ever POSTs. A page that loses its beacon still loads and
+still runs programs, so nothing else in this tree notices; the count just reads zero.
+
+The check reads the beacon out of each page, runs it against stubs, and compares the id
+it sends with the id the page's own run request sends. It reports three different things
+and does not let one stand for another: MATCHED, DID NOT MATCH (a beacon that is there
+and wrong: no `v`, another id, not `/pv`) and COULD NOT RUN (no beacon at all, or one
+that throws). Both of the last two exit 1.
+
+    node scripts/check-beacon.mjs
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| the three pages that run a program | each sends `/pv` with the visitor id its run carries | yes, 3 MATCHED, exit 0 | yes, the beacon removed from build.html: `COULD NOT RUN build.html no page-view beacon in the page`, exit 1 | 2026-12-10 |
+
+The pages without a script send nothing and are not in this check. Adding a script to
+them would make the sentence they all carry - "no analytics, nothing loaded from another
+host. No scripts." - false, which is the owner's call, not a check's.
 
 ## The stamping has its own failure mode
 

@@ -481,3 +481,15 @@ reports not run instead of vanishing from the output.
 - docs/builtins.html: a sentence added above the table saying the table itself is still the 1.3.20
   listing of 126 names in 134 rows and is being regenerated, so the page does not read as one number
   in the header and another in the table.
+
+## 2026-12-10, page-view beacon on the three pages that run a program
+- playground.html, build.html, download.html: each now sends one page view to the
+  runner's `/pv`, tagged with the same visitor id its run or download request already
+  carries. It lives inside the page's existing inline script, so "one script of its own"
+  stays true, and nothing on the page waits for the answer.
+- The footer sentence on those three pages changed with it. It said "No cookies, no
+  analytics, nothing loaded from another host", and a page view is analytics by any
+  reading, so the sentence was rewritten rather than left standing over the beacon: it
+  now says first party only, no cookies, and names both things the one script does.
+  The other 23 pages carry the old sentence and no script, and are untouched.
+- scripts/check-beacon.mjs added, with a red run recorded in CHECKS.md.
