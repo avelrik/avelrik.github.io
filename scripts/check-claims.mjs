@@ -60,6 +60,7 @@ const ALLOWED = {
     "1.3.33": "the release the built-in count was measured on, ahead of the installer this site serves",
   },
   "download.html": {
+    "1.3.33": "the source archive this page publishes, which is ahead of the installer it serves",
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
     "1.3.9": "the withdrawn archive this page describes",

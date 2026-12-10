@@ -9,6 +9,15 @@
 // The release's own scripts/check-runner-imports.js cannot be pointed at this
 // bundle: it wants a module exporting runAvelrik, and this artifact is a handler.
 //
+// WHAT THIS IS NOT: it compares source text, not the imports the module actually
+// needs, so it cannot prove the wasm will instantiate; the release's own
+// check-runner-imports.js does that and cannot be pointed at this bundle yet.
+// This is a stopgap and it has an end date: delete it when the release exports
+// makeHost(helpers, overrides) (ordered as 1.3.34 work), because then this host is
+// the release's env plus this service's overrides and the release's gate can run
+// against the pairing through a thin adapter. Two gates with one owner is the
+// arrangement; two gates with two owners is the fault this file exists to stop.
+//
 // Usage:
 //   node scripts/check-host-imports.mjs --release <unpacked avelrik tree> [--host runner-vercel/svc2/host.mjs]
 // Exit 1 and name every missing import, because a count is not a report.
