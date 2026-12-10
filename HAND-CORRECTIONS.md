@@ -493,3 +493,27 @@ reports not run instead of vanishing from the output.
   now says first party only, no cookies, and names both things the one script does.
   The other 23 pages carry the old sentence and no script, and are untouched.
 - scripts/check-beacon.mjs added, with a red run recorded in CHECKS.md.
+
+## 2026-12-10, 1.3.34 on the site
+- limits.json: runner_version 1.3.34 with a reprobed_on line. All four probed limits came
+  back identical to 1.3.33 (memory 33M survives / 34M dies, canvas 1600x1250 / 1600x1251,
+  source 65536 / 65537), so the release moved the version and nothing else. api.html and
+  for-ai.txt say 1.3.34 where they describe the current runner.
+- download.html: the source archive is now avelrik-1.3.34.tar.gz, 3380703 bytes, sha256
+  631d6863... . The 1.3.33 archive was left in place with its size and hash while the new
+  one was served and its hash read back off the URL, then withdrawn in a second commit.
+- docs/builtins.html: the lede is now the 1.3.34 probe run here (gen-reserved-names --check
+  and check-builtin-closure): 26 keywords, 133 built-ins, 279 library functions, 438
+  reserved, closure closed. The three classes are stated as they behave - a keyword cannot
+  be defined, a built-in can and shadows, a library function collides only when used - in
+  place of the old blanket sentence. The table below stays labelled as the 1.3.20 listing.
+- docs/3d.html: the library reference block was regenerated from the 1.3.34 lib/model.avk
+  (161 signatures); it had listed tri(), which 1.3.34 does not have. Two sections added:
+  the ladder (spec_* and build_specs, with the measured 198/70/34 faces and the floor at
+  detail 1) and the factory's refuse-don't-snap rule with its refusal quoted and its own
+  two caveats beside the count.
+- docs/3d-film.html is new: the Film struct, the loop with the whole program and its real
+  output, film_dir making one folder only, the exact ffmpeg argument string, shot/shot_cam/
+  shot_focal/shot_t and the five eases, the --js refusal, and how the promo film was made.
+  Its 2-second output is served at /media/dome-film.mp4 with frame 12 beside it.
+- scripts/check-3d-methods.mjs added, with green and red runs recorded in CHECKS.md.

@@ -62,7 +62,9 @@ const ALLOWED = {
     "1.3.33": "the tree the film module's signatures and the program's output were read from on 10 December 2026",
   },
   "docs/builtins.html": {
-    "1.3.33": "the release the built-in count was measured on, ahead of the installer this site serves",
+    "1.3.34": "the release the built-in, keyword and library-function counts were measured on, ahead of the installer this site serves",
+    "1.3.33": "the release the previous built-in count was measured on",
+    "1.3.20": "the release the table below the counts is a listing of, named as a snapshot",
   },
   "download.html": {
     "1.3.34": "the source archive this page publishes, which is ahead of the installer it serves",
@@ -86,7 +88,10 @@ const ALLOWED = {
   "docs/spec.html": { "1.1.0": "the tag it was republished from" },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
   "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
-  "docs/3d.html": { "1.3.9": "the banner the model library reports about itself" },
+  "docs/3d.html": {
+    "1.3.34": "the tree the library reference listing on this page was read out of",
+    "1.3.9": "the banner the model library reports about itself",
+  },
 };
 // Only the pages that quote a size of something this site serves. Other pages
 // measure things that are not files here (a frame, an .obj a visitor holds).

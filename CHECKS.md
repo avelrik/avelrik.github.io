@@ -1,13 +1,14 @@
 # Checks in this tree
 
-Four programs assert anything here: `check-version.sh` (footers, release links, the
+Five programs assert anything here: `check-version.sh` (footers, release links, the
 stamped filenames and sizes, the published bytes, the release record, and that no
 archive and no compiler file are published), `scripts/check-docs.mjs` (the three
 lists of built-ins), `scripts/check-examples.mjs` (the output quoted on
 /examples.html against what the runner returns for those files) and
 `scripts/check-beacon.mjs` (that each page which runs a program also sends a page
 view carrying the same visitor id, which is the only way the runner can count a
-visitor who loaded a page and then ran something). `scripts/stamp-pages.mjs` does not assert: it writes the
+visitor who loaded a page and then ran something), and `scripts/check-3d-methods.mjs`
+(that every method named in code on the 3D pages is one the language has). `scripts/stamp-pages.mjs` does not assert: it writes the
 version and the release's filenames into the pages, and its `--check` mode is what
 check-version.sh runs. Everything else is a page script or the built compiler.
 
@@ -269,6 +270,33 @@ that throws). Both of the last two exit 1.
 The pages without a script send nothing and are not in this check. Adding a script to
 them would make the sentence they all carry - "no analytics, nothing loaded from another
 host. No scripts." - false, which is the owner's call, not a check's.
+
+## The method names on the 3D pages (`scripts/check-3d-methods.mjs`)
+
+A page that documents a method which does not exist is the most expensive kind of wrong
+page: somebody builds against it, and the compiler refuses a name we told them about.
+The check reads every name written as a call inside `<code>` and `<pre>` on the 3D pages
+and asks whether the language has it. Prose is not scanned: "the .obj (8018 bytes)" and
+"--target windows (the program pulls it in)" are shapes that look like calls and are not.
+
+Where the answer comes from: the release's own `docs/reserved-names.txt`, generated from
+the compiler by `scripts/gen-reserved-names.js`, plus the `fn` and `struct` names in the
+`lib/*.avk` files the pages use. At 1.3.34 that is 437 reserved names (26 keywords, 133
+built-ins, 279 library functions) and 299 definitions across six library files. With no
+tree it exits 2 and says so; it never passes on an unanswered question.
+
+    AVELRIK_TREE=/path/to/avelrik-1.3.34 node scripts/check-3d-methods.mjs
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| the five 3D pages | every name written as a call exists in the language | yes, 5 pages MATCHED, exit 0 | yes, `film_seconds` changed to `film_length_seconds` on docs/3d-film.html: `DID NOT MATCH film_length_seconds()`, exit 1 | 2026-12-10 |
+| no tree | a check that cannot run does not report a pass | n/a | yes, exit 2 with "COULD NOT RUN: no language tree" | 2026-12-10 |
+
+Its first run found a real one: docs/3d.html's reference block listed `tri(a, b, cc, r,
+g, bcol)`, which is in the 1.3.20 library and not in 1.3.34 - the 1.3.34 library has
+`tri_smooth` and no `tri`. The block was regenerated from the 1.3.34 library (161
+signatures) rather than the entry being deleted, because the page says the block comes
+from `lib/model.avk` and the repair is to make that true.
 
 ## The stamping has its own failure mode
 
