@@ -360,3 +360,23 @@ the site serves. 405 frames, 13.5 s, 1920x1080, h264 plus aac, audio peaking at 
 files. Frames 0, 200 and 404 pulled from the rebuilt file are the title card, the walk and the end
 card. `built-with/film3d.txt` was republished from the module's file (884 lines, 33339 bytes,
 c1f1a7c5...) and `media/promo/score.avk` was added (81 lines, 3062 bytes, 24dbc4a2...).
+
+## 10 December 2026 - why lib/model.avk is not on this site, and what the page says instead
+
+The film's rebuild needs `lib/model.avk` at e6f7ad13..., and publishing it beside the program would
+make the page's sentence true as written. It was not published, because three things this site
+already says would stop being true:
+
+- download.html: "Avelrik's source is not offered as a download. This release publishes the setup, the
+  app and the examples: nothing here unpacks into source."
+- the 1.3.9 line of release-assets.txt: the source tarball "was withdrawn from this release on 9
+  December 2026 at the owner's instruction: the source is not distributed".
+- download.html and terms.html: "The compiler, the setup, the documentation and the model library are
+  kode-hq's work, copyright kode-hq, all rights reserved, and redistribution is not permitted." The
+  model library is named there on its own.
+
+No guard rejects the file: the check in check-version.sh that refuses a served compiler is written for
+`compiler-bundle.js`. So the reason is the owner's standing decision, not the machinery, and it is the
+owner's call to reverse it. The page says what is true without it: the rebuild needs one file that is
+not in the tree, that file's hash is named, and the film is pinned to it, so a rebuild against the
+current release produces a different film (1191 differing lines between the two libraries).
