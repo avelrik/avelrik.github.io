@@ -40,11 +40,11 @@
 <div class="note">The setup is one file: no administrator rights, and <code>avelrik</code> lands on your PATH. <a href="/install.html">What it does and what it needs</a>. The language's source is not published: <a href="/terms.html">the terms</a> say what you may do with the compiler and the model library.</div>
 <p class="note"><strong>1.2.0</strong> added four modules: <code>use shape</code> builds a part from a formula, <code>use sky</code> is the plate a model stands in, <code>use film</code> turns a frame sequence into a video, and <code>use str</code> is the string work every program was writing by hand. <a href="/3d.html">Build a model</a>, <a href="/3d/video.html">render it to video</a>, or <a href="/playground.html">run a program in the browser</a>. <a href="/changelog.html">The changelog</a>.</p>
 <section class="promo" id="film">
-<video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo-poster.png" aria-label="Avelrik promo film, starts muted, unmute it in the player">
-<source src="/media/promo-1080.mp4" type="video/mp4">
-Your browser does not play video. <a href="/media/promo-1080.mp4">Open the film</a>.
+<video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo3d-final-poster.png" aria-label="The Avelrik 3D film, 13.5 seconds, silent">
+<source src="/media/promo3d-final-1080.mp4" type="video/mp4">
+Your browser does not play video. <a href="/media/promo3d-final-1080.mp4">Open the film</a>.
 </video>
-<p class="cap">24 seconds, 576 frames at 1920x1080 and 24 fps (read from the file with ffprobe on 10 December 2026), rendered frame by frame by a program written in Avelrik itself, and ffmpeg only joins and encodes them. The figure in it is drawn by the film's own rig, from capsules the film shades itself, and posed by that rig. The score was synthesized sample by sample by a second Avelrik program through the language's wav_write, so the picture and the sound both come from the language. The film has sound and starts muted, because browsers do not autoplay audio: unmute it in the player to hear it. <a href="/film.html">More about the film</a>.</p>
+<p class="cap">13.5 seconds, 405 frames at 1920x1080 and 30 frames a second (read from the file with ffprobe on 10 December 2026), rendered frame by frame by a program written in Avelrik itself, and ffmpeg only joins the frames and encodes them. The film is silent: the file carries no audio track. Its closing card says what it is, <i>rendered by an Avelrik program</i>. The program that drew it is <a href="/built-with/film3d-final.txt">built-with/film3d-final.txt</a>; <a href="/3d.html">the 3D page</a> shows how the scene is built, and the earlier 24-second film with its score lives at <a href="/film.html">film.html</a>.</p>
 </section>
 <pre><code>fn fib(n: int) -&gt; int {
   if n &lt; 2 { return n }
