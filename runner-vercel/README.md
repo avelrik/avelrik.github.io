@@ -124,3 +124,19 @@ Protection Bypass for Automation. The CLI can also do it (`vercel project protec
 which names the project id), and the API is `PATCH /v9/projects/<id>` with
 `protectionBypass` emptied. Revoking it breaks nothing except the ability to run
 acceptance against a protected preview.
+
+## The dependency that keeps the run links working
+
+The public service is reachable because this project's Vercel Authentication is set to
+`all_except_custom_domains`: deployment URLs are protected, the project's own domain
+`avelrik-run.vercel.app` is not. The run links on the site point at that domain, so the
+whole examples page depends on that setting staying as it is.
+
+Nothing else we run would notice it changing. If protection were set to cover every
+domain, the service would still be healthy, a deploy would still be green, and the only
+symptom would be a visitor with no account seeing a Vercel login page where a program
+should have run. So `acceptance.mjs` makes one unauthenticated request to
+`https://avelrik-run.vercel.app/health` with no bypass and no credentials, every run, and
+fails if it is not the health payload. That check was proved by pointing it at a
+protected preview URL: it answered 302 to `vercel.com/sso-api` and the check failed with
+that URL in the message.

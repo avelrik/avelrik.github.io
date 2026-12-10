@@ -28,6 +28,11 @@ const WANT = opt("version", null);
 // request. The secret is never stored here: it is read from the command line or from
 // the environment at the moment of the run.
 const BYPASS = opt("bypass", process.env.VERCEL_AUTOMATION_BYPASS_SECRET || null);
+// The public service is reachable because the project's Vercel Authentication is set to
+// all_except_custom_domains. If that ever changes to cover every domain, every run link
+// on the site starts returning a login page while the service itself stays healthy and
+// every other check here keeps passing. This one request is the only thing that notices.
+const PROD = (opt("prod", "https://avelrik-run.vercel.app")).replace(/\/+$/, "");
 
 const results = [];
 const record = (name, verdict, detail) => {
@@ -120,6 +125,34 @@ async function checkRoute(name, path, wantStatus) {
   record(name, "PASS", `status ${r.status}, ${r.text.length} bytes`);
 }
 
+// A plain request to the public service, with no bypass and no credentials, must return
+// the health payload. A 401, a 302 to a login, or an HTML body all mean the site's run
+// links are broken for visitors.
+async function checkPubliclyReachable() {
+  let res;
+  try {
+    res = await fetch(PROD + "/health", { redirect: "manual" });
+  } catch (e) {
+    return record("public service answers without authentication", "NOT RUN", "request failed: " + e.message);
+  }
+  const text = await res.text();
+  if (res.status === 401 || res.status === 403) {
+    return record("public service answers without authentication", "FAIL",
+      `${PROD}/health answered ${res.status}: the public service is now behind authentication, and every run link on the site will show a login page`);
+  }
+  if (res.status >= 300 && res.status < 400) {
+    return record("public service answers without authentication", "FAIL",
+      `${PROD}/health answered ${res.status} to ${res.headers.get("location") || "nowhere"}: the public service is redirecting, which it should never do`);
+  }
+  if (res.status !== 200) return record("public service answers without authentication", "FAIL", `${PROD}/health answered ${res.status}`);
+  const body = json(text);
+  if (!body || typeof body.version !== "string") {
+    return record("public service answers without authentication", "FAIL",
+      `${PROD}/health answered 200 but not with the health payload: ${text.slice(0, 120)}`);
+  }
+  record("public service answers without authentication", "PASS", `${PROD}/health answered 200, version ${body.version}, with no credentials`);
+}
+
 async function checkDownload() {
   let r;
   try { r = await get("/download/setup"); } catch (e) { return record("download/setup redirects", "NOT RUN", "request failed: " + e.message); }
@@ -150,6 +183,7 @@ await checkRoute("/users answers", "/users?format=json", 200);
 await checkRoute("/stats answers", "/stats?format=json", 200);
 await checkRoute("/errors answers", "/errors?format=json", 200);
 await checkSave();
+await checkPubliclyReachable();
 await checkDownload();
 
 const failed = results.filter((r) => r.verdict === "FAIL");
