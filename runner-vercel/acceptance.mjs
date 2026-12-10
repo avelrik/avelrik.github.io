@@ -113,15 +113,20 @@ async function checkFrames() {
 async function checkFramesControl() {
   const name = "control: four identical frames are one distinct file";
   let r;
-  const programPath = join(HERE, "loop-check-program.avk");
+  // The control derives from the program inside loop-check.mjs, not from a second copy,
+  // so there is exactly one place the four-frame program lives. If that extraction or the
+  // substitution stops matching, this reports NOT RUN rather than running the positive
+  // program twice and calling the result a control.
   let controlCode;
   try {
-    const positive = readFileSync(programPath, "utf8");
-    controlCode = positive.replace("1.2 + film_seed(f, i)", "1.2 + film_seed(f, 0)");
-    if (controlCode === positive) {
-      return record(name, "NOT RUN", "the control substitution matched nothing in loop-check-program.avk, so the control would have run the positive program; fix the substitution rather than trusting the result");
+    const script = readFileSync(join(HERE, "loop-check.mjs"), "utf8");
+    const m = script.match(/const PROGRAM = `([\s\S]*?)`;/);
+    if (!m) return record(name, "NOT RUN", "could not find the PROGRAM literal in loop-check.mjs, so the control has no program to derive from");
+    controlCode = m[1].replace("1.2 + film_seed(f, i)", "1.2 + film_seed(f, 0)");
+    if (controlCode === m[1]) {
+      return record(name, "NOT RUN", "the control substitution matched nothing in the loop-check.mjs program, so the control would have run the positive program; fix the substitution rather than trusting the result");
     }
-  } catch (e) { return record(name, "NOT RUN", "could not read loop-check-program.avk: " + e.message); }
+  } catch (e) { return record(name, "NOT RUN", "could not read loop-check.mjs: " + e.message); }
   try { r = await runFrames(controlCode); } catch (e) { return record(name, "NOT RUN", "request failed: " + e.message); }
   if (r.failed) return record(name, "FAIL", r.failed);
   if (!r.ok) return record(name, "FAIL", `the control program did not run: ${JSON.stringify(r.error)}`);

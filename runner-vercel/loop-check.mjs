@@ -4,7 +4,14 @@
 // that run in this service's smoke.mjs (check 4c).
 //
 //   node loop-check.mjs --base http://127.0.0.1:8787
-//   node loop-check.mjs --base https://avelrik-ioxq3kxo3-avelrik.vercel.app
+//   node loop-check.mjs --base https://<preview> --bypass <secret>
+//
+// A preview deployment answers 401 to a plain request, so a bypass value can be
+// passed with --bypass or read from VERCEL_AUTOMATION_BYPASS_SECRET. It is
+// appended to the two request URLs as a query parameter and is never written to
+// a file, printed, or included in a failure message. This option exists so this
+// copy and the repo's copy stay the same script; two copies that drift is the
+// pattern the import gate exists to stop.
 //
 // What it asserts: POST /run with the program, ok === true, exactly four saved
 // files, all four file links answer 200, and the four bodies have four distinct
@@ -16,10 +23,10 @@ import { createHash } from "node:crypto";
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf("--" + k); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const BASE = arg("base", "http://127.0.0.1:8787").replace(/\/$/, "");
-// A preview deployment answers 401 to a plain request. --bypass adds the project's
-// automation bypass to each request; the value is never stored in this file.
-const BYPASS = arg("bypass", process.env.VERCEL_AUTOMATION_BYPASS_SECRET || null);
-const withBypass = (url) => (BYPASS ? url + (url.includes("?") ? "&" : "?") + "x-vercel-protection-bypass=" + encodeURIComponent(BYPASS) : url);
+// read once, used in the URL, never echoed: a bypass value in a log or an error
+// string is the same mistake as a bypass value in a commit
+const BYPASS = arg("bypass", process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "");
+const withBypass = (u) => (BYPASS ? u + (u.includes("?") ? "&" : "?") + "x-vercel-protection-bypass=" + encodeURIComponent(BYPASS) : u);
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
 const PROGRAM = `use model
@@ -68,6 +75,7 @@ const detail =
   (json && json.error ? ", error " + JSON.stringify(json.error).slice(0, 200) : "");
 
 console.log((ok ? "PASS  " : "FAIL  ") + "four frames in a loop are four distinct pictures  " + detail);
+if (BYPASS) console.log("bypass: supplied, " + BYPASS.length + " chars, not shown");
 console.log("http " + run.status + "  ok=" + (json && json.ok) + "  stdout=" + JSON.stringify(String((json && json.stdout) || "").slice(0, 200)));
 if (files.length) console.log("files: " + files.map((f, i) => f.name + " " + (hashes[i] || "-").slice(0, 12)).join("  "));
 process.exit(ok ? 0 : 1);

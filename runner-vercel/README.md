@@ -144,17 +144,24 @@ that URL in the message.
 ## The four-frame check, and what it does and does not prove
 
 `acceptance.mjs` calls `loop-check.mjs` rather than copying it, so this set and the
-service's own smoke set cannot drift on what "distinct" means. The program is
-`loop-check-program.avk`, kept beside it as a file. The check posts it to `/run`,
+service's own smoke set cannot drift on what "distinct" means. `loop-check.mjs` is the
+single authoritative copy: the four-frame program lives inside it and nowhere else, so
+there is no second program file to fall out of step. The check posts that program to
+`/run`,
 requires `ok: true`, requires exactly four saved files, fetches each `/files/<token>`
 link and requires 200, and takes the sha256 of the bytes actually served. It passes only
 if there are four distinct hashes. All four frames are 96,233 bytes, so a byte-length
 comparison would pass a broken run: the hash of the served bytes is the only thing that
 separates them.
 
-`acceptance.mjs` also runs a control: the same program with the camera held still
-(`film_seed(f, 0)` instead of `film_seed(f, i)`), which must produce four files with
-**one** distinct hash. Without that, a check that counts distinct files cannot tell
+`acceptance.mjs` also runs a control: the same program, read out of `loop-check.mjs` and
+run with the camera held still (`film_seed(f, 0)` instead of `film_seed(f, i)`), which
+must produce four files with **one** distinct hash. The control reads the program from
+that file rather than from a copy, and if the substitution ever stops matching it reports
+NOT RUN with the reason instead of quietly running the positive program twice. That
+branch was proved by breaking the program on purpose, which produced `NOT RUN ... the
+control substitution matched nothing` and a positive check that failed with the service's
+own `program.avk: line 11: unknown name 'k'`. Without that, a check that counts distinct files cannot tell
 "four different frames" from "the file list is wrong". If the control ever shows four
 distinct hashes it fails, saying the distinctness measure is not measuring distinctness
 and the positive check proves nothing.
