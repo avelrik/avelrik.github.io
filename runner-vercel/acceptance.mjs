@@ -1,0 +1,146 @@
+// The acceptance set for a deploy of the runner service, as a check rather than a list
+// someone reads while tired.
+//
+//   node acceptance.mjs --base https://avelrik-run.vercel.app --version 1.3.31
+//
+// Three verdicts, and they are not interchangeable:
+//   PASS      the response was read and it was right
+//   FAIL      the response was read and it was wrong
+//   NOT RUN   the check could not be performed, with the reason
+//
+// Exit 1 if anything FAILed, even when something else could not run. Exit 2 if
+// nothing failed but something could not run. Exit 0 only when every check passed.
+//
+// Why the HTTP status is not evidence: the live 1.3.20 service answers 200 with
+// {"ok":false} for a program that does not compile. A check that reads the status
+// code alone calls a broken compiler healthy. Every program check below reads the
+// body.
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = args.indexOf("--" + name);
+  return i === -1 ? fallback : args[i + 1];
+};
+const BASE = (opt("base", "https://avelrik-run.vercel.app")).replace(/\/+$/, "");
+const WANT = opt("version", null);
+
+const results = [];
+const record = (name, verdict, detail) => {
+  results.push({ name, verdict, detail });
+  console.log(`${verdict.padEnd(7)} ${name}${detail ? " — " + detail : ""}`);
+};
+
+async function get(path, init) {
+  const res = await fetch(BASE + path, { redirect: "manual", ...init });
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, text };
+}
+
+function json(text) {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+// /health, and the version it reports
+async function checkHealth() {
+  let r;
+  try { r = await get("/health"); } catch (e) { return record("health", "NOT RUN", "request failed: " + e.message); }
+  const body = json(r.text);
+  if (!body) return record("health", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
+  if (!WANT) return record("health", "NOT RUN", `service reports ${body.version}, no --version given to compare`);
+  if (body.version !== WANT) return record("health", "FAIL", `service reports ${body.version}, expected ${WANT}`);
+  record("health", "PASS", `version ${body.version}`);
+}
+
+// A compile failure: ok:false, and the error carries the program name and a line.
+async function checkCompileError() {
+  let r;
+  try {
+    r = await get("/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: "print(nope)" }) });
+  } catch (e) { return record("compile error carries name and line", "NOT RUN", "request failed: " + e.message); }
+  const body = json(r.text);
+  if (!body) return record("compile error carries name and line", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
+  if (body.ok !== false) return record("compile error carries name and line", "FAIL", `ok is ${JSON.stringify(body.ok)}, expected false; a program that does not compile must not report success`);
+  const err = String(body.error || "");
+  const hasName = /program\.avk/.test(err);
+  const hasLine = /\bline \d+/.test(err);
+  if (!hasName || !hasLine) {
+    return record("compile error carries name and line", "FAIL",
+      `error is ${JSON.stringify(err)}; program.avk ${hasName ? "present" : "MISSING"}, line number ${hasLine ? "present" : "MISSING"} (HTTP ${r.status} is not evidence either way)`);
+  }
+  record("compile error carries name and line", "PASS", JSON.stringify(err));
+}
+
+// A runtime failure: same shape of requirement, and only meaningful if the program
+// actually reaches the runtime.
+async function checkRuntimeError() {
+  const code = "fn main() {\n  let xs = [1]\n  print(xs[5])\n}";
+  let r;
+  try {
+    r = await get("/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+  } catch (e) { return record("runtime error carries name and line", "NOT RUN", "request failed: " + e.message); }
+  const body = json(r.text);
+  if (!body) return record("runtime error carries name and line", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
+  if (body.ok === true) return record("runtime error carries name and line", "NOT RUN", "the probe program ran without error, so nothing was tested; the probe needs a program that fails at run time");
+  const err = String(body.error || "");
+  const hasName = /program\.avk/.test(err);
+  const hasLine = /\bline \d+/.test(err);
+  if (!hasName || !hasLine) {
+    return record("runtime error carries name and line", "FAIL",
+      `error is ${JSON.stringify(err)}; program.avk ${hasName ? "present" : "MISSING"}, line number ${hasLine ? "present" : "MISSING"}`);
+  }
+  record("runtime error carries name and line", "PASS", JSON.stringify(err));
+}
+
+// The routes that must still answer. A route that answers with JSON is alive; what it
+// says is not this check's business.
+async function checkRoute(name, path, wantStatus) {
+  let r;
+  try { r = await get(path); } catch (e) { return record(name, "NOT RUN", "request failed: " + e.message); }
+  if (r.status !== wantStatus) return record(name, "FAIL", `status ${r.status}, expected ${wantStatus}`);
+  record(name, "PASS", `status ${r.status}, ${r.text.length} bytes`);
+}
+
+async function checkDownload() {
+  let r;
+  try { r = await get("/download/setup"); } catch (e) { return record("download/setup redirects", "NOT RUN", "request failed: " + e.message); }
+  if (r.status !== 302) return record("download/setup redirects", "FAIL", `status ${r.status}, expected 302`);
+  const loc = r.headers.get("location") || "";
+  if (!loc) return record("download/setup redirects", "FAIL", "302 with no location header");
+  record("download/setup redirects", "PASS", loc);
+}
+
+// /save must refuse an empty body with the field it wants, which proves the route is
+// wired and not a 404.
+async function checkSave() {
+  let r;
+  try { r = await get("/save", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); } catch (e) { return record("save answers with its own error", "NOT RUN", "request failed: " + e.message); }
+  const body = json(r.text);
+  if (!body) return record("save answers with its own error", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
+  if (body.ok !== false || !/field named code/.test(String(body.error || ""))) {
+    return record("save answers with its own error", "FAIL", `expected ok:false and an error naming the code field, got ${r.text.slice(0, 160)}`);
+  }
+  record("save answers with its own error", "PASS");
+}
+
+console.log(`base ${BASE}${WANT ? ", expecting " + WANT : ""}\n`);
+await checkHealth();
+await checkCompileError();
+await checkRuntimeError();
+await checkRoute("/users answers", "/users?format=json", 200);
+await checkRoute("/stats answers", "/stats?format=json", 200);
+await checkRoute("/errors answers", "/errors?format=json", 200);
+await checkSave();
+await checkDownload();
+
+const failed = results.filter((r) => r.verdict === "FAIL");
+const notRun = results.filter((r) => r.verdict === "NOT RUN");
+console.log(`\n${results.length - failed.length - notRun.length} passed, ${failed.length} failed, ${notRun.length} not run`);
+if (failed.length) {
+  console.log("VERDICT: FAIL");
+  process.exit(1);
+}
+if (notRun.length) {
+  console.log("VERDICT: NOT RUN — " + notRun.map((r) => r.name + " (" + r.detail + ")").join("; "));
+  process.exit(2);
+}
+console.log("VERDICT: PASS");
