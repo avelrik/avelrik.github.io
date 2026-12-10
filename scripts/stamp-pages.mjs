@@ -142,22 +142,11 @@ const styleKey = fs.existsSync(stylePath)
   ? createHash('sha256').update(fs.readFileSync(stylePath)).digest('hex').slice(0, 12)
   : null;
 
-// The built-in count is read from the table on docs/builtins.html, which is the list the
-// compiler's own tables are rendered into, and written into every page that quotes it.
-// It was computed by hand once and drifted back to typed, which is the whole argument
-// for computing it.
-const builtinsPath = path.join(root, 'docs/builtins.html');
-let builtins = null;
-if (fs.existsSync(builtinsPath)) {
-  const cells = [...fs.readFileSync(builtinsPath, 'utf8').matchAll(/<td class="sig">([\s\S]*?)<\/td>/g)]
-    .map((m) => m[1].replace(/<[^>]*>/g, ''));
-  const names = new Set();
-  for (const c of cells) {
-    const m = /^\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(/.exec(c);
-    if (m) names.add(m[1]);
-  }
-  builtins = { rows: cells.length, names: names.size };
-}
+// The built-in count is NOT stamped here. scripts/gen-builtins.mjs owns it: it measures
+// src/compiler.js of a named release tree into builtins-facts.json and writes the count
+// into every page that states it. A rule here would compute the count from the rendered
+// table on docs/builtins.html, which is the page agreeing with itself, one step short of
+// deriving it. The two are checked against each other by that script's --check.
 
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
@@ -217,13 +206,6 @@ const RULES = [
   ...(styleKey ? [
     [/(style\.css\?v=)[0-9a-f]{12}/g, '$1' + styleKey, null],
   ] : []),
-  ...(builtins ? [
-    [/(<b>)\d+( built-in names<\/b>, in )\d+( rows)/g,
-      '$1' + builtins.names + '$2' + builtins.rows + '$3', ['docs/builtins.html']],
-    [/(Every built-in<\/a>: )\d+( built-in names)/g, '$1' + builtins.names + '$2', ['index.html']],
-    [/(all )\d+( built-in names)/g, '$1' + builtins.names + '$2', ['llms.txt']],
-  ] : []),
-
   ...(limits ? [
     [/(\d+) KB of source/g, Math.round(limits.source_bytes.value / 1024) + ' KB of source', LIMIT_PAGES],
     [/(\d+) seconds of running/g, (limits.run_ms.value / 1000) + ' seconds of running', LIMIT_PAGES],
