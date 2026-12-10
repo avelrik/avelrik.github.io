@@ -51,3 +51,25 @@ The bytes here are those bytes, decoded. Nothing was retyped.
 Then check the served page, not the local server: `/health` version, the compile
 error's program name and line, the runtime error's name and line, and that
 `/users`, `/stats`, `/errors`, `/save` and `/download/setup` still answer.
+
+## What this project actually was
+
+The deployment that served this service carried `t.log`, `t.pid` and `test.mjs` in its
+source, which is what a scratch directory looks like when it becomes a live public
+service. The project is not git-connected, has no build command, no framework preset
+and no output directory: a folder was uploaded from `/tmp` and the upload was the
+release. Anyone reading this later should not assume the source is in a repo
+somewhere, because until 10 December 2026 it was not.
+
+The route layer the service answers with (`/health`, `/users`, `/stats`, `/errors`,
+`/save`, `/download/setup`, `/run`, `/compile`) is not in the release tree either. What
+it answers is recorded in SERVICE-CONTRACT.md, probed from the live host.
+
+## What a rebuild must not lose
+
+Two environment variables, and nothing else: `BLOB_STORE_ID` and
+`BLOB_WEBHOOK_PUBLIC_KEY`, both set for production, preview and development. They
+name a Vercel Blob store, which is where saved programs and the download counter
+live. Their values are in the Vercel project settings and deliberately not here.
+No `AVELRIK_*` variable is set: the defaults in `api/index.js` are the live
+configuration.
