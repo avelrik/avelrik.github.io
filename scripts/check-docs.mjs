@@ -129,15 +129,64 @@ for (const d of docs) {
   }
 }
 
+
+// Declared gaps, and the release that closes each one.
+//
+// An exception here is not a pass. It is a dated debt: a name one document is
+// known not to carry yet, with the release that will carry it. Once site-version.txt
+// reaches that release the exception must be gone, or this check fails - so it
+// cannot quietly become permanent, which is what an exception without an end does.
+const DECLARED = [
+  {
+    name: 'finite',
+    missingFrom: 'SPEC.md (tarball)',
+    until: '1.3.41',
+    owner: 'the language line',
+    why: 'the compiler has had finite since 1.3.34 and SPEC.md never documented it; the language line documents it in 1.3.41',
+  },
+];
+
+const siteVersion = (() => {
+  try { return fs.readFileSync('site-version.txt', 'utf8').trim(); } catch { return ''; }
+})();
+const versionCmp = (a, b) => {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+};
+
 let bad = 0;
+
+// An expired exception is a failure in its own right, whether or not the drift it
+// covered is still there: the debt was due and nobody paid it.
+for (const d of DECLARED) {
+  if (siteVersion && versionCmp(siteVersion, d.until) >= 0) {
+    console.log('doc check FAILED: the declared exception for ' + d.name + ' (missing from ' + d.missingFrom
+      + ', owned by ' + d.owner + ') was due at ' + d.until + ' and site-version.txt is ' + siteVersion
+      + '; remove it from DECLARED in scripts/check-docs.mjs and let the drift show if it is still there');
+    bad = 1;
+  }
+}
 for (let i = 0; i < docs.length; i++) {
   for (let j = i + 1; j < docs.length; j++) {
     const a = docs[i], b = docs[j];
-    const onlyA = [...a.list].filter((n) => !b.all.has(n)).sort();
-    const onlyB = [...b.list].filter((n) => !a.all.has(n)).sort();
+    // A name declared as missing from this document is reported once, below, rather
+    // than as drift in every pair it appears in.
+    const declaredMissing = (name, docLabel) => DECLARED.some((d) => d.name === name && d.missingFrom === docLabel);
+    const onlyA = [...a.list].filter((n) => !b.all.has(n) && !declaredMissing(n, b.label)).sort();
+    const onlyB = [...b.list].filter((n) => !a.all.has(n) && !declaredMissing(n, a.label)).sort();
     if (onlyA.length) { console.log('doc drift: ' + a.label + ' names built-ins ' + b.label + ' does not: ' + onlyA.join(', ')); bad = 1; }
     if (onlyB.length) { console.log('doc drift: ' + b.label + ' names built-ins ' + a.label + ' does not: ' + onlyB.join(', ')); bad = 1; }
   }
+}
+for (const d of DECLARED) {
+  if (siteVersion && versionCmp(siteVersion, d.until) >= 0) continue;
+  console.log('doc check: declared gap, not drift - ' + d.name + ' is missing from ' + d.missingFrom
+    + ' until ' + d.until + ' (' + d.owner + '): ' + d.why);
 }
 if (bad) { console.log('doc check FAILED: the three built-in lists disagree'); process.exit(1); }
 console.log('doc check passed: ' + docs[0].list.size + ' built-in names agree across SPEC.md, ' + specPagePath + ' and ' + builtinsPath);
