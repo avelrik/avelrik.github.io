@@ -330,3 +330,32 @@ undefined, the two rules were dropped by their own guard, and the run printed
 `nothing to stamp` as though the pages were already right. A rule that never matches is
 invisible unless something counts its hits; `--report` lists every rule with its hit
 count, which is how this one was found in a minute instead of at the next release.
+
+## The built-ins table is counted, not described
+
+`gen-builtins.mjs --check` used to look for a sentence: `<b>133 built-in names</b>, in 141
+rows`. Rewriting the lede in one commit was enough to break the pattern, and a check that
+fails on prose is a check people switch off. It now counts the rows in the six tables,
+section by section, against `builtins-facts.json`, and reports rows per section and names
+in total.
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| the six tables | every row on docs/builtins.html is a name the 1.3.34 compiler has, in the section it has it in | yes, core 55/55, canvas 25/25, window 30/30, files 11/11, media 16/16, AI 4/4, total 141 rows and 133 names, exit 0 | yes, one `<tr>` removed from the core table: `core table 54 rows, measured 55 rows DIFFER / missing from the page: sort`, exit 1 | 2026-12-10 |
+| the facts against the artifact | the counts are the published archive's, not a memory of them | yes, `--verify-source /tmp/av1334/avelrik-1.3.34`: "builtins-facts.json matches avelrik-1.3.34 src/compiler.js" | yes, before the re-measure it exited 1 on `source: facts say avelrik-1.3.33 src/compiler.js, the artifact says avelrik-1.3.34` | 2026-12-10 |
+
+The keywords are counted the same way and from the same probe: a name is a keyword only if
+the parser refuses a DEFINITION of it, which is how 26 came out and 25 went. The three
+classes on the page are now stated as both numbers - 438 reserved entries, 437 distinct
+names - because `str_join` is a built-in and a library function, so a count that is right
+as entries and wrong as names is two numbers sharing a word.
+
+## The stamper says how much it looked at
+
+`stamp-pages.mjs` printed `nothing to stamp` and exited 0 when its rules had stopped
+matching, which is how two structured-data rules went quiet on 10 December: `limits` in
+that script is the `.limits` object rather than the file, so `limits.runner_version` was
+undefined, both rules dropped themselves behind their own guard, and the run reported
+success. It now prints `examined N page(s), changed M` on every run, and a rule that
+matches nothing is a fault that exits 1 - the population is counted, then the count is
+checked.
