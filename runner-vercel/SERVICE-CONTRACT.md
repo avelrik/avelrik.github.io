@@ -105,8 +105,11 @@ Body `{"code":"let a: [int] = [1, 2, 3]\nprint(str(a[5]))"}`:
 {"ok":false,"image":null,"stdout":"","error":"runtime error at line 2: index 5 out of range (length 3)","width":0,"height":0,"compile_ms":1,...}
 ```
 Observed on 10 December 2026. This is the important one for the name-and-line question:
-the live service already puts a line in a runtime error, and no program name. So the
-missing half is the name only, in both error kinds, and the 1.3.31 bundle supplies it.
+the live service already puts a line in a runtime error, and no program name. The name
+is absent because the 1.3.20 compiler never emitted a filename, not because the service
+drops one: 1.3.31's core does emit it, so the gap closes when the core is swapped and
+there is nothing to change in the service layer. Anyone tempted to add a filename in
+run.mjs should not, or it will appear twice.
 A program that merely indexes past the end without printing does not raise: an earlier
 probe, `print(xs[5])` inside a `main`, answered ok:true and tested nothing.
 
