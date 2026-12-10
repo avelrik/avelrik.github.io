@@ -4,6 +4,12 @@
 
 Newest first. Each entry says what changed, where, and the reason.
 
+## Avelrik Studio 1.1.7 (commit b9d97b0)
+
+- `download/AvelrikStudio.apk` replaced in place with the 1.1.7 build, 788,041 bytes, sha256 `015527ffc64be39ee8b63db41175fbf73afbab08745cf973d9d26e4f88524e76`, signer `1aff926e` unchanged. `download/app-manifest.json` moved to versionCode 17 / versionName 1.1.7 with that hash. The language files were not touched: `lang-manifest.json` still names 1.3.10 and `lang.enc` still hashes to `b52b2413`.
+- The app's size and hash are not typed into any page. `release-assets.txt` carries them in the current release line's app columns, and `scripts/stamp-pages.mjs` writes them into download.html's sentence from there, so the sentence and the file a phone installs cannot disagree. Both fields were changed on that line; the setup's columns on it were not.
+- `index.html`'s Android button carried `1.5 MB` typed by hand and no `id`, so the stamper's size rule (which keys on `id="apk-download"`) had never matched it. The anchor now carries the id and the size is stamped from the record: it reads 0.8 MB, the actual 0.79 MB. A size on a page is stamped or absent, never typed.
+
 ## 1.2.5, 1.3.1 and 1.3.2 (releases e8232ea to 80262a7)
 
 - Every release after 1.2.4 was published by hand the same way, and the same things had to be touched each time: `site-version.txt`, every page footer, page titles and JSON-LD, the release links on index/download/install, the tarball row's byte count and sha256, the installer row's KB, byte count and sha256, the bundle the playground asks for, a changelog entry, and the llms-full.txt header. `check-version.sh` catches a missed footer or link, and nothing catches a missed size or hash, so those are read from the shipped files every time.
