@@ -40,12 +40,26 @@
       "refused_square_pixels": 2002225,
       "refused_1600": true,
       "refusal": "canvas 1415x1415 is over the limit: at most 1600x1600 and 2000000 pixels",
-      "probe": "canvas(N, N) then a fill and a rect"
+      "probe": "canvas(N, N) then a fill and a rect",
+      "accepted": {
+        "shape": "1600x1250",
+        "pixels": 2000000
+      },
+      "refused": {
+        "shape": "1600x1251",
+        "pixels": 2001600
+      },
+      "note": "inclusive at exactly 2,000,000 pixels: 1600 by 1250 was accepted and 1600 by 1251 refused"
     },
     "canvas_side": {
       "value": 1600,
       "kind": "measured",
-      "note": "both caps apply, and the pixel cap binds first: 1600 by 1600 is 2,560,000 pixels and is refused"
+      "note": "a side cap as well as a pixel cap, both measured: 2000 by 1000 is exactly 2,000,000 pixels and is refused, and so is 100 by 20000, so no side may exceed 1600",
+      "accepted": "1600x1250",
+      "refused": [
+        "2000x1000",
+        "100x20000"
+      ]
     },
     "body_bytes": {
       "value": 262144,
@@ -55,9 +69,9 @@
       "note": "262,145 bytes was refused; a body of exactly 262,144 was not probed, because the source cap binds first on a program that large"
     },
     "files_observed": {
-      "value": 121,
+      "value": 400,
       "kind": "measured",
-      "note": "a 121-frame film ran and returned 121 files, so the 120-frame and eight-file figures the pages carried are not caps on that path"
+      "note": "at least 400 frames and files are accepted: a 121-frame film returned 121 files and a 400-frame film returned 400. No ceiling was found up to 400, so the pages state that and not a cap."
     },
     "image_observed": {
       "value": 2564320,
@@ -71,6 +85,14 @@
     "file_bytes": {
       "value": null,
       "kind": "not measured"
+    }
+  },
+  "failures": {
+    "http_500_without_json": {
+      "seen": 1,
+      "at": "a list of 24,000,000 integers, 10 December 2026",
+      "body": "A server error has occurred FUNCTION_INVOCATION_FAILED (no JSON)",
+      "note": "the identical probe repeated a minute later succeeded, so the runner can crash instead of refusing cleanly. This is why the pages do not promise a clean error for every failure."
     }
   }
 }

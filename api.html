@@ -24,7 +24,7 @@
 <meta name="twitter:title" content="Avelrik over HTTP: put a program in a link, get the picture back">
 <meta name="twitter:description" content="Run an Avelrik program with a plain GET: the source goes in the URL and the answer is the PNG itself, with the limits, the JSON form, the POST form and the rules that save a failed run.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
-<link rel="stylesheet" href="/style.css?v=e844fcdb507c">
+<link rel="stylesheet" href="/style.css?v=2fb72f852cd2">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
@@ -57,8 +57,8 @@
 <h2>What it will not do</h2>
 <ul>
 <li>64 KB of source, 30 seconds of running, 64 KB of printed output.</li>
-<li>1024 MB of memory, a canvas of at most 2,000,000 pixels and 1600 a side (1414 by 1414 is the largest square that fits), a 256 KB request body.</li>
-<li>A picture the program makes comes back inline, and a run can write files and gets them back: a 121-frame film returned 121 files when this was measured.</li>
+<li>1024 MB of memory, a canvas of at most 2,000,000 pixels and no side over 1600 (1414 by 1414 is the largest square that fits), a 256 KB request body.</li>
+<li>A picture the program makes comes back inline, and a run can write files and gets them back: a 400-frame film returned 400 files, and no ceiling on either was found up to that.</li>
 <li>30 POST and 120 GET a minute from one IP address, 240 a minute per instance.</li>
 <li>No network inside the program, no files that outlive the run, no clock you can wait on.</li>
 </ul>

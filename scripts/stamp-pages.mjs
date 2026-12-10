@@ -134,6 +134,31 @@ const limits = fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath
 const commas = (n) => Number(n).toLocaleString('en-US');
 const LIMIT_PAGES = ['api.html', 'for-ai.txt'];
 
+// The stylesheet's cache key is the first twelve hex of the file's own hash. It was
+// typed into every page and had gone stale against style.css, so a style change would
+// have shipped into a cache that never revalidated.
+const stylePath = path.join(root, 'style.css');
+const styleKey = fs.existsSync(stylePath)
+  ? createHash('sha256').update(fs.readFileSync(stylePath)).digest('hex').slice(0, 12)
+  : null;
+
+// The built-in count is read from the table on docs/builtins.html, which is the list the
+// compiler's own tables are rendered into, and written into every page that quotes it.
+// It was computed by hand once and drifted back to typed, which is the whole argument
+// for computing it.
+const builtinsPath = path.join(root, 'docs/builtins.html');
+let builtins = null;
+if (fs.existsSync(builtinsPath)) {
+  const cells = [...fs.readFileSync(builtinsPath, 'utf8').matchAll(/<td class="sig">([\s\S]*?)<\/td>/g)]
+    .map((m) => m[1].replace(/<[^>]*>/g, ''));
+  const names = new Set();
+  for (const c of cells) {
+    const m = /^\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(/.exec(c);
+    if (m) names.add(m[1]);
+  }
+  builtins = { rows: cells.length, names: names.size };
+}
+
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
@@ -189,6 +214,16 @@ const RULES = [
     '$1' + exeBytes + ' bytes, SHA-256 <code>' + exeSha + '</code>', ['download.html']],
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
+  ...(styleKey ? [
+    [/(style\.css\?v=)[0-9a-f]{12}/g, '$1' + styleKey, null],
+  ] : []),
+  ...(builtins ? [
+    [/(<b>)\d+( built-in names<\/b>, in )\d+( rows)/g,
+      '$1' + builtins.names + '$2' + builtins.rows + '$3', ['docs/builtins.html']],
+    [/(Every built-in<\/a>: )\d+( built-in names)/g, '$1' + builtins.names + '$2', ['index.html']],
+    [/(all )\d+( built-in names)/g, '$1' + builtins.names + '$2', ['llms.txt']],
+  ] : []),
+
   ...(limits ? [
     [/(\d+) KB of source/g, Math.round(limits.source_bytes.value / 1024) + ' KB of source', LIMIT_PAGES],
     [/(\d+) seconds of running/g, (limits.run_ms.value / 1000) + ' seconds of running', LIMIT_PAGES],
@@ -196,7 +231,7 @@ const RULES = [
     [/(\d+) MB of memory/g, limits.memory_mb.value + ' MB of memory', LIMIT_PAGES],
     [/(A run gets )\d+( MB)/g, '$1' + limits.memory_mb.value + '$2', LIMIT_PAGES],
     [/(at most )([\d,]+)( pixels)/g, '$1' + commas(limits.canvas_pixels.value) + '$3', LIMIT_PAGES],
-    [/(\d+) a side/g, limits.canvas_side.value + ' a side', LIMIT_PAGES],
+    [/(no side over )\d+/g, '$1' + limits.canvas_side.value, LIMIT_PAGES],
     [/(\d+) by (\d+)( is the largest square)/g,
       limits.canvas_pixels.accepted_square + ' by ' + limits.canvas_pixels.accepted_square + '$3', LIMIT_PAGES],
     [/(\d+) KB request body/g, Math.round(limits.body_bytes.value / 1024) + ' KB request body', LIMIT_PAGES],
@@ -331,7 +366,7 @@ if (limits) {
   // global, so exec walks the text: a non-global regex matches the same spot forever
   const LIMIT_SHAPES = [
     /\d+ KB of source/g, /\d+ seconds of running/g, /\d+ KB of printed output/g,
-    /\d+ MB of memory/g, /at most [\d,]+ pixels/g, /\d+ a side/g, /\d+ by \d+ is the largest square/g,
+    /\d+ MB of memory/g, /at most [\d,]+ pixels/g, /no side over \d+/g, /\d+ by \d+ is the largest square/g,
     /\d+ KB request body/g, /more than \d+ MB/g, /A run gets \d+ MB/g,
     /a list of [\d,]+ integers finished, [\d,]+ died/g, /\d+-frame film returned \d+ files/g,
   ];

@@ -4,6 +4,16 @@
 
 Newest first. Each entry says what changed, where, and the reason.
 
+## 10 December 2026: limits, counts, and the stylesheet key
+
+- The runner limits on api.html and for-ai.txt were wrong in every number and contradicted each other. They are now measured against production 1.3.20 on 10 December 2026 and recorded in `limits.json` with the bracket, the refusal the runner gives and the program used for each: 65,536 bytes of source, 30,000 ms of running, 65,536 bytes of printed text, 1024 MB of memory (33,000,000 integers in a list finished, 34,000,000 died), a canvas of at most 2,000,000 pixels and no side over 1600 (1600 by 1250 accepted, 1600 by 1251 and 2000 by 1000 refused, 1414 by 1414 the largest square), a 262,144 byte request body. `scripts/stamp-pages.mjs` writes those numbers into both pages and fails when a limit-shaped claim on either page is not in the record. The image and file ceilings could not be measured with a program on the runner, so no number is stated for them; 120 frames and eight files were contradicted (a 400-frame film returned 400 files) and are gone.
+- The quoted out-of-memory string on both pages was invented ("more than 384 MB"). It is now a substring of the runner's real message, which says 1024 MB.
+- `docs/limits.html` is labelled a 1.1.0 snapshot with a pointer to the current limits; it was sitting in docs/ unlabelled and reading as current.
+- `llms-full.txt` opens with a line saying it is a 1.3.7 snapshot, not the current release, and pointing at for-ai.txt. The rebuild against the current cut is separate work.
+- The stylesheet cache key (`/style.css?v=`) was typed into 25 pages and had gone stale against style.css. It is now the first twelve hex of style.css's own hash, stamped, so a style change invalidates the cache by itself.
+- The built-in count (126 names in 134 rows) is computed from the table on docs/builtins.html and stamped into that page, index.html and llms.txt. It had been computed by hand once and drifted back to typed.
+- The two film observations now carry their provenance: 576 frames at 24 fps in 24 seconds, and 405 frames at 30 fps in 13.5 seconds, read from the files with ffprobe on 10 December 2026.
+
 ## Avelrik Studio 1.1.7 (commit b9d97b0)
 
 - `download/AvelrikStudio.apk` replaced in place with the 1.1.7 build, 788,041 bytes, sha256 `015527ffc64be39ee8b63db41175fbf73afbab08745cf973d9d26e4f88524e76`, signer `1aff926e` unchanged. `download/app-manifest.json` moved to versionCode 17 / versionName 1.1.7 with that hash. The language files were not touched: `lang-manifest.json` still names 1.3.10 and `lang.enc` still hashes to `b52b2413`.
