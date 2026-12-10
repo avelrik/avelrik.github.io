@@ -675,6 +675,11 @@ fn scrim_top(px: [int], strength: float) {
 
 let NO_TINT: [int] = [0, 0, 0]
 
+# NOTE for anyone editing this file: every face here is filled by tri() in
+# lib/model.avk, which anti-aliases by per-pixel coverage and writes the
+# interior opaque. If a fill in this film ever looks 32 percent too dark, that
+# is not tri(): it is the video library's vd_poly_fill, which used to blend once
+# per sub-scanline instead of accumulating coverage. This film does not call it.
 fn draw_col(p: Part, cam: Cam, focal: float, key: V3, fill: V3, col: [int], shine: float) {
   draw_part(p, cam, focal, key, fill, col[0], col[1], col[2], NO_TINT, shine)
 }

@@ -1,0 +1,81 @@
+# score.avk - the promo's music, synthesized sample by sample in Avelrik and
+# written as a 44.1 kHz 16-bit mono WAV by wav_write. 13.5 s, matching 405
+# frames at 30 fps. Calm dawn: pad, sparse plucked arpeggio, soft low pulse.
+#   node bin/avelrik.js build media/promo/score.avk --target c -o /tmp/score.c
+#   gcc -O3 -o /tmp/score /tmp/score.c -lm && /tmp/score
+
+fn clampf(v: float, lo: float, hi: float) -> float {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  return v
+}
+fn sstep(e0: float, e1: float, x: float) -> float {
+  let t = clampf((x - e0) / (e1 - e0), 0.0, 1.0)
+  return t * t * (3.0 - 2.0 * t)
+}
+fn tone(f: float, t: float) -> float { return sin(6.283185307 * f * t) }
+fn pluck(f: float, t: float) -> float {
+  return 0.62 * tone(f, t) + 0.22 * tone(f * 2.0, t) + 0.10 * tone(f * 3.01, t)
+}
+
+let RATE = 44100
+let SECS = 13.5
+let N = int(44100.0 * 13.5)
+let BAR = 2.7
+
+# Fmaj7, Cmaj, Am7, G6, Fmaj7 - one bar each, the last bar held under the end card
+let ROOT = [87.31, 130.81, 110.0, 98.0, 87.31]
+let C1 = [174.61, 261.63, 220.0, 196.0, 174.61]
+let C2 = [261.63, 329.63, 261.63, 246.94, 261.63]
+let C3 = [329.63, 392.0, 329.63, 293.66, 329.63]
+let C4 = [440.0, 523.25, 392.0, 392.0, 440.0]
+
+var wav: [int] = []
+for i in 0..N {
+  let t = float(i) / float(RATE)
+  var bar = int(t / BAR)
+  if bar > 4 { bar = 4 }
+  let bt = t - float(bar) * BAR
+  # pad: soft attack, long tail, brighter as the film opens up
+  let penv = sstep(0.0, 0.55, bt) * sstep(BAR, BAR - 0.45, bt)
+  let open = 0.75 + 0.25 * sstep(2.6, 8.6, t)
+  var s = 0.0
+  s += 0.10 * open * penv * tone(C1[bar], t)
+  s += 0.09 * open * penv * tone(C2[bar], t)
+  s += 0.07 * open * penv * tone(C3[bar], t)
+  s += 0.05 * open * penv * tone(C4[bar], t)
+  s += 0.13 * penv * tone(ROOT[bar], t)
+  # sparse arpeggio: six plucks per bar, rising, uneven gaps
+  let slots = [0.0, 0.45, 1.05, 1.35, 1.95, 2.35]
+  var k = 0
+  while k < 6 {
+    let st = slots[k] + 0.06 * float(bar % 2)
+    let nt = bt - st
+    if nt > 0.0 and nt < 0.9 {
+      var f = C2[bar]
+      if k == 1 { f = C3[bar] }
+      if k == 2 { f = C4[bar] }
+      if k == 3 { f = C2[bar] * 2.0 }
+      if k == 4 { f = C3[bar] }
+      if k == 5 { f = C4[bar] * 1.5 }
+      let amp = 0.17 * (1.0 - 0.10 * float(k))
+      s += amp * exp(-nt * 5.2) * pluck(f, nt)
+    }
+    k += 1
+  }
+  # a low pulse on each bar, felt more than heard
+  let kb = t - float(int(t / BAR)) * BAR
+  s += 0.15 * exp(-kb * 7.0) * tone(55.0 - 12.0 * exp(-kb * 20.0), kb)
+  # a soft bell when the end card lands at 11.6 s
+  if t > 11.6 and t < 13.2 {
+    let u = t - 11.6
+    s += 0.11 * exp(-u * 2.6) * (tone(880.0, u) + 0.5 * tone(1318.5, u) + 0.25 * tone(1760.0, u))
+  }
+  # level the film's own arc: quiet open, fuller middle, soft close
+  s *= 0.55 + 0.45 * sstep(1.2, 6.0, t)
+  s *= sstep(0.0, 0.35, t)
+  s *= sstep(13.5, 12.9, t)
+  push(wav, int(clampf(s * 36000.0, -32000.0, 32000.0)))
+}
+let ok = wav_write("/tmp/qfilm/score.wav", RATE, wav)
+print("score.wav written:", ok, "samples", len(wav), "seconds", fmt(float(len(wav)) / float(RATE), 2))

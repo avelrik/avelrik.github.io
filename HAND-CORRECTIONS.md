@@ -338,3 +338,25 @@ those are not in this tree - the score program `media/promo/score.avk` and the f
 `models/` - so the film is not yet reproducible from the site's own tree, and nothing on the site
 says it is. To close it: the score program, and either the film program at that path or the script's
 paths rewritten to `built-with/film3d.txt`.
+
+## 10 December 2026 - the film's rebuild, proved rather than asserted
+
+The script was rewritten to run from the repo root with relative paths: it takes the unpacked release
+tree as its first argument, checks the tree really holds `bin/avelrik.js`, checks the sha256 of the
+program, the score and the model library, and stops if any of them is not the file this film was made
+from. `START` and `END` render a range, so a slow machine can do it in pieces; it refuses to mux
+anything but the whole 405 frames.
+
+One thing the rewrite turned up: the film was rendered against `lib/model.avk` 1.3.2
+(e6f7ad13...), not the copy inside the 1.3.20 release (141d57cf...), which differs by 1191 lines.
+A rebuild with the release's own library is a different film, so the script takes that file in
+`AVELRIK_LIB` and will not run without it. The library is not in this tree and is not published: it
+is a built artifact, and the site publishes programs, not the library's source.
+
+Proved, not assumed: four chunks (0-100, 100-200, 200-300, 300-405) then the mux, run from an
+unpacked 1.3.20 tree with that library, produced 15282042 bytes, sha256
+0b4b7e1ff38b3f90faa1f9e247deb5eb86a01e25d16f5b784b757dab3d528c5b, byte for byte identical to the film
+the site serves. 405 frames, 13.5 s, 1920x1080, h264 plus aac, audio peaking at -4.3 dBFS on both
+files. Frames 0, 200 and 404 pulled from the rebuilt file are the title card, the walk and the end
+card. `built-with/film3d.txt` was republished from the module's file (884 lines, 33339 bytes,
+c1f1a7c5...) and `media/promo/score.avk` was added (81 lines, 3062 bytes, 24dbc4a2...).
