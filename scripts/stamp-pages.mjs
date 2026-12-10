@@ -123,6 +123,17 @@ function assetClaim(name) {
 }
 const film = assetClaim('film3d.txt');
 
+// The run service's limits are measured, not copied: limits.json holds each one with
+// the value, the bracket it was measured between, the refusal the runner gives and
+// the program that was used, plus the runner version and the date. The pages that
+// state a limit are stamped from it, so two pages cannot disagree with each other or
+// with the record, which is how api.html and for-ai.txt came to say 384 MB while the
+// runner said 1024 MB.
+const limitsPath = path.join(root, 'limits.json');
+const limits = fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')).limits : null;
+const commas = (n) => Number(n).toLocaleString('en-US');
+const LIMIT_PAGES = ['api.html', 'for-ai.txt'];
+
 const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its own runtime, so it is measured in MB
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
@@ -178,6 +189,24 @@ const RULES = [
     '$1' + exeBytes + ' bytes, SHA-256 <code>' + exeSha + '</code>', ['download.html']],
   [/The file is <code>AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe<\/code>, \d+\s*\n?\s*bytes\. SHA-256: <code>[0-9a-f]{64}<\/code>/g,
     'The file is <code>' + exe + '</code>, ' + exeBytes + '\n bytes. SHA-256: <code>' + exeSha + '</code>', ['install.html']],
+  ...(limits ? [
+    [/(\d+) KB of source/g, Math.round(limits.source_bytes.value / 1024) + ' KB of source', LIMIT_PAGES],
+    [/(\d+) seconds of running/g, (limits.run_ms.value / 1000) + ' seconds of running', LIMIT_PAGES],
+    [/(\d+) KB of printed output/g, Math.round(limits.stdout_bytes.value / 1024) + ' KB of printed output', LIMIT_PAGES],
+    [/(\d+) MB of memory/g, limits.memory_mb.value + ' MB of memory', LIMIT_PAGES],
+    [/(A run gets )\d+( MB)/g, '$1' + limits.memory_mb.value + '$2', LIMIT_PAGES],
+    [/(at most )([\d,]+)( pixels)/g, '$1' + commas(limits.canvas_pixels.value) + '$3', LIMIT_PAGES],
+    [/(\d+) a side/g, limits.canvas_side.value + ' a side', LIMIT_PAGES],
+    [/(\d+) by (\d+)( is the largest square)/g,
+      limits.canvas_pixels.accepted_square + ' by ' + limits.canvas_pixels.accepted_square + '$3', LIMIT_PAGES],
+    [/(\d+) KB request body/g, Math.round(limits.body_bytes.value / 1024) + ' KB request body', LIMIT_PAGES],
+    [/(more than )\d+( MB)/g, '$1' + limits.memory_mb.value + '$2', LIMIT_PAGES],
+    [/(a list of )[\d,]+( integers finished, )[\d,]+( died)/g,
+      '$1' + commas(limits.memory_mb.survived_ints) + '$2' + commas(limits.memory_mb.died_ints) + '$3', LIMIT_PAGES],
+    [/(\d+)-frame film returned \d+( files)/g,
+      limits.files_observed.value + '-frame film returned ' + limits.files_observed.value + '$2', LIMIT_PAGES],
+  ] : []),
+
   // Any sentence of the shape "name</a>, N bytes, SHA-256 <code>hash</code>" is
   // filled from the file it names. This runs after the rules above, so those
   // sentences are already correct here and this only confirms them; a sentence
@@ -292,6 +321,57 @@ if (report) {
     matches: spans,
   }, null, 1));
   process.exit(0);
+}
+
+// Every limit-shaped sentence on the two pages that state limits must be inside text a
+// rule matched. This is the check that would have caught 384 MB beside 1024 MB: the
+// number is not in limits.json, so nothing stamped it, so it fails here. docs/limits.html
+// is exempt because it is labelled a 1.1.0 snapshot and carries the label as its guard.
+if (limits) {
+  // global, so exec walks the text: a non-global regex matches the same spot forever
+  const LIMIT_SHAPES = [
+    /\d+ KB of source/g, /\d+ seconds of running/g, /\d+ KB of printed output/g,
+    /\d+ MB of memory/g, /at most [\d,]+ pixels/g, /\d+ a side/g, /\d+ by \d+ is the largest square/g,
+    /\d+ KB request body/g, /more than \d+ MB/g, /A run gets \d+ MB/g,
+    /a list of [\d,]+ integers finished, [\d,]+ died/g, /\d+-frame film returned \d+ files/g,
+  ];
+  const stampedSpans = {};
+  for (const rel of FILES) {
+    const p5 = path.join(root, rel);
+    if (!fs.existsSync(p5)) continue;
+    const t = fs.readFileSync(p5, 'utf8');
+    const sp = [];
+    for (const [re, , scope] of RULES) {
+      if (scope && !scope.includes(rel)) continue;
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(t)) !== null) { sp.push([m.index, m.index + m[0].length]); if (m[0].length === 0) re.lastIndex++; }
+    }
+    stampedSpans[rel] = sp;
+  }
+  let loose = 0;
+  for (const rel of LIMIT_PAGES) {
+    const p6 = path.join(root, rel);
+    if (!fs.existsSync(p6)) continue;
+    const t = fs.readFileSync(p6, 'utf8');
+    for (const shape of LIMIT_SHAPES) {
+      shape.lastIndex = 0;
+      let m;
+      while ((m = shape.exec(t)) !== null) {
+        const st = m.index, en = st + m[0].length;
+        if (!stampedSpans[rel].some(([a, b]) => st >= a && en <= b)) {
+          const line = t.slice(0, st).split('\n').length;
+          console.error('stamp: ' + rel + ':' + line + ' states a limit the record does not hold: "' + m[0] + '"');
+          loose++;
+        }
+        if (m[0].length === 0) shape.lastIndex++;
+      }
+    }
+  }
+  if (loose) {
+    console.error('stamp: ' + loose + ' limit claim(s) are not in limits.json, so nothing here can check them');
+    process.exit(1);
+  }
 }
 
 if (claimProblems.length) {

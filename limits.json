@@ -1,0 +1,76 @@
+{
+  "runner": "https://avelrik-run.vercel.app",
+  "runner_version": "1.3.20",
+  "measured_at": "2026-12-10",
+  "method": "Every limit here was probed against the production runner, one request or program on each side of it, and both sides are recorded. A limit is a bracket: the largest value that was accepted and the smallest that was refused. The program used is named with each one. Nothing here is copied from /health; where a figure could not be measured it is marked so rather than filled in.",
+  "limits": {
+    "source_bytes": {
+      "value": 65536,
+      "kind": "measured",
+      "accepted": 65536,
+      "refused": 65537,
+      "refusal": "the program is 65537 bytes; the limit is 65536 bytes of source",
+      "probe": "a one-line program padded with a comment to the exact byte count"
+    },
+    "run_ms": {
+      "value": 30000,
+      "kind": "measured",
+      "refusal": "time limit reached: the program was still running after 30000 ms, so it was stopped",
+      "probe": "var i: int = 0 while i < 1000000000000 { i = i + 1 }"
+    },
+    "stdout_bytes": {
+      "value": 65536,
+      "kind": "measured",
+      "refusal": "output over the limit: at most 65536 bytes of printed text",
+      "probe": "print of a string built by doubling to 65536 characters, which with print's newline is 65537 bytes"
+    },
+    "memory_mb": {
+      "value": 1024,
+      "kind": "measured",
+      "survived_ints": 33000000,
+      "died_ints": 34000000,
+      "refusal": "out of memory: the program asked for more than 1024 MB What that means here: the budget is 1024 MB for the whole run, geometry included, and a frame costs more the more is in it.",
+      "probe": "var a: [int] = [] var i: int = 0 while i < N { push(a, i) i = i + 1 } print(len(a))"
+    },
+    "canvas_pixels": {
+      "value": 2000000,
+      "kind": "measured",
+      "accepted_square": 1414,
+      "refused_square": 1415,
+      "refused_square_pixels": 2002225,
+      "refused_1600": true,
+      "refusal": "canvas 1415x1415 is over the limit: at most 1600x1600 and 2000000 pixels",
+      "probe": "canvas(N, N) then a fill and a rect"
+    },
+    "canvas_side": {
+      "value": 1600,
+      "kind": "measured",
+      "note": "both caps apply, and the pixel cap binds first: 1600 by 1600 is 2,560,000 pixels and is refused"
+    },
+    "body_bytes": {
+      "value": 262144,
+      "kind": "measured",
+      "refused": 262145,
+      "refusal": "the request body is over 262144 bytes",
+      "note": "262,145 bytes was refused; a body of exactly 262,144 was not probed, because the source cap binds first on a program that large"
+    },
+    "files_observed": {
+      "value": 121,
+      "kind": "measured",
+      "note": "a 121-frame film ran and returned 121 files, so the 120-frame and eight-file figures the pages carried are not caps on that path"
+    },
+    "image_observed": {
+      "value": 2564320,
+      "kind": "measured",
+      "note": "bytes of base64 for a noisy 1414 by 1414 canvas; the image cap itself was never reached, so no image ceiling is stated"
+    },
+    "image_bytes": {
+      "value": null,
+      "kind": "not measured"
+    },
+    "file_bytes": {
+      "value": null,
+      "kind": "not measured"
+    }
+  }
+}
