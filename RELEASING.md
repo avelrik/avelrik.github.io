@@ -21,7 +21,12 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
    diff: the setup's name, size and hash on install.html and download.html come from the
    record, not from a person.
 6. **Say what is unverified.** install.html states both claims: the payload was proved by
-   extraction, and the install itself has not been run on a real Windows machine.
+   extraction, and the install itself has not been run on a real Windows machine. That
+   unverified install and the CI gap are one blocker, not two, and the reason is in
+   CHECKS.md: both are a claim no machine here can make, and closing one does not close the
+   other. A green CI run does not prove the install; it cannot, because no runner here is a
+   Windows machine. Only a real Windows machine closes it, and until one has run it, the
+   sentence stays on install.html.
 7. **Gate, then push.** `sh scripts/prepublish.sh`. It runs the stamp check, the built-ins
    table check, the claims check, the numbers audit and the setup-payload check. A push
    that fails any of them is a release that would have shipped a disagreement.
