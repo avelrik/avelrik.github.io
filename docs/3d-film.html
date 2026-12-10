@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Films in Avelrik: the camera, the shots, and the frame sequence</title>
+<meta name="description" content="How a film is made in Avelrik: a folder, a frame size, a frame rate and a count; a shot is where the camera is; a move between two shots is one number with an ease on it; and ffmpeg is called once at the end. One program, run here, with its output and the file it wrote.">
+<link rel="canonical" href="https://avelrik.github.io/docs/3d-film.html">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Avelrik">
+<meta property="og:title" content="Films in Avelrik: the camera, the shots, and the frame sequence">
+<meta property="og:description" content="How a film is made in Avelrik: a folder, a frame size, a frame rate and a count; a shot is where the camera is; a move between two shots is one number with an ease on it; and ffmpeg is called once at the end.">
+<meta property="og:url" content="https://avelrik.github.io/docs/3d-film.html">
+<meta property="og:image" content="https://avelrik.github.io/og-promo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Films in Avelrik: the camera, the shots, and the frame sequence">
+<meta name="twitter:description" content="A film is a folder, a size, a rate and a count. A shot is where the camera is. A move between two shots is one number with an ease on it.">
+<meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
+<link rel="stylesheet" href="/style.css?v=2fb72f852cd2">
+<meta name="generator" content="Avelrik">
+</head>
+<body>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Films in Avelrik: the camera, the shots, and the frame sequence","description":"How a film is made in Avelrik: a folder, a frame size, a frame rate and a count; a shot is where the camera is; a move between two shots is one number with an ease on it; and ffmpeg is called once at the end.","url":"https://avelrik.github.io/docs/3d-film.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+</script>
+<header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a><a href="/examples.html">Examples</a></div></details><details class="here"><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-film.html" aria-current="page">Films and cameras</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
+<main>
+<h1>Films</h1>
+<p class="lede">A film is a folder, a frame size, a frame rate and a count. A shot is where the camera stands and what it looks at. A move between two shots is one number from 0 to 1 with an ease on it. The program paints every frame and calls ffmpeg once, at the end.</p>
+<p>Before this module existed, making a film meant writing <code>frame_0001.png</code> by hand and then calling ffmpeg from a shell script with a printf pattern. Nothing in the language knew what a frame was, how many there were, whether the folder was clean, or whether the encode worked. Now all four are part of the program.</p>
+<p>Everything here comes from <code>use film</code>. The parts of a model, the ladder that sets how coarse it is, and the .obj writer are on <a href="/docs/3d.html">3D methods</a>; rigs and animation are on <a href="/docs/3d-rig.html">Rigs and animation</a>.</p>
+
+<h2>A film is four numbers and a folder</h2>
+<p><code>film_new(dir, name, w, h, fps, frames)</code> returns a <code>Film</code>: the folder it writes into, the stem every frame gets, the size, the rate and how many frames. It also sets the frame buffer's <code>W</code> and <code>H</code> right there, not at the first frame, so a lens worked out with <code>focal_for(H, ...)</code> before the loop is the film's own lens and not the model's default of 900.</p>
+<p><code>film_dir(f)</code> makes the folder and returns whether it did. It makes one folder, so a path with a folder above it that does not exist yet fails, and the frames are lost one by one rather than at the first frame. That is not a guess: running the program below with <code>out/dome</code> printed <code>download: cannot write out/dome/f_0000.png</code> for every frame and <code>frames on disk: 0</code>, and the same program with <code>domeframes</code> wrote 24. Give it a folder in the current directory, or make the parent first.</p>
+<p><code>film_begin(f, i)</code> clears the buffer to the film's size, so each frame starts from nothing. <code>film_end(f, i)</code> writes that frame as <code>f_0000.png</code>, <code>f_0001.png</code> and so on, four digits, and returns whether it wrote it. <code>film_path(f, i)</code> is the path it will use, if you want to show it.</p>
+<p><code>film_seed(f, i)</code> and <code>film_seed2(f, i, k)</code> give the frame a number derived from its index, so a random element can be the same on every run: re-rendering frame 40 gives frame 40 and not something new. Two streams are there because one seed for the whole frame makes every random choice in a frame move together.</p>
+
+<h2>The loop</h2>
+<p>This is the whole program, run here on the 1.3.33 compiler. It builds the plinth, column and dome from <a href="/docs/3d.html">3D methods</a>, then moves the camera from a wide shot to a close one over two seconds.</p>
+<pre><code>use model
+use film
+
+var specs: [Spec] = []
+push(specs, spec_box(1.2, 0.3, 1.2, 0.0, 0.15, 0.0))
+push(specs, spec_cyl(0.35, 1.5, 0.3, 16, 0.0, 0.0, 0.0))
+push(specs, spec_sphere(0.5, 16, 8, 0.0, 1.6, 0.0))
+let b: Built = build_specs(specs, 2000)
+let mesh: Mesh = b.asm.mesh
+
+let f: Film = film_new(&quot;domeframes&quot;, &quot;f&quot;, 320, 180, 12, 24)
+print(&quot;dir made: &quot; + str(film_dir(f)))
+let wide: Shot = shot(v3(3.3, 2.5, 4.4), v3(0.0, 0.95, 0.0), 40.0)
+let near: Shot = shot(v3(1.5, 1.5, 2.1), v3(0.0, 1.15, 0.0), 40.0)
+
+var i: int = 0
+while i &lt; f.frames {
+  film_begin(f, i)
+  paint_dusk(W, H)
+  let t: float = shot_t(f, i, &quot;smooth&quot;)
+  let cam: Cam = shot_cam(wide, near, t)
+  let focal: float = shot_focal(wide, near, t, H)
+  draw_model(mesh, cam, focal, v3(-0.4, 0.9, 0.5), v3(0.5, 0.2, -0.6), 150, 152, 160, [6, 10, 16], 0.35)
+  ground_shadow(cam, focal, 0.0, 0.0, 190, 52, 0.55)
+  vignette(0.35)
+  if not film_end(f, i) { print(&quot;frame &quot; + str(i) + &quot; did not write&quot;) }
+  i = i + 1
+}
+print(&quot;frames on disk: &quot; + str(film_count(f)))
+print(&quot;seconds: &quot; + str(film_seconds(f)))
+print(&quot;encode: &quot; + str(film_encode(f, &quot;dome.mp4&quot;)))
+print(&quot;bytes: &quot; + str(film_size(f, &quot;dome.mp4&quot;)))</code></pre>
+<p>What it printed, and the file it wrote:</p>
+<pre><code>dir made: true
+frames on disk: 24
+seconds: 2.000000
+encode: true
+bytes: 19806</code></pre>
+<p>The file is <a href="/media/dome-film.mp4">dome-film.mp4</a>, 19,806 bytes, which ffprobe reads as h264, 320 by 180, 24 frames, 2.0 seconds. Frame 12 of it is the picture below: the move is two thirds of the way from the wide shot to the close one.</p>
+<img class="shot" src="/media/dome-film-frame.png" alt="A plinth, a column and a dome in grey, lit from one side on a night sky, with a soft shadow on the floor" loading="lazy">
+<p class="cap">Frame 12, written by the program above as <code>domeframes/f_0012.png</code>.</p>
+<p>Watch it: <a href="/media/dome-film.mp4">dome-film.mp4</a>, the two seconds this program made.</p>
+
+<h2>Counting, cleaning, and what is actually on disk</h2>
+<p><code>film_count(f)</code> counts the files in the folder whose name starts with the film's stem and ends in <code>.png</code>, so it reports the disk and not the plan: a render that died at frame 300 of 405 says 300. <code>film_clean(f)</code> deletes the frames this film wrote and returns how many it removed, so the next render cannot pick up a frame left by a longer one. <code>film_seconds(f)</code> is the count divided by the rate. <code>film_size(f, path)</code> is the size of the encoded file in bytes, or -1 when there is no file.</p>
+
+<h2>The encode</h2>
+<p><code>film_encode(f, out)</code> builds one ffmpeg argument string and runs it through the language's own <code>ffmpeg</code> built-in, returning whether ffmpeg exited 0. The string it uses is this, with the film's own rate, folder and stem filled in:</p>
+<pre><code>-framerate 12 -i domeframes/f_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 24 -movflags +faststart dome.mp4</code></pre>
+<p><code>-crf 24</code> keeps the file small, <code>yuv420p</code> is the pixel format every player reads, and <code>+faststart</code> moves the index to the front so it plays before it has finished downloading. <code>film_encode_audio(f, out, wav)</code> is the same with a wav the program wrote itself (the <code>wav_write</code> built-in) muxed in as AAC, which is how the promo film below has a soundtrack.</p>
+
+<h2>The camera, and a move between two shots</h2>
+<p><code>shot(eye, target, fov)</code> is a camera position and a look direction: a <code>Shot</code> is those two points and the field of view in degrees. A move is two shots and a number.</p>
+<table><tr><th>Call</th><th>What it gives you</th></tr>
+<tr><td class="sig">shot_cam(a, b, t)</td><td>The camera at <code>t</code> between shot <code>a</code> and shot <code>b</code>: position, target and field of view all interpolated.</td></tr>
+<tr><td class="sig">shot_focal(a, b, t, h)</td><td>The lens for that same moment, for a frame <code>h</code> pixels high.</td></tr>
+<tr><td class="sig">shot_t(f, i, ease)</td><td>Where frame <code>i</code> of film <code>f</code> sits between the shots, with the named ease applied.</td></tr>
+</table>
+<p><code>t</code> is 0 at the first shot and 1 at the second. <code>shot_t</code> reads the frame's own index and the film's count, so a move covers the whole film without the loop doing arithmetic. The ease is a name, and there are five: <code>linear</code>, <code>in</code>, <code>out</code>, <code>in_out</code> and <code>smooth</code>. Each is also a function you can call yourself with a number: <code>ease_linear(t)</code>, <code>ease_in(t)</code>, <code>ease_out(t)</code>, <code>ease_in_out(t)</code>, <code>ease_smooth(t)</code>. A move with no ease starts and stops like a machine, which is the one thing a camera move must not do.</p>
+<p>Any number of shots in a sequence is a chain of these: move from <code>a</code> to <code>b</code> over the first half of the frames and <code>b</code> to <code>c</code> over the second, by working out which pair a frame belongs to and passing it its own <code>t</code>. There is no timeline object and no keyframe list; a cut is the loop deciding which shots to pass in.</p>
+
+<h2>It needs a disk and ffmpeg</h2>
+<p>This module writes files and runs a program, so it is for an installed build. A <code>--js</code> build stops at compile time rather than writing nothing, and it names the line: <code>film.avk: line 55: 'dir_make' is native-only: build with --target native or --target windows (the program pulls it in with use film)</code>. That message names the library's line, not yours, because the call that cannot be built is the library's.</p>
+
+<h2>How the promo film was made</h2>
+<p>The film on <a href="/3d.html">the 3D page</a> is this same loop with more parts and more frames: 1920 by 1080, 30 frames a second, 405 frames, 13.5 seconds, 15,282,042 bytes, SHA-256 <code>0b4b7e1ff38b3f90faa1f9e247deb5eb86a01e25d16f5b784b757dab3d528c5b</code>. Its program is published at <a href="/built-with/film3d.txt">built-with/film3d.txt</a>, its score at <a href="/media/promo/score.avk">media/promo/score.avk</a>, and <a href="/built-with/rebuild-film3d.sh">rebuild-film3d.sh</a> runs the program for the frames, compiles the score, and has ffmpeg join and mux them. Run in four pieces from an unpacked release tree on 10 December 2026, it produced a file byte for byte identical to the one served: same size, same SHA-256, 405 frames, 13.5 seconds, two streams.</p>
+<p>The four pieces are not a limitation of the language: rendering 405 frames at that size takes about four minutes on two cores, and the script takes a frame range so a slow machine can do it in runs. The frames are plain PNGs in a folder between the runs, which is why <code>film_count</code> and <code>film_clean</code> exist.</p>
+
+<h2>Reference</h2>
+<p>Every function in the film module, in the order it is defined, taken from <code>lib/film.avk</code> in the 1.3.33 tree on 10 December 2026. It is not typed in:</p>
+<pre class="raw"><code>struct Film { dir, name, w, h, fps, frames, written }
+struct Shot { eye: V3, target: V3, fov: float }
+fn film_new(dir: str, name: str, w: int, h: int, fps: int, frames: int) -&gt; Film
+fn film_dir(f: Film) -&gt; bool
+fn film_begin(f: Film, i: int)
+fn film_seed(f: Film, i: int) -&gt; float
+fn film_seed2(f: Film, i: int, k: float) -&gt; float
+fn film_path(f: Film, i: int) -&gt; str
+fn film_end(f: Film, i: int) -&gt; bool
+fn film_seconds(f: Film) -&gt; float
+fn film_encode(f: Film, out: str) -&gt; bool
+fn film_encode_audio(f: Film, out: str, wav: str) -&gt; bool
+fn film_count(f: Film) -&gt; int
+fn film_clean(f: Film) -&gt; int
+fn film_size(f: Film, out: str) -&gt; int
+fn shot(eye: V3, target: V3, fov: float) -&gt; Shot
+fn shot_cam(a: Shot, b: Shot, t: float) -&gt; Cam
+fn shot_focal(a: Shot, b: Shot, t: float, h: int) -&gt; float
+fn ease_linear(t: float) -&gt; float
+fn ease_in(t: float) -&gt; float
+fn ease_out(t: float) -&gt; float
+fn ease_in_out(t: float) -&gt; float
+fn ease_smooth(t: float) -&gt; float
+fn shot_t(f: Film, i: int, ease: str) -&gt; float
+</code></pre>
+
+</main>
+<footer><div class="bar"><p>Avelrik 1.3.20. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+</body>
+</html>

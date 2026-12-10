@@ -55,13 +55,18 @@ for (const page of pages) {
 const HISTORICAL = { "changelog.html": "every version it lists" };
 const ALLOWED = {
   "api.html": {
-    "1.3.33": "the runner version, which is ahead of the installer this site still serves at 1.3.20",
+    "1.3.34": "the runner version, which is ahead of the installer this site still serves at 1.3.20",
+    "1.3.33": "the released bundle whose language-side behaviour this page records, measured before the runner moved",
+  },
+  "docs/3d-film.html": {
+    "1.3.33": "the tree the film module's signatures and the program's output were read from on 10 December 2026",
   },
   "docs/builtins.html": {
     "1.3.33": "the release the built-in count was measured on, ahead of the installer this site serves",
   },
   "download.html": {
-    "1.3.33": "the source archive this page publishes, which is ahead of the installer it serves",
+    "1.3.34": "the source archive this page publishes, which is ahead of the installer it serves",
+    "1.3.33": "the withdrawn archive this page described before 1.3.34",
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
     "1.3.9": "the withdrawn archive this page describes",
