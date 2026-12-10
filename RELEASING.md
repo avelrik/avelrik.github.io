@@ -42,16 +42,19 @@ setup is not built; if the setup is built, it names the archive it came from.
 The run API line owns the avelrik-run project and the tree that ships from it. The site line
 owns avelrik.github.io. The site line deploys avelrik-run only because it holds the Vercel
 CLI login, and it deploys that line's bundle, never its own tree. The deploy directory is
-`/tmp/pv1334`: `api/index.js` is the Vercel entry, `api/run.cjs` is the run API bundle, and
+`/tmp/pv1337`: `api/index.js` is the Vercel entry, `api/run.cjs` is the run API bundle, and
 `vercel.json` carries the rewrite and the function region.
 
 1. Hash the bundle on arrival against the hash the run API line reported. Stop on a
    mismatch. Copy it over `api/run.cjs`, keeping the working bundle beside it as
    `/tmp/run.working-<sha8>.cjs`, then hash `api/run.cjs` again. Stop on a mismatch.
-2. `vercel deploy --prod --yes` from `/tmp/pv1334`. One change per deploy, so a failure has
+2. Hash `api/run.cjs` in the deploy directory and match it against the last line of
+   `runner-versions.log`. If it does not match, the directory holds an artifact production never ran
+   and you must not deploy from it: `/tmp/pv1334` was deleted for exactly that on 10 December 2026.
+   Then `vercel deploy --prod --yes` from `/tmp/pv1337`. One change per deploy, so a failure has
    one cause and one undo. If it fails, revert in the same run; do not leave a broken deploy
    up.
-3. Four checks on the deployed bytes, in this order:
+3. Six checks on the deployed bytes, in this order:
    - **The region.** `curl -D - -o /dev/null https://avelrik-run.vercel.app/health` and read
      the `x-vercel-id` header. Its second segment is the function region and must read
      `fra1`; `iad1` means the region did not travel with this deploy. The region lives in
@@ -65,14 +68,20 @@ CLI login, and it deploys that line's bundle, never its own tree. The deploy dir
      stdout `2`.
    - **A save.** One `POST /save` returns `saved: true`, `recorded: true`, and
      `GET /run/<id>?format=json` reads the record back.
-   - **The delete trace.** `/health` carries a `last_delete` field. On a bundle without the
-     trace it is absent or null, and null is correct there. On a bundle with the trace it
+   - **The delete trace.** `/users?format=json` carries `last_delete`. On a bundle without
+     the trace it is absent or null, and null is correct there. On a bundle with the trace it
      must name a time and counts, and the time must be one you can account for: the store
      production uses already holds delete rows from the checks that ran against it, so a
      fresh-looking null on a trace bundle is a fault, not a clean start. Do not try to make
      it null - removing the row is itself a delete and writes a newer trace in its place.
-4. Report the sha deployed, the `x-vercel-id` header verbatim, the store fields, and whether
-   the run recorded. A successful deploy is not a working store.
+     `/health` must have no key containing `delete` at all; the trace belongs on `/users`.
+   - **The client field.** One `POST /run` carrying `client` and a browser user-agent comes
+     back in `/stats?format=json` recent_runs with that value in a `client` field. A call with
+     `test: true` is recorded but excluded from recent_runs, so the probe has to look like a
+     browser to be visible; it raises `runs_without_page_view_today` by one and is ours.
+4. Report the sha deployed, the `x-vercel-id` header verbatim, the store fields, whether
+   the run recorded, and whether the client field came back. A successful deploy is not a
+   working store. Add the line to `runner-versions.log` with the hash you computed on arrival.
 
 Three rules that came out of 10 December:
 

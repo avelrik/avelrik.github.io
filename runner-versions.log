@@ -6,6 +6,13 @@
 # A bundle that was built and never deployed does not belong in this file. 1.3.36 also
 # produced 31bbc5e2, a trace variant, which never ran in production and is not listed.
 #
+# Deploy directory: /tmp/pv1337. /tmp/pv1334 was deleted on 10 December 2026 because it held
+# a 4,628,326-byte run.cjs, sha 3601da310f0d2d85642bda16b5a5abe7c9d2f78381a8d559c45ed3c68395f55d,
+# that production never ran. Deploying from it would have put an unknown artifact in front of
+# users, and every behaviour check afterwards would still have passed, because those checks test
+# behaviour and not identity. Before deploying, hash api/run.cjs in the directory you are about to
+# deploy from and match it against the last line below; if it does not match, do not deploy.
+#
 # date        url                               project     version      bundle                                  bytes    sha256
 2026-12-09  https://avelrik-run.vercel.app  avelrik  1.3.19
 2026-12-09  https://avelrik-run.vercel.app  avelrik  1.3.20
