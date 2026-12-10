@@ -81,6 +81,7 @@ const appBytes = app ? line[10] : null;
 const appSha = app && line[11] && line[11] !== '-' ? line[11] : null;
 // The app's own version is read from the manifest that describes the app, so the
 // sentence on the page cannot disagree with the file a phone installs.
+const appMb = appBytes ? (Number(appBytes) / 1e6).toFixed(1) : null;
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'download/app-manifest.json'), 'utf8')).versionName;
 // The examples zip is a download on the same page as the setup. Its size and hash
 // are read from the file that ships, so the sentence beside it cannot drift.
@@ -352,6 +353,10 @@ const RULES = [
     [/(Download Avelrik )[0-9]+\.[0-9]+\.[0-9]+(: the Windows setup)/g, '$1' + version + '$2', ['download.html']],
     [/"name":"Download Avelrik [0-9]+\.[0-9]+\.[0-9]+"/g, '"name":"Download Avelrik ' + version + '"', ['download.html']],
     [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
+    // The app's size in the two buttons that link it. It had no rule, so both buttons
+    // said 0.8 MB while the app grew past it - the same rot the setup's MB rule stops.
+    [/(<small>)\d+\.\d+ MB(, Avelrik Studio)/g, '$1' + appMb + ' MB$2', ['index.html']],
+    [/(Download Avelrik Studio<small>)\d+\.\d+ MB/g, '$1' + appMb + ' MB', ['download.html']],
   ] : []),
   // The language node describes the language this site publishes, and its download is
   // the source archive that carries that version. The runner is a separate deploy: it
