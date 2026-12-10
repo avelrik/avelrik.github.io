@@ -18,7 +18,11 @@ set -eu
 
 # The version to check: the one the site currently claims, or one named on the command line
 # so a release can prove a setup the pages do not point at yet, before anything moves.
-V=${1:-$(node -p "require('./limits.json').runner_version")}
+# The setup this site publishes is its own release, so the default is site-version.txt.
+# It used to be limits.json's runner_version, the same number only while the runner is
+# on the site's release: on 10 December the site moved to 1.3.40 and the runner stayed
+# on 1.3.37, and this check then proved 1.3.37's setup instead of the one on the page.
+V=${1:-$(tr -d '\r\n' < site-version.txt)}
 line=$(awk -v v="$V" '$1==v && !/^#/ {print; exit}' release-assets.txt)
 [ -n "$line" ] || { echo "check-setup-payload: release-assets.txt has no line for $V"; exit 2; }
 setup=$(echo "$line" | awk '{print $5}')

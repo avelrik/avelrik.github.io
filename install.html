@@ -34,13 +34,13 @@
 <main>
 <h1>Install Avelrik on Windows</h1>
 <p class="lede">One download, one setup program, and <code>avelrik</code> works in a new terminal.</p>
-<div class="actions"><a class="btn" href="/download/AvelrikSetup-1.3.37-b0896db6.exe">Download the setup<small>19.9 MB, Windows 10/11 x64</small></a></div>
-<p class="sig">The file is <code>AvelrikSetup-1.3.37-b0896db6.exe</code>, 19893375
- bytes. SHA-256: <code>b0896db61158bf7807ba4314d7ae2721c6053516493fbf7cef8b6b905a3dcc6a</code></p>
-<div class="note">The setup is version 1.3.37: the compiler, the model library, the examples and the Node runtime it runs on, in one setup. There is nothing to install first.</div>
+<div class="actions"><a class="btn" href="/download/AvelrikSetup-1.3.40-90a582eb.exe">Download the setup<small>19.9 MB, Windows 10/11 x64</small></a></div>
+<p class="sig">The file is <code>AvelrikSetup-1.3.40-90a582eb.exe</code>, 19901346
+ bytes. SHA-256: <code>90a582ebad063da88ddd7a2ce29b83f09793911739100ed96a4cd48bf126ab1c</code></p>
+<div class="note">The setup is version 1.3.40: the compiler, the model library, the examples and the Node runtime it runs on, in one setup. There is nothing to install first.</div>
 <p>The setup brings its own Node runtime (<code>node.exe</code> v20.18.1, win-x64) and an <code>avelrik.cmd</code> that calls it, so the machine needs nothing installed before it runs. That is why it is 19.9 MB and not half a megabyte.</p>
-<div class="note"><b>The install has not been run on a real Windows machine.</b> The payload has been proved by extraction: the setup was opened without running it, all 469 files of the 1.3.37 archive this site publishes were compared with the copy inside the setup, file for file, with no difference in any byte, and the two files the setup adds, <code>node.exe</code> and <code>avelrik.cmd</code>, are byte-identical to the ones the 1.3.20 setup carried. So what is unverified is the install path itself - the PATH entry, the Add or Remove Programs entry and the uninstaller - not the compiler it installs.</div>
-<div class="note"><b>The Windows GUI target is fixed in 1.3.8.</b> Earlier versions cannot build it: on 1.3.7, <code>--target windows --gui</code> failed in the C compiler ("too many arguments to function call, expected 1, have 2") and produced no <code>.exe</code>. The setup on this page carries the 1.3.37 compiler, so it can build the GUI target itself. Console programs are unaffected either way.</div>
+<div class="note"><b>The install has not been run on a real Windows machine.</b> The payload has been proved by extraction: the setup was opened without running it, all 472 files of the 1.3.40 archive this site publishes were compared with the copy inside the setup, file for file, with no difference in any byte, and the two files the setup adds, <code>node.exe</code> and <code>avelrik.cmd</code>, are byte-identical to the ones the 1.3.20 setup carried. So what is unverified is the install path itself - the PATH entry, the Add or Remove Programs entry and the uninstaller - not the compiler it installs.</div>
+<div class="note"><b>The Windows GUI target is fixed in 1.3.8.</b> Earlier versions cannot build it: on 1.3.7, <code>--target windows --gui</code> failed in the C compiler ("too many arguments to function call, expected 1, have 2") and produced no <code>.exe</code>. The setup on this page carries the 1.3.40 compiler, so it can build the GUI target itself. Console programs are unaffected either way.</div>
 <h2>What setup does</h2>
 <ul>
 <li>Installs into <code>%LOCALAPPDATA%\Avelrik</code>, in your own user folder.</li>
@@ -62,6 +62,6 @@
 <h2>Linux and macOS</h2>
 <p>There is no installer for either yet. The <a href="/docs/cli.html">command line page</a> shows how to run the compiler from a copy of the source.</p>
 </main>
-<footer><div class="bar"><p>Avelrik 1.3.37. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.40. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>

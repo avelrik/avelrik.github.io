@@ -27,7 +27,11 @@ node scripts/audit-numbers.mjs > /tmp/audit-numbers.txt || { cat /tmp/audit-numb
 tail -4 /tmp/audit-numbers.txt
 
 echo '== the facts against the archive the site publishes'
-V=$(node -p "require('./limits.json').runner_version")
+# The facts describe the language release this site publishes, so they are checked
+# against the archive site-version.txt names. It used to read limits.json's
+# runner_version, which is the same number only while the runner is on the site's
+# release: on 10 December the site moved to 1.3.40 and the runner stayed on 1.3.37.
+V=$(tr -d '\r\n' < site-version.txt)
 TMP=$(mktemp -d)
 curl -fsSL -o "$TMP/avelrik-$V.tar.gz" "https://avelrik.github.io/download/avelrik-$V.tar.gz"
 tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"

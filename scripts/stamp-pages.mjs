@@ -163,8 +163,13 @@ const LIMIT_PAGES = ['api.html', 'for-ai.txt'];
 // own version from site-version.txt because it is a different artifact.
 const limitsRecord = limitsPath && fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')) : null;
 const languageVersion = limitsRecord && limitsRecord.runner_version ? limitsRecord.runner_version : null;
-const archiveName = languageVersion && fs.existsSync(path.join(root, 'download'))
-  ? (fs.readdirSync(path.join(root, 'download')).find((f) => f === 'avelrik-' + languageVersion + '.tar.gz') || null)
+// The archive on download.html is the release this site publishes, so it is named from
+// site-version.txt. It used to be named from limits.json's runner_version, which is the
+// same number only while the site and the runner are on the same release: on 10 December
+// the site moved to 1.3.40 while the runner stayed on 1.3.37, and the page then kept
+// offering 1.3.37's archive as "the tree the changelog describes".
+const archiveName = fs.existsSync(path.join(root, 'download'))
+  ? (fs.readdirSync(path.join(root, 'download')).find((f) => f === 'avelrik-' + version + '.tar.gz') || null)
   : null;
 // The download page states the archive's byte count and SHA-256 in a sentence. Nothing
 // stamped that sentence, so it kept 1.3.34's name, size and hash while the archive beside
@@ -220,11 +225,11 @@ const RULES = [
   // The source archive's own sentence: name, byte count and hash, all read off the file.
   ...(archiveName ? [[
     /(<a href="\/download\/)avelrik-\d+\.\d+\.\d+\.tar\.gz(">)avelrik-\d+\.\d+\.\d+\.tar\.gz(<\/a>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>\. That is the \d+\.\d+\.\d+ tree/g,
-    '$1' + archiveName + '$2' + archiveName + '$3' + archiveBytes + ' bytes, SHA-256 <code>' + archiveSha + '</code>. That is the ' + languageVersion + ' tree',
+    '$1' + archiveName + '$2' + archiveName + '$3' + archiveBytes + ' bytes, SHA-256 <code>' + archiveSha + '</code>. That is the ' + version + ' tree',
     ['download.html'],
   ], [
     /(all )\d+( files of the )\d+\.\d+\.\d+( archive this site publishes)/g,
-    '$1' + archiveFileCount + '$2' + languageVersion + '$3',
+    '$1' + archiveFileCount + '$2' + version + '$3',
     ['install.html'],
   ]] : []),
   // The footer says which release the site is serving. It was never stamped, so every
