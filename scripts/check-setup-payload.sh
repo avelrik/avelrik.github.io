@@ -8,14 +8,17 @@
 # serves, opens the setup WITHOUT running it, and compares every file it carries with
 # the archive, byte for byte.
 #
-#   sh scripts/check-setup-payload.sh
+#   sh scripts/check-setup-payload.sh          # the version limits.json names
+#   sh scripts/check-setup-payload.sh 1.3.36   # a specific version, before the pages move
 #
 # exit 0  every file in the archive is in the setup, with the same bytes
 # exit 1  a file differs, is missing, or the setup carries a file the archive does not
 # exit 2  the check could not run (no 7z, no network, no release line) - not a pass
 set -eu
 
-V=$(node -p "require('./limits.json').runner_version")
+# The version to check: the one the site currently claims, or one named on the command line
+# so a release can prove a setup the pages do not point at yet, before anything moves.
+V=${1:-$(node -p "require('./limits.json').runner_version")}
 line=$(awk -v v="$V" '$1==v && !/^#/ {print; exit}' release-assets.txt)
 [ -n "$line" ] || { echo "check-setup-payload: release-assets.txt has no line for $V"; exit 2; }
 setup=$(echo "$line" | awk '{print $5}')
