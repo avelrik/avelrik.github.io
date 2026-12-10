@@ -198,6 +198,12 @@ const RULES = [
   [/(Download the setup<small>)\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['install.html']],
   [/(It is )\d+\.\d+ MB(, because it brings)/g, '$1' + exeMb + ' MB$2', ['download.html']],
   [/(<small>)\d+\.\d+ MB(, Windows)/g, '$1' + exeMb + ' MB$2', ['install.html']],
+  // Two sentences on install.html name the setup's size in passing. Neither was stamped,
+  // so both kept the size of an older setup (19.6 and 19.8 MB) while the file on the page
+  // was 19.9 MB - and check-claims passed them, because those numbers ARE the size of
+  // other files the site serves. A size that describes THIS setup is stamped from it.
+  [/(That is why it is )\d+\.\d+ MB( and not half a megabyte)/g, '$1' + exeMb + ' MB$2', ['install.html']],
+  [/(carries no compiler: it is )\d+\.\d+ MB( and a toolchain)/g, '$1' + exeMb + ' MB$2', ['install.html']],
   
   [/(installer, )\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['llms.txt']],
 

@@ -35,4 +35,7 @@ DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"
 rm -rf "$TMP"
 
+echo '== the Windows setup against the archive it claims'
+sh scripts/check-setup-payload.sh
+
 echo 'prepublish: all checks passed'

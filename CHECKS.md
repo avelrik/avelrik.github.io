@@ -377,3 +377,33 @@ after it.
 Two open items, and they are one blocker: CI needs a token with `workflow` scope, and
 `check-version.sh` needs its language-tree discovery fixed, because it exits 2 in a job
 with no `AVELRIK_TREE` and a workflow that cannot go green is worse than no workflow.
+
+## The setup must be the archive it claims to be
+
+`scripts/check-setup-payload.sh` downloads the setup and the archive the site serves, opens
+the setup with 7z without running it, and compares every file with the archive. It is the
+check that would have caught the fault this page's release drill exists for: a setup
+installing one release while the pages, the runner and the archive are on another. The
+setup may add exactly two files, `node.exe` and `avelrik.cmd`, because that is what makes
+it runnable on a machine with no Node; anything else that differs is a failure.
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| the setup's payload | the 1.3.34 setup carries the 1.3.34 archive, byte for byte | yes, 461 files in the archive all present in the setup with the same bytes, the two launcher files named as designed, exit 0 | yes, the release line pointed at the 1.3.20 setup: `differs: tests/stress.js`, `missing from the setup: tests/host-factory.js`, `FAILED`, exit 1 | 2026-12-10 |
+| no 7z or no network | a check that cannot run is not a pass | n/a | exit 2, `7z is not here, so the setup cannot be opened` | 2026-12-10 |
+
+It runs inside `scripts/prepublish.sh`, so a release cannot publish a setup that disagrees
+with the archive beside it.
+
+## A size that describes this file is stamped from this file
+
+check-claims asks whether a "N.N MB" on a page is the size of some file the site serves. That
+is not enough. install.html said the setup "is 19.6 MB" and, elsewhere, "it is 19.8 MB" while
+the setup on the page was 19,879,979 bytes: both numbers passed, because they are the real
+sizes of the 1.3.20 and 1.3.7 setups in the record. The sentence was about the wrong file and
+the check could not see it.
+
+The rule now: any size on a page that describes the setup the page links to is stamped from
+the record by `scripts/stamp-pages.mjs`, so it moves with the file. `node scripts/stamp-pages.mjs`
+reports pages examined and pages changed; on 10 Dec it examined 34 and changed 1, install.html,
+on exactly those two sentences.

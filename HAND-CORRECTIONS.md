@@ -517,3 +517,11 @@ reports not run instead of vanishing from the output.
   shot_focal/shot_t and the five eases, the --js refusal, and how the promo film was made.
   Its 2-second output is served at /media/dome-film.mp4 with frame 12 beside it.
 - scripts/check-3d-methods.mjs added, with green and red runs recorded in CHECKS.md.
+- install.html carried two hand-written setup sizes that nothing stamped: "That is why it is
+  19.6 MB" and "it is 19.8 MB and a toolchain would make it about 200 MB". Both described
+  the setup on the page, which is 19,879,979 bytes, so both were wrong by a tenth of a
+  megabyte and had been since the 1.3.34 setup replaced 1.3.20. check-claims passed them
+  because 19.6 and 19.8 are the real sizes of the 1.3.20 and 1.3.7 setups, which the record
+  still lists: a size check that only asks "is this a size of something we serve" cannot see
+  a sentence about the wrong file. Both sentences are now stamped from the record by
+  scripts/stamp-pages.mjs.
