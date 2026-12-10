@@ -71,6 +71,24 @@ async function store() {
 
 export function storeError() { return openError; }
 
+// Every call that fails records why here. Before this only the backend open was
+// caught and kept, so a failing put or get left the counters reading zero - a
+// plausible number - with nothing anywhere saying a write had failed.
+const last = { write: null, read: null, list: null };
+const note = (slot, e, key) => { last[slot] = (key ? key + ': ' : '') + String((e && e.message) || e); };
+export function storeLast() { return { ...last }; }
+
+// A real round trip, so a diagnostic asks the backend to do the thing that is
+// failing instead of reading a field that says it is configured.
+export async function storeSelftest() {
+  const key = 'selftest/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const out = { backend: await storeName(), put: null, get: null, list: null };
+  try { await putText(key, 'ok'); out.put = 'ok'; } catch (e) { out.put = String((e && e.message) || e); }
+  try { const v = await getText(key); out.get = v === 'ok' ? 'ok' : 'read back ' + JSON.stringify(v); } catch (e) { out.get = String((e && e.message) || e); }
+  try { const rows = await listText('selftest/'); out.list = rows.length + ' rows; ours present: ' + rows.some((r) => r.key === key); } catch (e) { out.list = String((e && e.message) || e); }
+  return out;
+}
+
 export async function storeName() {
   const s = await store();
   return s ? s.name : "directory";
@@ -78,14 +96,15 @@ export async function storeName() {
 
 export async function putText(key, value) {
   const s = await store();
-  if (s) return s.put(key, value, "text/plain; charset=utf-8");
+  if (s) { try { return await s.put(key, value, "text/plain; charset=utf-8"); } catch (e) { note("write", e, key); throw e; } }
   fs.writeFileSync(path.join(localBackend(), encodeURIComponent(key)), value);
 }
 
 export async function getText(key) {
   const s = await store();
   if (s) {
-    const body = await s.get(key);
+    let body;
+    try { body = await s.get(key); } catch (e) { note("read", e, key); throw e; }
     return body ? Buffer.from(body).toString("utf8") : null;
   }
   const f = path.join(localBackend(), encodeURIComponent(key));
@@ -113,7 +132,9 @@ export async function listText(prefix) {
   const s = await store();
   const out = [];
   if (s) {
-    for (const b of await s.list(prefix)) {
+    let rows;
+    try { rows = await s.list(prefix); } catch (e) { note("list", e, prefix); throw e; }
+    for (const b of rows) {
       const body = await s.get(b.key);
       if (body) out.push({ key: b.key, value: Buffer.from(body).toString("utf8") });
     }

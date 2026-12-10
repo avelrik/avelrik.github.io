@@ -12,7 +12,7 @@ if (!process.env.AVELRIK_HOME) process.env.AVELRIK_HOME = __dirname;
 import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import { putText, getText, putBytes, getBytes, listText, storeName, storeError } from "./store.mjs";
+import { putText, getText, putBytes, getBytes, listText, storeName, storeError, storeLast, storeSelftest } from "./store.mjs";
 
 const SERVICE_VERSION = "1.0.0";
 import VERSION_TEXT from "./version.txt";
@@ -1465,6 +1465,8 @@ async function healthDraw() {
     // the number above is read from the bundle; this asks the compiler itself
     health.store = await storeName();
     health.store_error = storeError();
+    health.store_last = storeLast();
+    if (query.get("storetest") === "1") health.store_selftest = await storeSelftest();
     const drew = await healthDraw();
     health.draws = { ok: drew.ok, bytes: drew.bytes, ms: drew.ms, error: drew.error };
     if (!drew.ok) {
