@@ -133,6 +133,17 @@ const limitsPath = path.join(root, 'limits.json');
 const limits = fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')).limits : null;
 const commas = (n) => Number(n).toLocaleString('en-US');
 const LIMIT_PAGES = ['api.html', 'for-ai.txt'];
+// One value for the language's version, and one for the archive that carries it.
+// The homepage's JSON-LD used to say softwareVersion 1.3.20 while the runner served
+// 1.3.34: the field a search engine or a model actually reads was the only place on
+// the site that nothing compared with anything. limits.json is the record of what the
+// runner serves, so the structured data is stamped from it, and the setup keeps its
+// own version from site-version.txt because it is a different artifact.
+const limitsRecord = limitsPath && fs.existsSync(limitsPath) ? JSON.parse(fs.readFileSync(limitsPath, 'utf8')) : null;
+const languageVersion = limitsRecord && limitsRecord.runner_version ? limitsRecord.runner_version : null;
+const archiveName = languageVersion && fs.existsSync(path.join(root, 'download'))
+  ? (fs.readdirSync(path.join(root, 'download')).find((f) => f === 'avelrik-' + languageVersion + '.tar.gz') || null)
+  : null;
 
 // The stylesheet's cache key is the first twelve hex of the file's own hash. It was
 // typed into every page and had gone stale against style.css, so a style change would
@@ -256,6 +267,25 @@ const RULES = [
     [/"name":"Download Avelrik [0-9]+\.[0-9]+\.[0-9]+"/g, '"name":"Download Avelrik ' + version + '"', ['download.html']],
     [/(<code>AvelrikStudio\.apk<\/code>, )\d+ bytes, SHA-256 <code>[0-9a-f]{64}<\/code>/g, '$1' + appBytes + ' bytes, SHA-256 <code>' + appSha + '</code>', ['download.html']],
   ] : []),
+  // The language node describes the language, which is what the runner serves, and
+  // its download is the source archive that carries that version. The Windows setup
+  // is a separate artifact with its own node, its own version and its own file, so no
+  // field claims to describe both.
+  ...(languageVersion ? [[
+    /("https:\/\/avelrik\.github\.io\/#software"[^}]*?"softwareVersion":")[^"]*"/g,
+    '$1' + languageVersion + '"',
+    ['index.html'],
+  ]] : []),
+  ...(archiveName ? [[
+    /("https:\/\/avelrik\.github\.io\/#software"[^}]*?"downloadUrl":")[^"]*"/g,
+    '$1/download/' + archiveName + '"',
+    ['index.html'],
+  ]] : []),
+  [
+    /("https:\/\/avelrik\.github\.io\/#setup"[^}]*?"softwareVersion":")[^"]*"/g,
+    '$1' + version + '"',
+    ['index.html'],
+  ],
 ];
 
 // The tarball rules exist only for a release that still publishes an archive.

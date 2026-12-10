@@ -88,6 +88,14 @@ const ALLOWED = {
   "docs/spec.html": { "1.1.0": "the tag it was republished from" },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
   "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
+  "index.html": {
+    "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
+    "1.2.0": "the release that added the four modules the note describes, per changelog.html's 1.2.0 section",
+  },
+  "docs/3d-film.html": {
+    "1.3.34": "the release the film program was run on, which produced the same frames as the 1.3.33 run",
+    "1.3.33": "named only to say lib/film.avk is byte-identical in 1.3.33 and 1.3.34",
+  },
   "docs/3d.html": {
     "1.3.34": "the tree the library reference listing on this page was read out of",
     "1.3.9": "the banner the model library reports about itself",

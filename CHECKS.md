@@ -307,3 +307,26 @@ untouched and prints nothing, so it runs before every publish and `check-claims.
 runs after it. Two rules were added on 9 December 2026 because they were missing: the
 `/download/` href, which had been shipping the previous release's filename under the new
 release's name, and the footer, which had never been stamped at all.
+
+## The structured data is stamped, and it was the last hand-typed version on the site
+
+`index.html`'s JSON-LD said `softwareVersion: 1.3.20` and pointed `downloadUrl` at the
+Windows setup while the runner served 1.3.34. That block is what a search engine or a
+model reads first, and it was the only place on the site that nothing compared with
+anything. Three rules in `scripts/stamp-pages.mjs` now own it: the language node's
+`softwareVersion` from `limits.json`'s `runner_version`, its `downloadUrl` from the
+archive that version names, and the Windows setup as its own node whose version comes
+from `site-version.txt` because the setup is a different artifact built at a different
+time. The setup used to be described by the same node as the language, so one field had
+to lie about one of them.
+
+| branch | proves | green run | red run | date |
+| --- | --- | --- | --- | --- |
+| structured data | the version and download link a machine reads come from the record, not from the page | yes, `stamp-pages.mjs` wrote 1.3.34 and `/download/avelrik-1.3.34.tar.gz`, setup node stayed 1.3.20 with its `.exe` | yes, `softwareVersion` set back to 1.3.20 by hand on the language node: the next run printed `stamped 1 page(s)` and rewrote it to 1.3.34 | 2026-12-10 |
+
+The first attempt at these rules silently stamped nothing: `limits` in the script is the
+`.limits` object from `limits.json`, not the file, so `limits.runner_version` was
+undefined, the two rules were dropped by their own guard, and the run printed
+`nothing to stamp` as though the pages were already right. A rule that never matches is
+invisible unless something counts its hits; `--report` lists every rule with its hit
+count, which is how this one was found in a minute instead of at the next release.

@@ -44,7 +44,7 @@
 <p><code>film_seed(f, i)</code> and <code>film_seed2(f, i, k)</code> give the frame a number derived from its index, so a random element can be the same on every run: re-rendering frame 40 gives frame 40 and not something new. Two streams are there because one seed for the whole frame makes every random choice in a frame move together.</p>
 
 <h2>The loop</h2>
-<p>This is the whole program, run here on the 1.3.33 compiler. It builds the plinth, column and dome from <a href="/docs/3d.html">3D methods</a>, then moves the camera from a wide shot to a close one over two seconds.</p>
+<p>This is the whole program, run here on the 1.3.34 compiler. It builds the plinth, column and dome from <a href="/docs/3d.html">3D methods</a>, then moves the camera from a wide shot to a close one over two seconds.</p>
 <pre><code>use model
 use film
 
@@ -114,7 +114,7 @@ bytes: 19806</code></pre>
 <p>The four pieces are not a limitation of the language: rendering 405 frames at that size takes about four minutes on two cores, and the script takes a frame range so a slow machine can do it in runs. The frames are plain PNGs in a folder between the runs, which is why <code>film_count</code> and <code>film_clean</code> exist.</p>
 
 <h2>Reference</h2>
-<p>Every function in the film module, in the order it is defined, taken from <code>lib/film.avk</code> in the 1.3.33 tree on 10 December 2026. It is not typed in:</p>
+<p>Every function in the film module, in the order it is defined, taken from <code>lib/film.avk</code> in the 1.3.34 tree on 10 December 2026 (that file is byte-identical in 1.3.33 and 1.3.34). It is not typed in:</p>
 <pre class="raw"><code>struct Film { dir, name, w, h, fps, frames, written }
 struct Shot { eye: V3, target: V3, fov: float }
 fn film_new(dir: str, name: str, w: int, h: int, fps: int, frames: int) -&gt; Film
