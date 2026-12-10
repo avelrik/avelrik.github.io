@@ -1,4 +1,16 @@
+# What has actually run in production at https://avelrik-run.vercel.app, oldest first.
+# The date is the day the bundle went to production. A line without a hash predates the
+# hash columns: it is not back-filled from memory or from a message, because a hash
+# written confidently and wrongly is worse than a hash that is absent.
+#
+# A bundle that was built and never deployed does not belong in this file. 1.3.36 also
+# produced 31bbc5e2, a trace variant, which never ran in production and is not listed.
+#
+# date        url                               project     version      bundle                                  bytes    sha256
 2026-12-09  https://avelrik-run.vercel.app  avelrik  1.3.19
 2026-12-09  https://avelrik-run.vercel.app  avelrik  1.3.20
 2026-12-10  https://avelrik-run.vercel.app  avelrik  1.3.33
 2026-12-10  https://avelrik-run.vercel.app  avelrik  1.3.34
+2026-12-10  https://avelrik-run.vercel.app  avelrik  1.3.36  avelrik-run-1.3.36-9d34aff3.cjs  3272984  9d34aff38594a23906b6c65bad1d6f6aa30b871cace93c30074546b060167817
+2026-12-10  https://avelrik-run.vercel.app  avelrik  1.3.37  avelrik-run-1.3.37-63b00300.cjs  3275702  63b00300d5ea52d978dcb3f74ebcb5ecee9e9322bbe590e16309dfe0be5a6761
+2026-12-10  https://avelrik-run.vercel.app  avelrik  1.3.37+svc1  avelrik-run-1.3.37+svc1-b387c1e4.cjs  3277772  b387c1e4bf4b1a347fd3151c4b072fccf7111d81d935800fd58d34c0641c0bc5
