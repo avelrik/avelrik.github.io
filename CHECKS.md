@@ -446,3 +446,36 @@ Four rules, so the watch reports what it knows rather than what it hopes.
   `test_runs_today`. An id with that prefix is our own proof that the counter moves. It is never
   a stranger, and a stranger's id, user-agent and country are reported verbatim beside it so the
   two can never be confused again.
+
+## A hand-written fact next to a file that moves is already wrong
+
+The download page states the source archive's name, byte count and SHA-256 in one sentence.
+It was typed by hand, so at the 1.3.36 release it still read `avelrik-1.3.34.tar.gz`,
+`3380703 bytes`, `631d6863...` while the archive sitting beside it in `download/` was
+`avelrik-1.3.36.tar.gz`, 3,426,041 bytes, `b7686147...`. Nothing failed: the claim check asked
+whether those numbers were the size and hash of *an* archive the site serves, and they were -
+of the previous one. That is the same blind spot as the setup sizes, one release later.
+
+The fix is the one that works for every fact of this shape: the sentence is stamped from the
+file, not written. `scripts/stamp-pages.mjs` reads the archive's own name, `statSync` size and
+`sha256` and writes them into the page, so the sentence cannot describe a file other than the
+one it links. install.html's proof sentence, "all 469 files of the 1.3.36 archive ... were
+compared with the copy inside the setup", is counted out of the tarball by a small tar reader
+in the same script, for the same reason: a typed count goes stale at the next release.
+
+Both were proved by planting a wrong value. Setting the file count to 123 and running the
+stamper put 469 back, and it printed the before and after lines. A stamp that has never
+corrected anything is a stamp nobody has seen work.
+
+## A gate's exit code is not the exit code of `tail`
+
+`sh scripts/prepublish.sh | tail -6` reports the status of `tail`, which is 0 whenever the
+output ends. On the 1.3.36 release that nearly turned a failing gate into a passing one: the
+claims check had failed on a stale version and a stale archive sentence, and the pipeline
+printed the failure text while `$?` read 0. The failure was only caught because the log was
+read line by line.
+
+The gate now runs as `sh scripts/prepublish.sh > log 2>&1; echo "exit=$?"`, and every
+release reads that number before pushing. The general form: a check that reports the status of
+the last command in a pipeline is reporting on the wrong program, and a guard that fails open
+is worse than no guard, because it is believed.
