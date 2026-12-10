@@ -555,3 +555,31 @@ missing tree and the 1.3.37 tree both stop with exit 2 and both hashes printed.
 The earlier cut keeps its program (`built-with/film3d.txt`), its score (`media/promo/score.avk`) and
 its file, all still served. Its rebuild was run and checked byte for byte on 10 December 2026; the
 script here now rebuilds the silent cut, and `docs/3d-film.html` says which cut each one is.
+
+## 10 December 2026: the site moved to 1.3.40, and three checks were reading the runner's version
+
+`download.html` carried two sentences that 1.3.40 made false: "the setup installs 1.3.34, the same
+compiler the runner serves and the same tree the archive carries" and "The source archive above is
+1.3.34". The setup now installs 1.3.40 from the 1.3.40 archive, so the first became "the setup
+installs 1.3.40 from this archive" with the sentence about the runner kept separate: the runner the
+playground posts to is its own deploy and is on 1.3.37, so a program run there runs on that compiler.
+`1.3.34` and `1.3.37` are both true somewhere on the site and neither is true of the download on this
+page; that is why the sentence names each artifact separately instead of tying them together.
+
+The reason those sentences were wrong is worth keeping: `scripts/stamp-pages.mjs`,
+`scripts/prepublish.sh` and `scripts/check-setup-payload.sh` all took
+`limits.json`'s `runner_version` as "the version this site publishes". That is the same number only
+while the runner and the site are on the same release. The archive link, the archive's byte count and
+file count, the builtins source check and the setup payload check now read `site-version.txt`. Before
+that, the setup gate proved 1.3.37's setup against 1.3.37's archive while the page offered 1.3.40's,
+and it passed: a gate that checks a pair nobody is looking at is the failure mode this file exists
+for.
+
+`scripts/check-claims.mjs` gained declared exceptions for versions the pages name about something
+other than the current release: `download.html` 1.3.7, 1.3.8, 1.3.9 and 1.3.37, and `index.html`
+1.2.0 and 1.3.37. Each carries its reason in the map. `index.html`'s structured data keeps the
+runner's version because that is what a caller of the playground gets; the archive link beside it
+names 1.3.40.
+
+`download/avelrik-1.3.37.tar.gz` stays served and no page links it; it is declared in
+`SERVED_UNLINKED_ARCHIVES` with that reason.
