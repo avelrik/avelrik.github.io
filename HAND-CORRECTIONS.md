@@ -380,3 +380,16 @@ No guard rejects the file: the check in check-version.sh that refuses a served c
 owner's call to reverse it. The page says what is true without it: the rebuild needs one file that is
 not in the tree, that file's hash is named, and the film is pinned to it, so a rebuild against the
 current release produces a different film (1191 differing lines between the two libraries).
+
+## The pattern behind those three, written down once
+
+Three things went wrong here in one night and none of them announced itself: a megapixel figure that
+came from a different program, a stamping rule that never matched so pages kept the last release's
+numbers, and an API host that had never existed since the day the page naming it was written. Each one
+looked right where it was. The page rendered, the script exited 0, the link looked like a link.
+
+All three fell out of going outside the page and asking the thing itself: running the program on the
+runner, reading the bytes off the URL, fetching the link. So the rule is not "check your work". It is
+that a page cannot be its own evidence. Whatever a page claims about a file, an endpoint or a program,
+ask that file, that endpoint or that program, and write down what it answered somewhere a reader can
+repeat.
