@@ -536,7 +536,7 @@ POST, when the client can:
 POST /run with {"code": "<program>"} answers the same JSON as GET without &format.
 POST /save with the same body answers id, url, png_url.
 
-Limits, measured on the 1.3.20 runner on 10 December 2026 and recorded at
+Limits, measured on the 1.3.33 runner on 10 December 2026 and recorded at
 https://avelrik.github.io/limits.json: 64 KB of source, 30 seconds of running, 64 KB of
 printed output, 1024 MB of memory, a canvas of at most 2,000,000 pixels and no side over
 1600 (1414 by 1414 is the largest square that fits), a 256 KB request body. A picture
@@ -544,12 +544,7 @@ the program makes comes back inline, and a run can write files and gets them bac
 400-frame film returned 400 files, and no ceiling on either was found up to that. 30 POST and 120 GET a minute per IP address, 240 a
 minute per instance.
 
-Memory is the ceiling a drawing program meets. A run gets 1024 MB; a 1350-square frame
-is 5.5 MB of pixels before anything is drawn into it. The run that drew two of those and
-eight 176-square frames ended with ok:false and "out of memory: the program asked for
-more than 1024 MB" and no printed output. Measured on 10 December 2026: a list of 33,000,000 integers finished, 34,000,000 died with that message. Files the program had already written are still
-returned, so a program that writes a file and then draws keeps the file. On a machine
-there is no such ceiling; this one belongs to the service.
+Memory is the ceiling a drawing program meets, and it is the service's rather than the language's. A run here gets 1024 MB; a 1350-square frame is 5.5 MB of pixels before anything is drawn into it. The run that drew two of those and eight 176-square frames ended with ok:false and "program.avk: runtime error at line 4: out of memory: the program asked for more than 1024 MB" and no printed output. Re-measured on 10 December 2026 against the 1.3.33 runner: a list of 33,000,000 integers finished, 34,000,000 died with that message. Files the program had already written are still returned, so a program that writes a file and then draws keeps the file. The language itself declares no memory ceiling: the released bundle ran 20,000,000 integers and was killed by the kernel with no message at 200,000,000. The source cap and the canvas cap are the service's too - the released bundle accepted a 65,537-byte program and a 1600 by 1251 canvas.
 
 Rules that save a failed run: faces count from 1. save_frame returns the first picture
 the program saved, and a drawing comes back as an image either way.

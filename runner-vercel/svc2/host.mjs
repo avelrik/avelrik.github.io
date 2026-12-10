@@ -121,6 +121,67 @@ async function instantiateBytes(bytes, opts = {}) {
     map_del_s(m, k) { maps.get(m).delete(str(k)); },
     map_del_i(m, k) { maps.get(m).delete(k); },
     map_len(m) { return maps.get(m).size; },
+    arr_insert(p, i, bits) {
+      const idx = Number(i);
+      const d0 = dv();
+      const len = d0.getInt32(p, true), cap = d0.getInt32(p + 4, true);
+      let base = d0.getInt32(p + 8, true);
+      if (idx < 0 || idx > len) throw new Error('index ' + idx + ' out of range (length ' + len + ')');
+      if (len >= cap) {
+        const nc = cap ? cap * 2 : 4;
+        const np = alloc(8 * nc);
+        const nd = dv();
+        new Uint8Array(nd.buffer).copyWithin(np, base, base + 8 * len);
+        nd.setInt32(p + 4, nc, true);
+        nd.setInt32(p + 8, np, true);
+        base = np;
+      }
+      const d = dv();
+      new Uint8Array(d.buffer).copyWithin(base + 8 * (idx + 1), base + 8 * idx, base + 8 * len);
+      d.setBigInt64(base + 8 * idx, BigInt.asIntN(64, bits), true);
+      d.setInt32(p, len + 1, true);
+    },
+    arr_remove(p, i) {
+      const idx = Number(i);
+      const d0 = dv();
+      const len = d0.getInt32(p, true), base = d0.getInt32(p + 8, true);
+      if (idx < 0 || idx >= len) throw new Error('index ' + idx + ' out of range (length ' + len + ')');
+      const v = d0.getBigInt64(base + 8 * idx, true);
+      new Uint8Array(d0.buffer).copyWithin(base + 8 * idx, base + 8 * (idx + 1), base + 8 * len);
+      const d = dv();
+      d.setInt32(p, len - 1, true);
+      d.setBigInt64(base + 8 * (len - 1), 0n, true);
+      return v;
+    },
+    arr_sort_i(p) {
+      const d = dv();
+      const len = d.getInt32(p, true), base = d.getInt32(p + 8, true);
+      if (len < 2) return;
+      const vals = [];
+      for (let i = 0; i < len; i++) vals.push(d.getBigInt64(base + 8 * i, true));
+      vals.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+      const dd = dv();
+      for (let i = 0; i < len; i++) dd.setBigInt64(base + 8 * i, vals[i], true);
+    },
+    arr_sort_s(p) {
+      const d = dv();
+      const len = d.getInt32(p, true), base = d.getInt32(p + 8, true);
+      if (len < 2) return;
+      const ptrs = [];
+      for (let i = 0; i < len; i++) ptrs.push(d.getInt32(base + 8 * i, true));
+      const cmp = (x, y) => {
+        const m = u8(), dd = dv();
+        const lx = dd.getInt32(x, true), ly = dd.getInt32(y, true);
+        const n = lx < ly ? lx : ly;
+        for (let i = 0; i < n; i++) { const a = m[x + 4 + i], b = m[y + 4 + i]; if (a !== b) return a < b ? -1 : 1; }
+        return lx < ly ? -1 : lx > ly ? 1 : 0;
+      };
+      ptrs.sort(cmp);
+      const dd = dv();
+      for (let i = 0; i < len; i++) dd.setInt32(base + 8 * i, ptrs[i], true);
+    },
+    map_get_or_i(m, k, d) { const mm = maps.get(m); return mm.has(k) ? mm.get(k) : d; },
+    map_get_or_s(m, k, d) { const mm = maps.get(m), key = str(k); return mm.has(key) ? mm.get(key) : d; },
     map_keys_s(m) { const ks = [...maps.get(m).keys()].map(put); return arrayOf(ks, (d, at, p) => d.setInt32(at, p, true)); },
     map_keys_i(m) { const ks = [...maps.get(m).keys()]; return arrayOf(ks, (d, at, n) => d.setBigInt64(at, n, true)); },
     arr_push(p, bits) {
@@ -176,6 +237,37 @@ async function instantiateBytes(bytes, opts = {}) {
     // allocation can grow memory, and growing detaches the DataView the array
     // writer holds, which is the bug this comment exists to stop coming back
     split: (p, sp) => { const sep = str(sp); const src = str(p); const parts = sep === '' ? [src] : src.split(sep); const hs = parts.map(put); return arrayOf(hs, (d, at, h) => d.setInt32(at, h, true)); },
+    // str_join joins an [str] with a separator; the typed variants format each
+    // element the way str() spells it, so one number cannot have two spellings.
+    str_join: (h, sp) => {
+      const d = dv();
+      const len = d.getInt32(h, true);
+      const base = d.getInt32(h + 8, true);
+      const parts = [];
+      for (let i = 0; i < len; i++) parts.push(str(Number(d.getBigInt64(base + 8 * i, true))));
+      return put(parts.join(str(sp)));
+    },
+    str_join_i: (h, sp) => {
+      const d = dv();
+      const len = d.getInt32(h, true), base = d.getInt32(h + 8, true);
+      const parts = [];
+      for (let i = 0; i < len; i++) parts.push(String(d.getBigInt64(base + 8 * i, true)));
+      return put(parts.join(str(sp)));
+    },
+    str_join_f: (h, sp) => {
+      const d = dv();
+      const len = d.getInt32(h, true), base = d.getInt32(h + 8, true);
+      const parts = [];
+      for (let i = 0; i < len; i++) parts.push(fmtNum(d.getFloat64(base + 8 * i, true), 6));
+      return put(parts.join(str(sp)));
+    },
+    str_join_b: (h, sp) => {
+      const d = dv();
+      const len = d.getInt32(h, true), base = d.getInt32(h + 8, true);
+      const parts = [];
+      for (let i = 0; i < len; i++) parts.push(d.getBigInt64(base + 8 * i, true) !== 0n ? 'true' : 'false');
+      return put(parts.join(str(sp)));
+    },
     parse_i: (p) => { const n = parseInt(str(p).trim().slice(0, 63), 10); return BigInt(Number.isFinite(n) ? n : 0); },
     parse_f: (p) => { const v = parseFloat(str(p).trim().slice(0, 63)); return Number.isFinite(v) ? v : 0; },
     strcmp: (a, b) => { const x = str(a), y = str(b); return x < y ? -1 : x > y ? 1 : 0; },

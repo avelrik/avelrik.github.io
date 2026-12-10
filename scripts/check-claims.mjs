@@ -53,6 +53,9 @@ for (const page of pages) {
 // stale number on a page that is otherwise allowed still fails.
 const HISTORICAL = { "changelog.html": "every version it lists" };
 const ALLOWED = {
+  "api.html": {
+    "1.3.33": "the runner version, which is ahead of the installer this site still serves at 1.3.20",
+  },
   "download.html": {
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",

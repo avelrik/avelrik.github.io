@@ -462,3 +462,14 @@ compiler was there to check against, and every failure exited 2 whenever any oth
 unable to run. Fixed, and each verdict now proved by breaking it: a page's count changed exits 1 even
 with no tree, an artifact without lib/models reports not run, and a moved-away published program
 reports not run instead of vanishing from the output.
+
+## 2026-12-10, 1.3.33 re-stamp
+- api.html and for-ai.txt: the memory paragraph rewritten by hand. The OOM sentence is the
+  service's, not the language's, and the page now says so and gives the language's own
+  behaviour (no ceiling; killed without a message at 200,000,000 integers). The source cap
+  and the canvas cap are labelled as the service's too: the released bundle accepted a
+  65,537-byte program and a 1600 by 1251 canvas.
+- check-claims.mjs: api.html now declares 1.3.33 as an allowed version, with the reason -
+  the runner is 1.3.33 while the installer this site serves is still 1.3.20.
+- limits.json: runner_version 1.3.33, re-measured on 10 December 2026, every limit now
+  carries produced_by (service or language) because two producers answer these requests.

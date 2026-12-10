@@ -1,98 +1,111 @@
 {
-  "runner": "https://avelrik-run.vercel.app",
-  "runner_version": "1.3.20",
-  "measured_at": "2026-12-10",
-  "method": "Every limit here was probed against the production runner, one request or program on each side of it, and both sides are recorded. A limit is a bracket: the largest value that was accepted and the smallest that was refused. The program used is named with each one. Nothing here is copied from /health; where a figure could not be measured it is marked so rather than filled in.",
-  "limits": {
-    "source_bytes": {
-      "value": 65536,
-      "kind": "measured",
-      "accepted": 65536,
-      "refused": 65537,
-      "refusal": "the program is 65537 bytes; the limit is 65536 bytes of source",
-      "probe": "a one-line program padded with a comment to the exact byte count"
-    },
-    "run_ms": {
-      "value": 30000,
-      "kind": "measured",
-      "refusal": "time limit reached: the program was still running after 30000 ms, so it was stopped",
-      "probe": "var i: int = 0 while i < 1000000000000 { i = i + 1 }"
-    },
-    "stdout_bytes": {
-      "value": 65536,
-      "kind": "measured",
-      "refusal": "output over the limit: at most 65536 bytes of printed text",
-      "probe": "print of a string built by doubling to 65536 characters, which with print's newline is 65537 bytes"
-    },
-    "memory_mb": {
-      "value": 1024,
-      "kind": "measured",
-      "survived_ints": 33000000,
-      "died_ints": 34000000,
-      "refusal": "out of memory: the program asked for more than 1024 MB What that means here: the budget is 1024 MB for the whole run, geometry included, and a frame costs more the more is in it.",
-      "probe": "var a: [int] = [] var i: int = 0 while i < N { push(a, i) i = i + 1 } print(len(a))"
-    },
-    "canvas_pixels": {
-      "value": 2000000,
-      "kind": "measured",
-      "accepted_square": 1414,
-      "refused_square": 1415,
-      "refused_square_pixels": 2002225,
-      "refused_1600": true,
-      "refusal": "canvas 1415x1415 is over the limit: at most 1600x1600 and 2000000 pixels",
-      "probe": "canvas(N, N) then a fill and a rect",
-      "accepted": {
-        "shape": "1600x1250",
-        "pixels": 2000000
-      },
-      "refused": {
-        "shape": "1600x1251",
-        "pixels": 2001600
-      },
-      "note": "inclusive at exactly 2,000,000 pixels: 1600 by 1250 was accepted and 1600 by 1251 refused"
-    },
-    "canvas_side": {
-      "value": 1600,
-      "kind": "measured",
-      "note": "a side cap as well as a pixel cap, both measured: 2000 by 1000 is exactly 2,000,000 pixels and is refused, and so is 100 by 20000, so no side may exceed 1600",
-      "accepted": "1600x1250",
-      "refused": [
-        "2000x1000",
-        "100x20000"
-      ]
-    },
-    "body_bytes": {
-      "value": 262144,
-      "kind": "measured",
-      "refused": 262145,
-      "refusal": "the request body is over 262144 bytes",
-      "note": "262,145 bytes was refused; a body of exactly 262,144 was not probed, because the source cap binds first on a program that large"
-    },
-    "files_observed": {
-      "value": 400,
-      "kind": "measured",
-      "note": "at least 400 frames and files are accepted: a 121-frame film returned 121 files and a 400-frame film returned 400. No ceiling was found up to 400, so the pages state that and not a cap."
-    },
-    "image_observed": {
-      "value": 2564320,
-      "kind": "measured",
-      "note": "bytes of base64 for a noisy 1414 by 1414 canvas; the image cap itself was never reached, so no image ceiling is stated"
-    },
-    "image_bytes": {
-      "value": null,
-      "kind": "not measured"
-    },
-    "file_bytes": {
-      "value": null,
-      "kind": "not measured"
-    }
+ "runner": "https://avelrik-run.vercel.app",
+ "runner_version": "1.3.33",
+ "measured_at": "2026-12-10",
+ "method": "Every limit here was probed against the production runner, one request or program on each side of it, and both sides are recorded. A limit is a bracket: the largest value that was accepted and the smallest that was refused. The program used is named with each one. Nothing here is copied from /health; where a figure could not be measured it is marked so rather than filled in.",
+ "limits": {
+  "source_bytes": {
+   "value": 65536,
+   "kind": "measured",
+   "accepted": 65536,
+   "refused": 65537,
+   "refusal": "the program is 65537 bytes; the limit is 65536 bytes of source",
+   "probe": "a one-line program padded with a comment to the exact byte count",
+   "produced_by": "service",
+   "language_measurement": "the shipped 1.3.33 bundle accepted a 65,537-byte program and printed its output, so this cap is the service's, not the compiler's",
+   "refusal_http": "HTTP 400, no program.avk prefix: the service answers before a program is ever compiled"
   },
-  "failures": {
-    "http_500_without_json": {
-      "seen": 1,
-      "at": "a list of 24,000,000 integers, 10 December 2026",
-      "body": "A server error has occurred FUNCTION_INVOCATION_FAILED (no JSON)",
-      "note": "the identical probe repeated a minute later succeeded, so the runner can crash instead of refusing cleanly. This is why the pages do not promise a clean error for every failure."
-    }
+  "run_ms": {
+   "value": 30000,
+   "kind": "measured",
+   "refusal": "time limit reached: the program was still running after 30000 ms, so it was stopped",
+   "probe": "var i: int = 0 while i < 1000000000000 { i = i + 1 }",
+   "produced_by": "service"
+  },
+  "stdout_bytes": {
+   "value": 65536,
+   "kind": "measured",
+   "refusal": "output over the limit: at most 65536 bytes of printed text",
+   "probe": "print of a string built by doubling to 65536 characters, which with print's newline is 65537 bytes",
+   "produced_by": "service"
+  },
+  "memory_mb": {
+   "value": 1024,
+   "kind": "measured",
+   "survived_ints": 33000000,
+   "died_ints": 34000000,
+   "refusal": "program.avk: runtime error at line 4: out of memory: the program asked for more than 1024 MB What that means here: the budget is 1024 MB for the whole run, geometry included, and a frame costs more the more is in it. On this runner a bare clear fits at every canvas size allowed, and one full paint of the horse at 1350 fits, but a twelve-frame set of big previews does not. Paint fewer or smaller frames, or send less geometry.",
+   "probe": "var a: [int] = [] var i: int = 0 while i < N { push(a, i) i = i + 1 } print(len(a))",
+   "produced_by": "service",
+   "language_ceiling": "none. The shipped 1.3.33 bundle declares no memory ceiling: 20,000,000 integers in a list completes and prints its count, and 200,000,000 integers is killed by the kernel with no message on either stream (exit 137). So the 1024 MB above is the service's limit, enforced before the allocation, and a program on a machine that exhausts it dies without a word.",
+   "measured_through": "the shipped 1.3.33 bundle, each probe in its own child process"
+  },
+  "canvas_pixels": {
+   "value": 2000000,
+   "kind": "measured",
+   "accepted_square": 1414,
+   "refused_square": 1415,
+   "refused_square_pixels": 2002225,
+   "refused_1600": true,
+   "refusal": "canvas 1415x1415 is over the limit: at most 1600x1600 and 2000000 pixels",
+   "probe": "canvas(N, N) then a fill and a rect",
+   "accepted": {
+    "shape": "1600x1250",
+    "pixels": 2000000
+   },
+   "refused": {
+    "shape": "1600x1251",
+    "pixels": 2001600
+   },
+   "note": "inclusive at exactly 2,000,000 pixels: 1600 by 1250 was accepted and 1600 by 1251 refused",
+   "produced_by": "service",
+   "language_measurement": "the shipped 1.3.33 bundle accepted canvas(1600, 1251) with no error, so this cap is the service's too"
+  },
+  "canvas_side": {
+   "value": 1600,
+   "kind": "measured",
+   "note": "a side cap as well as a pixel cap, both measured: 2000 by 1000 is exactly 2,000,000 pixels and is refused, and so is 100 by 20000, so no side may exceed 1600",
+   "accepted": "1600x1250",
+   "refused": [
+    "2000x1000",
+    "100x20000"
+   ],
+   "produced_by": "service"
+  },
+  "body_bytes": {
+   "value": 262144,
+   "kind": "measured",
+   "refused": 262145,
+   "refusal": "the request body is over 262144 bytes",
+   "note": "262,145 bytes was refused; a body of exactly 262,144 was not probed, because the source cap binds first on a program that large",
+   "produced_by": "service"
+  },
+  "files_observed": {
+   "value": 400,
+   "kind": "measured",
+   "note": "at least 400 frames and files are accepted: a 121-frame film returned 121 files and a 400-frame film returned 400. No ceiling was found up to 400, so the pages state that and not a cap."
+  },
+  "image_observed": {
+   "value": 2564320,
+   "kind": "measured",
+   "note": "bytes of base64 for a noisy 1414 by 1414 canvas; the image cap itself was never reached, so no image ceiling is stated"
+  },
+  "image_bytes": {
+   "value": null,
+   "kind": "not measured"
+  },
+  "file_bytes": {
+   "value": null,
+   "kind": "not measured"
   }
+ },
+ "failures": {
+  "http_500_without_json": {
+   "seen": 1,
+   "at": "a list of 24,000,000 integers, 10 December 2026",
+   "body": "A server error has occurred FUNCTION_INVOCATION_FAILED (no JSON)",
+   "note": "the identical probe repeated a minute later succeeded, so the runner can crash instead of refusing cleanly. This is why the pages do not promise a clean error for every failure."
+  }
+ },
+ "producers": "Two producers answer these requests and they do not always say the same thing, so every limit below says which one enforces it. 'service' means the run service at https://avelrik-run.vercel.app, whose own host enforces it and whose error the page may quote. 'language' means the shipped 1.3.33 bundle itself, measured by running the same program through it locally with no service in the way."
 }

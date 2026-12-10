@@ -95,12 +95,21 @@ function wabt() { if (!wabtReady) wabtReady = wabtPkg(); return wabtReady; }
 
 // a compile error already names its line ("line 2: ..."); anything else keeps
 // whatever the compiler said, and the line is pulled out when there is one
+// The CLI prefixes a compile or runtime error with the file it came from, and a
+// bare "line 1: unknown name 'nope'" says nothing about what it belongs to. The
+// release's own runner supplies the name a playground has, program.avk, and the
+// rule is the release's: a message that already names an .avk file keeps its own
+// name, anything else gets program.avk in front. This mirrors it so the service
+// and the release say the same thing about the same failure.
+const PROGRAM = "program.avk";
+const namedProgram = (m) => /\.avk\b/.test(m) ? m : PROGRAM + ": " + m;
+
 function tidy(e) {
   const m = e && e.message ? String(e.message) : String(e);
-  if (/^line \d+:/.test(m)) return m;
+  if (/^line \d+:/.test(m)) return namedProgram(m);
   if (/^[A-Za-z0-9_]+\.avk: line \d+:/.test(m)) return m;
   const lm = /\bline (\d+)\b/.exec(m);
-  return lm ? "line " + lm[1] + ": " + m : m;
+  return namedProgram(lm ? "line " + lm[1] + ": " + m : m);
 }
 
 function pngSize(bytes) {
@@ -160,7 +169,7 @@ async function run(code, maxMs) {
     drawMs = Date.now() - tDraw;
   } catch (e) {
     if (e && typeof e.exitCode === "number") exitCode = e.exitCode;
-    else error = trapMessage(inst, e);
+    else error = namedProgram(trapMessage(inst, e));
   }
   if (exitCode !== null && !error) error = exitCode === 0 ? null : "the program exited with code " + exitCode;
 
