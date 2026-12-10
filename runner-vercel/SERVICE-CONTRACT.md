@@ -90,7 +90,11 @@ Body `{"code":"print(nope)"}`:
 ```
 {"ok":false,"image":null,"stdout":"","error":"line 1: unknown name 'nope'","width":0,"height":0,"compile_ms":0}
 ```
-Two things to carry forward. A compile failure is a 200. And the error carries the line
+Two things to carry forward. A compile failure is a 200, which is wrong and is
+asserted anyway: `acceptance.mjs` requires the status to be exactly 200 *and* the body
+to say `ok:false`, so that the day someone turns it into a 4xx the check fails and the
+contract is updated on purpose instead of being absorbed. A compile failure should be
+an error code; this records what it is. And the error carries the line
 but not the program name, which is what 1.3.30 changes: the 1.3.30 bundle alone
 produces `program.avk: line 1: unknown name 'nope'`. So after a swap the accepted
 string is name and line in one string, and this live answer is the before-picture.

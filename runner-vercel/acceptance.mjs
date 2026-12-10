@@ -59,6 +59,15 @@ async function checkCompileError() {
   } catch (e) { return record("compile error carries name and line", "NOT RUN", "request failed: " + e.message); }
   const body = json(r.text);
   if (!body) return record("compile error carries name and line", "FAIL", "body is not JSON: " + r.text.slice(0, 120));
+  // The status is asserted as part of the contract, not because 200 is right. A
+  // compile failure should be a 4xx one day; until it is, this pins the current
+  // behaviour so that a change to it is noticed rather than silently absorbed by
+  // checks that only read the body. When it does change, change this line and the
+  // note in SERVICE-CONTRACT.md in the same commit.
+  if (r.status !== 200) {
+    return record("compile error carries name and line", "FAIL",
+      `status ${r.status}; this service answers 200 for a compile failure, so either the status changed or something upstream is failing. Body was ${r.text.slice(0, 160)}`);
+  }
   if (body.ok !== false) return record("compile error carries name and line", "FAIL", `ok is ${JSON.stringify(body.ok)}, expected false; a program that does not compile must not report success`);
   const err = String(body.error || "");
   const hasName = /program\.avk/.test(err);
