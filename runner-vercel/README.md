@@ -73,3 +73,25 @@ name a Vercel Blob store, which is where saved programs and the download counter
 live. Their values are in the Vercel project settings and deliberately not here.
 No `AVELRIK_*` variable is set: the defaults in `api/index.js` are the live
 configuration.
+
+## The git connection, and the setting that keeps production safe
+
+Not yet connected, as of 10 December 2026. The Vercel API refuses the link with
+"To link a GitHub repository, you need to install the GitHub integration first", so the
+Vercel GitHub App has to be installed on the account that owns the repository before any
+link can exist. That install grants Vercel access to the repositories, so it is the
+owner's decision, not a step to click through on the way past.
+
+When it is connected, the production branch must NOT be `main`. The site repository is
+pushed to constantly, `svc2/build.sh` cannot run on a Vercel builder yet (it needs a
+`compiler-core-<version>.js` that is not in the repo, an esbuild that is not installed,
+and it writes its output to a `/tmp` path that exists only on one sandbox), and
+`api/run.cjs` is deliberately not in git. A git deploy of `main` would therefore publish
+a function that requires a file that is not there, and every request would answer 500.
+
+So: production branch = `vercel-no-deploy`, a name nothing pushes to, which means the
+link exists and the history is in the repo while deploys stay CLI uploads. What would
+break if someone changed it: the next push to `main` would deploy a runner with no
+bundle to production, and the service would answer 500 until the previous deployment was
+promoted back. Change it only after a build has produced `api/run.cjs` on a builder and
+the acceptance set has passed against a preview.
