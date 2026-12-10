@@ -1,9 +1,10 @@
 # Checks in this tree
 
-Two programs assert anything here: `check-version.sh` (footers, release links, the
+Three programs assert anything here: `check-version.sh` (footers, release links, the
 stamped filenames and sizes, the published bytes, the release record, and that no
-archive and no compiler file are published) and `scripts/check-docs.mjs` (the three
-lists of built-ins). `scripts/stamp-pages.mjs` does not assert: it writes the
+archive and no compiler file are published), `scripts/check-docs.mjs` (the three
+lists of built-ins) and `scripts/check-examples.mjs` (the output quoted on
+/examples.html against what the runner returns for those files). `scripts/stamp-pages.mjs` does not assert: it writes the
 version and the release's filenames into the pages, and its `--check` mode is what
 check-version.sh runs. Everything else is a page script or the built compiler.
 
@@ -28,6 +29,10 @@ Run them from the repo root:
 ## check-version.sh
 
 Exit 0 everything matched, 1 something did not match, 2 the check could not run.
+Every failure is decided before any could-not-run, so a failed check never leaves as
+2 and never reads as inconclusive. A check that cannot run says so and names what was
+missing; it does not report a pass for a comparison that did not happen, and it does
+not report a failure about something nobody shipped.
 
 | branch | proves | green run | red run | date |
 | --- | --- | --- | --- | --- |
@@ -38,6 +43,11 @@ Exit 0 everything matched, 1 something did not match, 2 the check could not run.
 | built-in count check | the pages carry the count in builtins-facts.json | yes, 126 names in 134 rows | yes, one page's count changed, exits 1 | 2026-12-09 |
 | a page carries an archive name | nothing on the site offers a file the release does not serve | yes | yes, a .tgz name put back on index.html, exits 1 | 2026-12-09 |
 | the record names an archive | the record and the release agree on what is published | yes | yes, the 1.3.9 tarball columns filled back in, exits 1 | 2026-12-09 |
+| the output quoted on /examples.html | the page still prints what the runner returns for those three files | yes, 3 run links and the stated line total, on the served page | yes, four ways: a changed line in a block, a changed line total, a run link to a file that is not there (the runner answers 400), and a page with no run links at all (exit 2) | 2026-12-10 |
+| a failure exits 1 before any could-not-run | a failed check cannot leave as exit 2 and be waved through | yes | yes, a page's count changed with no language tree exits 1, not 2 | 2026-12-10 |
+| the built-in count's two halves | the pages against builtins-facts.json and those facts against the compiler are reported apart | yes, with the 1.3.20 tree both ran; with no tree the line says the facts were not checked against a compiler | yes, a page's count changed exits 1 | 2026-12-10 |
+| the model count with no lib/models | a check that cannot run reports not run, with the reason | yes, the 1.3.20 artifact ships no lib/models and the line says so | n/a, there is nothing to compare | 2026-12-10 |
+| the wasm check with the program gone | a missing published program is reported rather than silently skipped | yes, built-with/horse28pub.avk moved aside and the line appeared | n/a, it is a not-run verdict | 2026-12-10 |
 | compiler-bundle.js in the repo | the compiler is not served as a file | yes | yes, an empty compiler-bundle.js put back, exits 1 | 2026-12-09 |
 | a page names the compiler bundle | no page loads the compiler in the tab | yes | yes, the name added to playground.html, exits 1 | 2026-12-09 |
 | the record names a compiler bundle | the bundle asset stays withdrawn | yes | yes, the bundle columns filled back in, exits 1 | 2026-12-09 |

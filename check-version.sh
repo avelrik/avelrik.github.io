@@ -103,29 +103,57 @@ else
   echo "doc check NOT run: it compares the pages against the artifact's docs/SPEC.md"
 fi
 
+# Two halves, and they are reported apart because they answer different
+# questions: the pages against builtins-facts.json, and those facts against the
+# compiler that is supposed to have produced them. Only the second needs a tree.
+# It used to print one line, "passed for $v", whether or not the tree was there,
+# which is a pass for a comparison that never happened.
 countfail=0; countunrun=0
-countbad=0
+srcbad=0; pagebad=0
 if [ -n "$src" ]; then
-  node scripts/gen-builtins.mjs --verify-source "$src" > "$tmp/builtins.log" 2>&1 || countbad=$?
+  node scripts/gen-builtins.mjs --verify-source "$src" > "$tmp/builtins.log" 2>&1 || srcbad=$?
 fi
-node scripts/gen-builtins.mjs --check >> "$tmp/builtins.log" 2>&1 || countbad=$?
-case "$countbad" in
-  0) echo "built-in count check passed for $v" ;;
-  1) echo "built-in count check FAILED for $v"; sed 's/^/  /' "$tmp/builtins.log" | head -20; countfail=1 ;;
-  *) echo "built-in count check NOT run for $v (exit $countbad)"; countunrun=1 ;;
+node scripts/gen-builtins.mjs --check >> "$tmp/builtins.log" 2>&1 || pagebad=$?
+pages_verdict=""
+case "$pagebad" in
+  0) pages_verdict="the pages carry builtins-facts.json" ;;
+  1) echo "built-in count check FAILED for $v: a page disagrees with builtins-facts.json"
+     sed 's/^/  /' "$tmp/builtins.log" | head -20; countfail=1 ;;
+  *) echo "built-in count check NOT run for $v: gen-builtins --check exited $pagebad"
+     sed 's/^/  /' "$tmp/builtins.log" | head -10; countunrun=1 ;;
 esac
-
-shelffail=0; shelfunrun=0
 if [ -n "$src" ]; then
+  case "$srcbad" in
+    0) if [ -n "$pages_verdict" ]; then echo "built-in count check passed for $v: $pages_verdict, and those facts match $src src/compiler.js"; fi ;;
+    1) echo "built-in count check FAILED for $v: builtins-facts.json does not match $src src/compiler.js, so the pages' count is of an unknown compiler"
+       sed 's/^/  /' "$tmp/builtins.log" | head -20; countfail=1 ;;
+    *) echo "built-in count check NOT run for $v against the compiler: gen-builtins --verify-source exited $srcbad"
+       sed 's/^/  /' "$tmp/builtins.log" | head -10; countunrun=1 ;;
+  esac
+else
+  if [ -n "$pages_verdict" ]; then echo "built-in count check passed for $v for the pages only: $pages_verdict. The facts themselves were NOT checked against a compiler: no language tree"; fi
+  countunrun=1
+fi
+
+# The count is of the builders in the artifact's lib/models. A tree packaged
+# without that directory cannot answer the question, and gen-shelf exits 1 on the
+# missing file: that used to be reported as FAILED, which is a check crying wolf
+# about a directory nobody shipped. Look for the directory first and say so.
+shelffail=0; shelfunrun=0
+if [ -z "$src" ]; then
+  echo "model count check NOT run: it counts the builders in the artifact's lib/models"
+  shelfunrun=1
+elif [ ! -d "$src/lib/models" ]; then
+  echo "model count check NOT run for $v: the artifact has no lib/models directory, so there is nothing to count"
+  shelfunrun=1
+else
   shelfbad=0
   node scripts/gen-shelf.mjs "$src/lib/models" --check > "$tmp/shelf.log" 2>&1 || shelfbad=$?
   case "$shelfbad" in
     0) echo "model count check passed for $v" ;;
     1) echo "model count check FAILED for $v"; sed 's/^/  /' "$tmp/shelf.log" | head -20; shelffail=1 ;;
-    *) echo "model count check NOT run for $v (exit $shelfbad)"; shelfunrun=1 ;;
+    *) echo "model count check NOT run for $v: gen-shelf exited $shelfbad"; sed 's/^/  /' "$tmp/shelf.log" | head -10; shelfunrun=1 ;;
   esac
-else
-  echo "model count check NOT run: it counts the builders in the artifact's lib/models"
 fi
 
 bad=0
@@ -296,7 +324,10 @@ fi
 
 # The program the gate judges is the one the page publishes, not the first horse: when
 # the published file changes, this line changes with it.
-if [ -f built-with/horse28pub.avk ]; then
+if [ ! -f built-with/horse28pub.avk ]; then
+  echo "wasm instantiate check NOT run: built-with/horse28pub.avk is not in the repo, so there is no published program to instantiate"
+  wasmunrun=1
+else
   wasmout=$(node scripts/check-wasm-instantiate.mjs built-with/horse28pub.avk 2>&1)
   wasmbad=$?
   echo "$wasmout"
@@ -330,14 +361,21 @@ esac
 # to fall through and print the passing line over its own failure.
 if [ "$bad" = "1" ]; then echo "release check FAILED for $v"; exit 1; fi
 if [ "$neterr" = "1" ]; then echo "release check incomplete for $v: some bytes could not be fetched"; exit 2; fi
-echo "release check passed for $v: the setup and the app match the record and the pages, no archive is shipped, no compiler file is served"
-if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
+# This line used to say "release check passed for $v" and then exit 1 or 2 from the
+# verdicts below it, so the last thing a reader saw was a pass over its own
+# failure. It now names the half it is reporting.
+echo "byte check passed for $v: the setup and the app match the record and the pages, no archive is shipped, no compiler file is served"
+# Every failure is decided before any "could not run": a failed check that exits 2
+# is a failure a caller can read as inconclusive and wave through.
 if [ "${countfail:-0}" = "1" ]; then exit 1; fi
-if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${shelffail:-0}" = "1" ]; then exit 1; fi
-if [ "${wasmunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${wasmfail:-0}" = "1" ]; then exit 1; fi
-if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
-if [ "${exunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${exfail:-0}" = "1" ]; then exit 1; fi
+if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${wasmunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${exunrun:-0}" = "1" ]; then exit 2; fi
+echo "release check passed for $v: every check that could run matched, and none is reported as run that was not"
+exit 0

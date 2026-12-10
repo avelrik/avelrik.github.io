@@ -421,3 +421,27 @@ it" link on /examples.html and compares what the runner returns with the quoted 
 line total the page states in prose. It runs inside check-version.sh, so a release fails if the output
 on that page stops being true. Tested by breaking it on purpose four ways: a changed line in a block,
 a changed line total, a run link pointing at a file that is not there, and a page with no run links.
+
+## The rule, not the fixed line
+
+A pattern that matches "a version number" but not "a version number with a v" is measuring a subset
+and reporting clean. The check was not wrong about what it saw; it was wrong about what it was
+looking at, and it said "pass" for the part it never read. Three instances were reported from three
+different languages the same morning, all green: a version pattern that could not see a leading v, a
+test that only ran on the tables that had opted in, and a count that only looked at the top ring.
+
+So the rule is not "add the v". It is: when a pattern, a filter or a count decides that something is
+absent, write down the shapes the thing actually takes in this repo - prefix, suffix, case, encoding,
+which subset opted in - and plant one example of each shape to watch the check catch it. If the check's
+own description is broader than its pattern, the description is the lie.
+
+The same morning produced the verdict rule that belongs beside it: a check reports one of three things
+and never uses one for another. Matched. Did not match. Could not run, and then what was missing.
+"Failed" for something nobody shipped trains everyone to ignore the word; "passed" for a comparison
+that did not happen is a lie; and a failure that exits with the could-not-run code is a failure a
+caller can wave through. check-version.sh had all three shapes in it - the model count called a
+missing lib/models a failure, the built-in count printed one "passed for 1.3.20" whether or not a
+compiler was there to check against, and every failure exited 2 whenever any other check had been
+unable to run. Fixed, and each verdict now proved by breaking it: a page's count changed exits 1 even
+with no tree, an artifact without lib/models reports not run, and a moved-away published program
+reports not run instead of vanishing from the output.
