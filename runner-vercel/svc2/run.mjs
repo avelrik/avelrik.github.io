@@ -1403,6 +1403,32 @@ export async function handler(event) {
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const query = url.searchParams;
 
+// A health check that reports the version it loaded cannot see the failure that
+// actually happens: a host missing one import answers 200 with the right version
+// and then fails on the first program that needs it. On 10 December that shape
+// cost three deploys - /health green, every real run broken. So plain /health
+// runs a two-line drawing program and fails when no picture comes back. The
+// answer is cached for a minute so a monitor cannot turn it into load, and a
+// failure is never cached: the next request after a bad one re-runs it.
+let HEALTH_DRAW = { at: 0, ok: false, error: null, bytes: 0, ms: 0 };
+async function healthDraw() {
+  const now = Date.now();
+  if (HEALTH_DRAW.at && now - HEALTH_DRAW.at < 60000) return HEALTH_DRAW;
+  const t0 = now;
+  const rec = { at: now, ok: false, error: null, bytes: 0, ms: 0 };
+  try {
+    const r = await runJob('var v: [int] = []\npush(v, 1)\ncanvas(64, 48)\nfill("#1d4ed8")\nrect(4, 4, 20, 12)\nprint(len(v))\n', 15000);
+    rec.error = r.error || null;
+    rec.bytes = r.png ? r.png.length : 0;
+    rec.ok = !r.error && rec.bytes > 0;
+  } catch (e) {
+    rec.error = String((e && e.message) || e);
+  }
+  rec.ms = Date.now() - t0;
+  HEALTH_DRAW = rec.ok ? rec : { ...rec, at: 0 };
+  return rec;
+}
+
   if (p === "/health" || p === "/.netlify/functions/run/health") {
     const health = {
       status: "ok",
@@ -1437,6 +1463,12 @@ export async function handler(event) {
       ],
     };
     // the number above is read from the bundle; this asks the compiler itself
+    const drew = await healthDraw();
+    health.draws = { ok: drew.ok, bytes: drew.bytes, ms: drew.ms, error: drew.error };
+    if (!drew.ok) {
+      health.status = "fail";
+      health.failed_on = "a two-line program that draws a 64 by 48 picture did not come back with one, so this runner cannot run programs whatever version it reports";
+    }
     if (query.get("deep") === "1") {
       let says = null, derr = null;
       try {
@@ -1450,7 +1482,7 @@ export async function handler(event) {
       health.compiler_error = derr;
       health.agrees = !!says && says.endsWith(" " + AVELRIK_VERSION);
     }
-    return json(200, health);
+    return json(health.status === "ok" ? 200 : 500, health);
   }
 
   const ip = clientIp(event);
