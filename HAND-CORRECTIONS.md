@@ -393,3 +393,31 @@ runner, reading the bytes off the URL, fetching the link. So the rule is not "ch
 that a page cannot be its own evidence. Whatever a page claims about a file, an endpoint or a program,
 ask that file, that endpoint or that program, and write down what it answered somewhere a reader can
 repeat.
+
+## The home page told readers the documentation was for a version they could not download
+
+index.html said "Version 1.3.20. The syntax and the built-in names in v1.3.9 are what these pages
+document." The download button beside it served the 1.3.20 setup. Read quickly, the sentence looks
+like the button leads to 1.3.9; read carefully, it says the pages are written for a release nobody can
+get.
+
+Nothing was wrong with the pages. Measured against the 1.3.20 compiler, the built-in table comes out
+identical (126 names in 134 rows, and regenerating the page from the 1.3.20 tables changes not one
+character), and the doc check finds the built-in names in docs/spec.html, docs/builtins.html and the
+1.3.20 tree's SPEC.md agreeing. So the sentence was false, and its "v1.3.9" was the residue of a
+facts file whose `source` line still named the 1.3.9 compiler - which is why the built-in count check
+failed while the page it guards was right.
+
+Two machinery faults let it stand. check-claims refuses a version that is not the site's, but its
+pattern is \b\d+\.\d+\.\d+\b, and there is no word boundary between "v" and "1", so every
+v-prefixed version on the site was invisible to it: that pattern now also reads v1.x.y, with the two
+honest provenance mentions (docs/spec.html and docs/features.html, "republished at tag v1.1.0") listed
+as declared exceptions. And the sentence carried a second, unstamped copy of a version number, which
+is the shape that rots. It now reads "Version 1.3.20. These pages document its syntax and its built-in
+names." - one number, the one the footer stamp owns.
+
+The same pass added the check the examples page needs: scripts/check-examples.mjs follows every "Run
+it" link on /examples.html and compares what the runner returns with the quoted block, and with the
+line total the page states in prose. It runs inside check-version.sh, so a release fails if the output
+on that page stops being true. Tested by breaking it on purpose four ways: a changed line in a block,
+a changed line total, a run link pointing at a file that is not there, and a page with no run links.

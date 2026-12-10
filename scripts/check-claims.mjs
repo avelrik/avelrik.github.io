@@ -65,7 +65,12 @@ const ALLOWED = {
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
   "index.html": { "1.2.0": "says what 1.2.0 added to the language" },
   "shelf.html": { "1.3.8": "the release the builder counts were taken from" },
-  "docs/limits.html": { "1.1.0": "the release the limits were measured on" },
+  "docs/limits.html": {
+    "1.1.0": "the release the limits were measured on",
+    "1.0.0": "the first release, whose meaning the page explains",
+  },
+  "docs/features.html": { "1.1.0": "the tag it was republished from" },
+  "docs/spec.html": { "1.1.0": "the tag it was republished from" },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
   "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
   "docs/3d.html": { "1.3.9": "the banner the model library reports about itself" },
@@ -73,7 +78,18 @@ const ALLOWED = {
 // Only the pages that quote a size of something this site serves. Other pages
 // measure things that are not files here (a frame, an .obj a visitor holds).
 const SIZE_PAGES = ["download.html", "install.html", "index.html"];
-const versionsOn = (page) => [...read(page).matchAll(/\b\d+\.\d+\.\d+\b/g)].map((m) => m[0]);
+// A version written "v1.3.9" is the same claim as "1.3.9", and \b does not
+// match between the v and the 1, so the v-form was invisible here: that is how
+// index.html carried v1.3.9 beside a 1.3.20 download button through every check
+// until somebody read the sentence. Only the language's own 1.x family is
+// widened, so a Node version (v20.18.1) is not caught by mistake.
+const versionsOn = (page) => {
+  const h = read(page);
+  return [
+    ...[...h.matchAll(/\b\d+\.\d+\.\d+\b/g)].map((m) => m[0]),
+    ...[...h.matchAll(/v(1\.\d+\.\d+)\b/g)].map((m) => m[1]),
+  ];
+};
 for (const page of pages) {
   if (HISTORICAL[page]) continue;
   for (const v of new Set(versionsOn(page))) {

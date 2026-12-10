@@ -311,6 +311,20 @@ if [ -f built-with/horse28pub.avk ]; then
   esac
 fi
 
+# The output blocks on /examples.html are quoted from the runner, so they are
+# claims with a shelf life: the compiler behind the runner moves and nothing else
+# here would notice. This follows the run links out of the page and compares what
+# comes back with what the page says, including the line total it states in prose.
+exout=$(node scripts/check-examples.mjs 2>&1)
+exbad=$?
+case "$exbad" in
+  0) echo "$exout" | tail -1 ;;
+  2) echo "examples check NOT run for $v: the runner could not be reached"
+     echo "$exout" | sed 's/^/  /' | head -10; exunrun=1 ;;
+  *) echo "examples check FAILED for $v: /examples.html quotes output the runner no longer returns"
+     echo "$exout" | sed 's/^/  /' | head -20; exfail=1 ;;
+esac
+
 # The release result is printed before any doc verdict, so a doc failure never
 # leaves the byte check's outcome unsaid. A failed byte check exits here: it used
 # to fall through and print the passing line over its own failure.
@@ -325,3 +339,5 @@ if [ "${wasmunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${wasmfail:-0}" = "1" ]; then exit 1; fi
 if [ "${docunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
+if [ "${exunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${exfail:-0}" = "1" ]; then exit 1; fi
