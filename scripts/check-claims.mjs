@@ -76,6 +76,7 @@ const ALLOWED = {
   "install.html": {
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
+    "1.3.20": "named only to say the node.exe and avelrik.cmd this setup bundles are the same files the 1.3.20 setup carried",
   },
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
   "index.html": { "1.2.0": "says what 1.2.0 added to the language" },
