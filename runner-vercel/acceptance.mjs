@@ -16,6 +16,12 @@
 // code alone calls a broken compiler healthy. Every program check below reads the
 // body.
 
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
   const i = args.indexOf("--" + name);
@@ -50,6 +56,82 @@ async function get(path, init) {
 
 function json(text) {
   try { return JSON.parse(text); } catch { return null; }
+}
+
+// The four-frame check lives in loop-check.mjs, the same program and the same assertion
+// that run in the service's own smoke set. It is called rather than copied so the two
+// cannot drift on what "distinct" means. The program itself is loop-check-program.avk,
+// kept beside it so the control below derives from the same text.
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+function urlFor(path) {
+  let url = BASE + path;
+  if (BYPASS) url += (path.includes("?") ? "&" : "?") + "x-vercel-protection-bypass=" + encodeURIComponent(BYPASS);
+  return url;
+}
+
+// Runs a frame program and returns { ok, error, files, hashes, stdout } with the hash of
+// the bytes the service actually served, never of a name, a length or an order.
+async function runFrames(code) {
+  const res = await fetch(urlFor("/run"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  const body = json(await res.text());
+  if (!body) return { failed: "the response was not JSON" };
+  if (body.ok !== true) return { ok: false, error: String(body.error || ""), files: [] };
+  const files = Array.isArray(body.files) ? body.files : null;
+  if (!files) return { ok: true, error: "", files: null };
+  const hashes = [];
+  for (const entry of files) {
+    const target = typeof entry === "string" ? entry : entry && entry.url;
+    if (!target) return { ok: true, error: "", files: files.length, failed: "a file entry had no url: " + JSON.stringify(entry) };
+    const r = await fetch(urlFor(target));
+    if (r.status !== 200) return { ok: true, error: "", files: files.length, failed: `GET ${target} answered ${r.status}` };
+    const bytes = Buffer.from(await r.arrayBuffer());
+    hashes.push(createHash("sha256").update(bytes).digest("hex"));
+  }
+  return { ok: true, error: "", files: files.length, hashes, stdout: String(body.stdout || "") };
+}
+
+async function checkFrames() {
+  const name = "four frames drawn in a loop are four distinct files";
+  const argv = ["loop-check.mjs", "--base", BASE];
+  if (BYPASS) argv.push("--bypass", BYPASS);
+  const r = spawnSync(process.execPath, argv, { cwd: HERE, encoding: "utf8" });
+  if (r.error) return record(name, "NOT RUN", "could not run loop-check.mjs: " + r.error.message);
+  const out = (r.stdout || "").trim();
+  const line = out.split("\n")[0] || "";
+  if (r.status === 0) return record(name, "PASS", line.replace(/^PASS\s+/, ""));
+  if (r.status === 1) return record(name, "FAIL", line.replace(/^FAIL\s+/, "") + (r.stderr ? " stderr " + r.stderr.trim().slice(0, 120) : ""));
+  return record(name, "NOT RUN", `loop-check.mjs exited ${r.status}: ${(r.stderr || out).trim().slice(0, 160)}`);
+}
+
+// The control must show ONE distinct file. If it shows four, this check is not measuring
+// what it claims and any green above is worthless.
+async function checkFramesControl() {
+  const name = "control: four identical frames are one distinct file";
+  let r;
+  const programPath = join(HERE, "loop-check-program.avk");
+  let controlCode;
+  try {
+    const positive = readFileSync(programPath, "utf8");
+    controlCode = positive.replace("1.2 + film_seed(f, i)", "1.2 + film_seed(f, 0)");
+    if (controlCode === positive) {
+      return record(name, "NOT RUN", "the control substitution matched nothing in loop-check-program.avk, so the control would have run the positive program; fix the substitution rather than trusting the result");
+    }
+  } catch (e) { return record(name, "NOT RUN", "could not read loop-check-program.avk: " + e.message); }
+  try { r = await runFrames(controlCode); } catch (e) { return record(name, "NOT RUN", "request failed: " + e.message); }
+  if (r.failed) return record(name, "FAIL", r.failed);
+  if (!r.ok) return record(name, "FAIL", `the control program did not run: ${JSON.stringify(r.error)}`);
+  if (r.files !== 4) return record(name, "FAIL", `files ${r.files}, expected 4`);
+  const distinct = new Set(r.hashes).size;
+  if (distinct !== 1) {
+    return record(name, "FAIL",
+      `files 4, distinct ${distinct}, expected 1: the control drew the same frame four times, so the distinctness measure is not measuring distinctness and the positive check above proves nothing`);
+  }
+  record(name, "PASS", "files 4, distinct 1, so the measure separates identical frames from different ones");
 }
 
 // /health, and the version it reports
@@ -185,6 +267,8 @@ await checkRoute("/users answers", "/users?format=json", 200);
 await checkRoute("/stats answers", "/stats?format=json", 200);
 await checkRoute("/errors answers", "/errors?format=json", 200);
 await checkSave();
+await checkFrames();
+await checkFramesControl();
 await checkPubliclyReachable();
 await checkDownload();
 

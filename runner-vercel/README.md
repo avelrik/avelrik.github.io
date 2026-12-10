@@ -140,3 +140,30 @@ should have run. So `acceptance.mjs` makes one unauthenticated request to
 fails if it is not the health payload. That check was proved by pointing it at a
 protected preview URL: it answered 302 to `vercel.com/sso-api` and the check failed with
 that URL in the message.
+
+## The four-frame check, and what it does and does not prove
+
+`acceptance.mjs` calls `loop-check.mjs` rather than copying it, so this set and the
+service's own smoke set cannot drift on what "distinct" means. The program is
+`loop-check-program.avk`, kept beside it as a file. The check posts it to `/run`,
+requires `ok: true`, requires exactly four saved files, fetches each `/files/<token>`
+link and requires 200, and takes the sha256 of the bytes actually served. It passes only
+if there are four distinct hashes. All four frames are 96,233 bytes, so a byte-length
+comparison would pass a broken run: the hash of the served bytes is the only thing that
+separates them.
+
+`acceptance.mjs` also runs a control: the same program with the camera held still
+(`film_seed(f, 0)` instead of `film_seed(f, i)`), which must produce four files with
+**one** distinct hash. Without that, a check that counts distinct files cannot tell
+"four different frames" from "the file list is wrong". If the control ever shows four
+distinct hashes it fails, saying the distinctness measure is not measuring distinctness
+and the positive check proves nothing.
+
+Proved to fail as well as pass: with no bypass against a protected preview URL,
+`loop-check.mjs` exits 1 and prints `files 0, distinct 0 ... error {"code":"401"}`.
+
+What it establishes, in words that can be defended: the service draws four distinct
+frames correctly, while the factory's CLI wasm path was reported to die three quarters
+through eight frames, so the fault is more likely in the CLI's wasm host than in the
+compiler's wasm output. Four small frames is not eight heavy ones, so this narrows the
+search without clearing the compiler at the horse's size.

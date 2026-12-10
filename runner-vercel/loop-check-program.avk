@@ -1,0 +1,15 @@
+use model
+use shape
+use film
+
+let red: Part = paint_rgb(box(0.5, 0.5, 0.5), 220, 20, 20)
+let m: Mesh = assemble([red]).mesh
+let f: Film = film_new("out/frames", "f", 200, 160, 12, 4)
+var i: int = 0
+while i < 4 {
+  film_begin(f, i)
+  let cam: Cam = make_cam(v3(2.4, 1.2 + film_seed(f, i), 2.8), v3(0.0, 0.0, 0.0), v3(0.0, 1.0, 0.0))
+  draw_model(m, cam, focal_for(H, 60.0), key_for(cam), fill_for(cam), 200, 180, 140, [], 0.0)
+  print("frame", str(i), str(film_end(f, i)))
+  i = i + 1
+}
