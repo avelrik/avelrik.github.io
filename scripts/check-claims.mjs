@@ -280,16 +280,18 @@ const SERVED_UNLINKED_ARCHIVES = {
 // comes from the archive's own filename, so there is one place to record a skip
 // and no second list to forget.
 //
-// CHECKS.md and release-assets.txt are not scanned: the first is the document
-// that defines the rule and has to be able to name its example, and the second is
-// the record of what was actually served, which is where a skipped version's
-// files belong once they are on disk.
+// CHECKS.md is not scanned: it is the document that defines the rule and has to be
+// able to name its example.
 const skippedVersions = Object.entries(SERVED_UNLINKED_ARCHIVES)
   .filter(([, why]) => why.startsWith("skipped: "))
   .map(([name]) => (name.match(/^avelrik-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz$/) || [])[1])
   .filter(Boolean);
 for (const v of skippedVersions) {
-  for (const page of [...pages, "llms.txt", "llms-full.txt", "for-ai.txt", "sitemap.xml"]) {
+  // release-assets.txt is scanned too: it is a public file, and a version that
+  // appears in the record of what was served is a version somebody can still go
+  // and fetch. Only CHECKS.md is left out, because the document that defines the
+  // rule has to be able to name its own example.
+  for (const page of [...pages, "llms.txt", "llms-full.txt", "for-ai.txt", "sitemap.xml", "release-assets.txt", "download-archive.html"]) {
     const p = path.join(ROOT, page);
     if (!fs.existsSync(p)) continue;
     if (fs.readFileSync(p, "utf8").includes(v)) {
