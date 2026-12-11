@@ -388,6 +388,18 @@ publishes, unpacks it and re-measures `builtins-facts.json` against it. The site
 the only thing that pushes this repo, so a gate before the push does the same work as one
 after it.
 
+### The gate is run by a script, not by a person with a pipe
+
+`sh scripts/push.sh <remote-url>` is the only way this line pushes. It runs
+`scripts/prepublish.sh`, reads its exit status directly with nothing between the two, and pushes
+only on 0.
+
+The reason is not theoretical: prepublish was once run as `sh scripts/prepublish.sh | grep ...`, the
+pipe handed the exit status to grep, the gate's failure read as success, and a stale sitemap went
+out. A pipe replaces the status of the thing on the left with the status of the thing on the right,
+so the only safe way to run a gate whose status decides something is to have the deciding done by a
+script that holds both halves. `push.sh` is that script.
+
 ### One push at a time, and a push waits for the previous deploy
 
 GitHub Pages rebuilds the whole site artifact on every push, and this site's artifact carries the
