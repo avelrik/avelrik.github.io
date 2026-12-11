@@ -486,6 +486,13 @@ is worse than no guard, because it is believed.
 the site's version: 1.3.47 superseded it before any page named it. The rule that came out of that is
 the one to apply to the next one.
 
+**The rule is a gate, not a note.** `scripts/check-claims.mjs` reads every page and fails if the
+skipped version's number appears on any of them, including `llms.txt`, `for-ai.txt` and the sitemap.
+The list is not kept by hand: an archive whose entry in `SERVED_UNLINKED_ARCHIVES` begins `skipped:`
+is one, and the number comes from the archive's own filename, so recording a skip in one place is
+enough. `CHECKS.md` and `release-assets.txt` are the two files it does not scan, because the first
+has to be able to name its own example and the second is the record of what was actually served.
+
 **A version nobody could download is not a version.** The page moves straight from the release before
 it to the release after it, and the skipped number appears nowhere: no changelog entry, no version
 string, no row in the record, no mention in a sentence. Listing it would send a reader looking for a

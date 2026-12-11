@@ -231,7 +231,7 @@ const SERVED_UNLINKED_ARCHIVES = {
   "avelrik-1.3.47.tar.gz":
     "served ahead of the release it belongs to: the pages link it once the setup built from it has been verified, and until then nothing points at it",
   "avelrik-1.3.46.tar.gz":
-    "cut, served and never published: 1.3.47 supersedes it before any page named it",
+    "skipped: cut, served and never published: 1.3.47 supersedes it before any page named it",
   "avelrik-1.3.45.tar.gz":
     "served at its stable URL and no longer linked: 1.3.47 is the current archive, and this is the tree the 1.3.45 setup was built from",
   "avelrik-1.3.44.tar.gz":
@@ -251,6 +251,33 @@ const SERVED_UNLINKED_ARCHIVES = {
   "avelrik-1.3.34.tar.gz":
     "the archive the 1.3.34 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.36 is the current archive",
 };
+// A version that was cut, served and never published is skipped, not shipped: the
+// page moves from the release before it to the release after it, and the skipped
+// number appears on no page at all. The rule is in CHECKS.md, section "A version
+// that was built, verified and never reached anybody is skipped, not shipped";
+// this is the part that makes it a gate rather than a note. The list is not kept
+// here: an archive whose entry above begins "skipped: " is one, and its version
+// comes from the archive's own filename, so there is one place to record a skip
+// and no second list to forget.
+//
+// CHECKS.md and release-assets.txt are not scanned: the first is the document
+// that defines the rule and has to be able to name its example, and the second is
+// the record of what was actually served, which is where a skipped version's
+// files belong once they are on disk.
+const skippedVersions = Object.entries(SERVED_UNLINKED_ARCHIVES)
+  .filter(([, why]) => why.startsWith("skipped: "))
+  .map(([name]) => (name.match(/^avelrik-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz$/) || [])[1])
+  .filter(Boolean);
+for (const v of skippedVersions) {
+  for (const page of [...pages, "llms.txt", "llms-full.txt", "for-ai.txt", "sitemap.xml"]) {
+    const p = path.join(ROOT, page);
+    if (!fs.existsSync(p)) continue;
+    if (fs.readFileSync(p, "utf8").includes(v)) {
+      fail("skipped-version", page, `names ${v}, a version that was cut, served and never published; it belongs on no page at all, per CHECKS.md`);
+    }
+  }
+}
+
 const linkedArchives = new Set();
 for (const page of pages) {
   const html = read(page);
