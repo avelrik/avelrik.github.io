@@ -188,6 +188,57 @@ Prints `hello, avelrik`, `sum = 8`, `under ten: true`, `pair 3 and 4`, `area = 7
     }
     file_delete(report)
 
+## Seven things that cost a model a run
+
+Every line below was run on the 1.3.34 runner on 11 December 2026, and the result is
+written next to it. They are here because a model writing Avelrik guesses each one wrong
+once, and the guess is silent more often than it is loud.
+
+**1. `and` and `or` short-circuit.** This is safe:
+
+    let a: [int] = [1, 2]
+    var i = 5
+    if i < len(a) and a[i] > 0 { print("safe") } else { print("guarded") }
+
+It prints `guarded`; it does not index out of range. Bounds guards written this way work,
+so do not rewrite them as nested `if`s.
+
+**2. The model helpers are pure.** `spin_x`, `spin_y`, `spin_z`, `move_part` and
+`scale_part` return a new part and do not mutate the one you pass. A call on its own line
+compiles and is silently dropped - the part is unchanged, no error, no warning:
+
+    var ear = blade(0.05, 0.01, 0.16, 0.02)
+    spin_z(ear, -22.0)          # compiles, does nothing
+    ear = spin_z(ear, -22.0)    # this is the one that turns it
+
+**3. `push` is a free function, not a method.** `push(parts, p)` is right.
+`parts.push(p)` compiles to the error `line 2: this expression does nothing`, which names
+nothing useful, so the message is worth recognising.
+
+**4. Face counts are exact, and both formulas are one line.** Measured, not estimated:
+
+    use model
+    let f = frustum(0.22, 0.16, 0.0, 0.36, 12, 3)   # seg 12, loops 3 -> 60 faces
+    let s = sphere(0.28, 0.0, 14, 7)                # seg 14, rings 7 -> 112 faces
+
+`frustum` has `seg * (loops + 2)` faces. `sphere` has `seg * (rings + 1)` faces. Budget
+with those two lines instead of rendering and counting.
+
+**5. The renderer calls take every argument.** There are no defaults. These exact shapes
+ran: `paint_studio(480, 360)`, `make_cam(eye, target, v3(0.0, 1.0, 0.0))` - the third
+argument is up and is required - `draw_model(mesh, cam, focal, key, fill, 128, 92, 64,
+[3, 6, 9], 0.35)`, where the tint is an `[int]` list and not a `V3`, `vignette(0.22)`, and
+`frame_png("out.png")` with a filename.
+
+**6. The name space is crowded.** 26 keywords, 133 built-ins and 279 library names, 438 in
+total, and a name already taken cannot be reused. `W`, `H`, `px` and `zb` are library
+globals from `use model`. Before naming anything, prefer a name with a part in it:
+`horse_w`, not `W`.
+
+**7. A program that prints nothing still ran.** The runner returns `ok`, `stdout`, `error`
+and, when the program drew, an `image`. A run with `ok: true` and empty `stdout` has done
+its work silently, so print the numbers you want to read.
+
 ## Before you answer, check
 
 1. Every function you call appears in the built-in list, on the target the user asked for.
