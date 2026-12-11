@@ -75,6 +75,11 @@ const ALLOWED = {
     "1.3.8": "the Windows GUI target fix note",
     "1.3.9": "the withdrawn archive this page describes",
   },
+  "compatibility.html": {
+    "1.3.42": "the last release with no privacy in the library, named as the version a reader might be upgrading from",
+    "1.3.43": "the release that made the 77 functions private, named as the break's own release",
+    "1.3.48": "the next release the document says will publish the missing pieces; a plan the language line wrote, not a shipped version",
+  },
   "benchmarks.html": {
     "1.3.44": "the release the table's numbers were measured on, named as the measurement it is; the page's rows are that run's and stay that run's until a run of a later release replaces them",
     "11.4.0": "the gcc version the C column was compiled with, named as the tool it is",

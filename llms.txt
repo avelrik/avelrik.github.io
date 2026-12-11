@@ -12,6 +12,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [The model library](https://avelrik.github.io/models.html): being rebuilt. The previous catalogue has been removed.
 * [Built-ins](https://avelrik.github.io/docs/builtins.html): all 133 built-in names with signatures.
 * [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
+* [Compatibility](https://avelrik.github.io/compatibility.html): the 77 library functions that became private in 1.3.43, the public way to do each one, and the four gaps. Read this before upgrading a program written against 1.3.42 or earlier.
 * [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
 * [Install](https://avelrik.github.io/install.html): the Windows setup and what it needs.
 * [Terms](https://avelrik.github.io/terms.html): what you may do with Avelrik and what you may not, in plain words; the 1.3.9 archive carries MIT, later releases do not.
