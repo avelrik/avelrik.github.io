@@ -117,6 +117,9 @@ jobs:
           Copy-Item published\node.exe payload\node.exe
           Copy-Item published\avelrik.cmd payload\avelrik.cmd
           Copy-Item -Recurse toolchain payload\toolchain
+          # the licence texts and the written offer of source travel in the payload;
+          # setup.nsi refuses to compile if NOTICE.txt, SOURCES.txt or COPYING3.txt is missing
+          Copy-Item -Recurse windows\LICENSES payload\LICENSES
           .\payload\node.exe --version
           Write-Host "payload files: $((Get-ChildItem -Recurse -File payload | Measure-Object).Count)"
 
@@ -159,6 +162,24 @@ jobs:
           $path = [Environment]::GetEnvironmentVariable('Path','User')
           Write-Host "user PATH: $path"
           if ($path -notlike "*$dir*") { throw "PATH was not written" }
+
+      - name: the licence texts and the written source offer are installed
+        shell: pwsh
+        run: |
+          # GPLv3 redistribution needs the licence texts and a written offer of source
+          # beside the binaries, so the install is checked for them rather than assumed.
+          $dir = Join-Path $env:LOCALAPPDATA 'Avelrik\LICENSES'
+          foreach ($f in 'COPYING3.txt','COPYING3.LIB.txt','COPYING.RUNTIME.txt','mingw-w64-COPYING.txt','NOTICE.txt','SOURCES.txt') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "LICENSES\$f is missing from the install" }
+            if ((Get-Item (Join-Path $dir $f)).Length -lt 512) { throw "LICENSES\$f is too small to be a licence text" }
+            Write-Host "LICENSES\$f $((Get-Item (Join-Path $dir $f)).Length) bytes"
+          }
+          $notice = Get-Content (Join-Path $dir 'NOTICE.txt') -Raw
+          if ($notice -notmatch 'WRITTEN OFFER OF SOURCE') { throw 'NOTICE.txt carries no written offer of source' }
+          $sources = Get-Content (Join-Path $dir 'SOURCES.txt') -Raw
+          if ($sources -notmatch 'gcc-16\.2\.0\.tar\.xz') { throw 'SOURCES.txt names no GCC source archive' }
+          if ($sources -notmatch 'binutils-2\.47\.tar\.xz') { throw 'SOURCES.txt names no binutils source archive' }
+          Write-Host 'licence texts, the written offer and the source archives are installed'
 
       - name: avelrik builds and runs natively, and says so
         shell: pwsh
