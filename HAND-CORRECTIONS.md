@@ -585,3 +585,14 @@ it from `limits.json`. The `#setup` node stays separate because the setup is a t
 
 `download/avelrik-1.3.37.tar.gz` stays served and no page links it; it is declared in
 `SERVED_UNLINKED_ARCHIVES` with that reason.
+
+On 11 December 2026 two sentences on `download.html` were hand-typed and still said "the setup
+installs 1.3.47 from this archive" and "The source archive above is 1.3.47" after `site-version.txt`
+moved to 1.3.51. `stamp-pages.mjs` did not own their shape, so the stamp check passed and
+`check-claims.mjs` failed instead, which is the order those two checks exist for. Both sentences now
+have a stamp rule, so the next release cannot ship them stale. The same pass removed the
+`compatibility.html` exception for 1.3.48: that version is no longer named on the page, because the
+sentence it allowed quoted a plan (that 1.3.48 would publish `rig_index` and the vector functions)
+rather than the record. `rig_index` was never published, `rig_find(r, name)` is the public way to
+reach a joint by name, and the six `quat_*` functions, `dot3`, `sub3`, `mul3` and `mix3` are public
+from 1.3.49, which the page now says with 1.3.47 and 1.3.49 as declared exceptions.

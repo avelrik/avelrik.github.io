@@ -92,9 +92,11 @@ const ALLOWED = {
   "compatibility.html": {
     "1.3.42": "the last release with no privacy in the library, named as the version a reader might be upgrading from",
     "1.3.43": "the release that made the 77 functions private, named as the break's own release",
-    "1.3.48": "the next release the document says will publish the missing pieces; a plan the language line wrote, not a shipped version",
+    "1.3.47": "the release whose lib/ the 77 and the 293 were counted on, and the release that made the private-name message name the nearest public function",
+    "1.3.49": "the release that published the six quat_* functions, dot3, sub3, mul3 and mix3 and added rig_find, quoted from its own CHANGELOG.md",
   },
   "benchmarks.html": {
+    "1.3.47": "the run the table on this page is read from: the archive's own bench/results.md has not been regenerated since, so the page names the release its numbers come from instead of presenting them as current",
     "1.3.44": "the release the table's numbers were measured on, named as the measurement it is; the page's rows are that run's and stay that run's until a run of a later release replaces them",
     "11.4.0": "the gcc version the C column was compiled with, named as the tool it is",
     "22.04.3": "the Ubuntu release inside the gcc version string, part of the tool's own name rather than a release of this language",
@@ -248,10 +250,8 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
-  "avelrik-1.3.51.tar.gz":
-    "served ahead of the release it belongs to: the pages link it once the setup built from it has been verified, and until then nothing points at it",
   "avelrik-1.3.47.tar.gz":
-    "served ahead of the release it belongs to: the pages link it once the setup built from it has been verified, and until then nothing points at it",
+    "served at its stable URL and no longer linked: 1.3.51 is the current archive, and this is the tree the 1.3.47 setup was built from",
   "avelrik-1.3.46.tar.gz":
     "skipped: cut, served and never published: 1.3.47 supersedes it before any page named it",
   "avelrik-1.3.45.tar.gz":

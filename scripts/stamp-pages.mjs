@@ -239,6 +239,12 @@ const RULES = [
   // page kept the footer of whichever release last touched it by hand.
   [/(<p>Avelrik\s+)\d+\.\d+\.\d+(\.)/g, '$1' + version + '$2', null],
   // The sentences that name the compiler inside the setup, and the social titles.
+  // Two sentences on the download page said which release the setup and the archive
+  // beside it are, and stamp-pages did not own their shape, so 1.3.51 shipped a page
+  // that still said the setup installs 1.3.47. check-claims caught it; these two rules
+  // are so the next release does not need a hand edit to say what it is.
+  [/(the setup installs )\d+\.\d+\.\d+( from this archive)/g, '$1' + version + '$2', null],
+  [/(The source archive above is )\d+\.\d+\.\d+( and needs Node)/g, '$1' + version + '$2', null],
   [/(carries the )\d+\.\d+\.\d+( compiler)/g, '$1' + version + '$2', null],
   [/(setup is version )\d+\.\d+\.\d+(:)/g, '$1' + version + '$2', null],
   [/(content="Download Avelrik )\d+\.\d+\.\d+(")/g, '$1' + version + '$2', null],
