@@ -220,7 +220,7 @@ const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
 // [pattern, replacement, files it applies to (null = every listed file)]
 const RULES = [
-  [/(?<!\/download\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
+  [/(?<!\/download\/)(?<!downloads-archive\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
   // The name rule above steps around anything under /download/, so the link target needs
   // its own rule: without it a page names 1.3.20 and links 1.3.19, which is how the
   // download page has shipped before. The same shape sits in index.html's JSON-LD.

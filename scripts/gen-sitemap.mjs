@@ -36,6 +36,7 @@ const PAGES = [
   ["/examples.html", "examples.html", "0.8"],
   ["/benchmarks.html", "benchmarks.html", "0.9"],
   ["/download.html", "download.html", "0.95"],
+  ["/download-archive.html", "download-archive.html", "0.6"],
   ["/changelog.html", "changelog.html", "0.8"],
   ["/docs/spec.html", "docs/spec.html", "0.7"],
   ["/docs/features.html", "docs/features.html", "0.7"],
@@ -63,8 +64,13 @@ function lastmod(file) {
   try {
     // the commit that last touched this file, in ISO 8601 with the offset
     const iso = execFileSync("git", ["log", "-1", "--format=%cI", "--", file], { cwd: root, encoding: "utf8" }).trim();
-    return iso || null;
-  } catch { return null; }
+    if (iso) return iso;
+  } catch { /* fall through */ }
+  // A page that has never been committed has no commit to stamp, and inventing a
+  // date would be the hand-typed number this script exists to remove. Its own last
+  // write is the honest answer for a file that is about to be its own first commit.
+  try { return new Date(fs.statSync(path.join(root, file)).mtime).toISOString().replace(/\.\d+Z$/, "+00:00"); }
+  catch { return null; }
 }
 
 const missing = PAGES.filter(([, f]) => !fs.existsSync(path.join(root, f)));
