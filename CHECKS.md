@@ -567,3 +567,12 @@ not the one in `site-version.txt`. A new release that moves the site forward wit
 results file and re-reading the table from it stops at the gate, rather than shipping a page whose
 numbers describe a build nobody can download any more. Proved both ways: green on the release the
 page describes, red naming `benchmarks.html` when `site-version.txt` is moved ahead of it.
+**What the version scan can and cannot see.** `versionsOn` in `scripts/check-claims.mjs` reads every
+`.html` page's raw text, so a version inside a link, inside an href path or inside a code span counts
+the same as one in a sentence. `changelog.html` is exempt as a page, because listing every version is
+what it is for. A version equal to `site-version.txt`, to the last line of `release-assets.txt` or to a
+manifest's own version is allowed, which has one consequence worth knowing: moving `site-version.txt`
+alone hides a stale page behind the record's old number, so a rehearsal of the next release has to
+move both, and then every page that still names the old release fails at once. That is how this scan
+was checked on 11 December, and it is why the benchmarks page also carries its own check: the scan's
+answer would be "restamp the page", and the right answer there is "rerun the benchmark".
