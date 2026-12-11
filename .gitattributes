@@ -1,0 +1,7 @@
+# The Windows build inputs are consumed by bash and by git apply on the runner,
+# where the checkout converts text to CRLF by default. A patch whose context
+# lines end in CR cannot match the LF file it patches, and that is exactly how
+# the first two runs failed. Shell scripts and the patch keep LF as stored.
+windows/*.sh text eol=lf
+windows/*.patch -text
+.github/workflows/*.yml text eol=lf
