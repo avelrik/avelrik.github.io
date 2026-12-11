@@ -165,7 +165,14 @@ AFTER_BYTES=$(du -sb "$OUT/$INC_REL" | cut -f1)
 printf 'include: %s files, %s MB -> %s files, %s MB\n' \
   "$BEFORE_FILES" "$((BEFORE_BYTES / 1048576))" "$AFTER_FILES" "$((AFTER_BYTES / 1048576))"
 printf 'toolchain: %s MB (%s files)\n' "$(du -sm "$OUT" | cut -f1)" "$(find "$OUT" -type f | wc -l)"
-cp "$W/keep.txt" "${OUT}.headers.txt"
+# the kept list is written only where asked for, and never beside the tree:
+# a file written next to it lands in toolchain/ and gets swept into the payload
+# by a recursive copy, which is how a run ended up with 1,787 payload files
+# instead of 1,786
+if [ -n "${KEEP_LIST:-}" ]; then
+  cp "$W/keep.txt" "$KEEP_LIST"
+  echo "the kept headers are listed in $KEEP_LIST"
+fi
 
 # A canonical digest of the whole tree, computed here rather than by hand, so
 # two machines cannot disagree about how to take it. The listing is sorted in
@@ -181,5 +188,4 @@ TREE_BYTES=$(cd "$OUT" && find . -type f -printf '%s\n' | awk '{s+=$1} END {prin
 echo "tree digest, path order, C locale: $TREE"
 echo "tree digest, paths ignored:        $TREE_NOPATH"
 echo "tree bytes, sum of file sizes:     $TREE_BYTES"
-echo "the kept headers are listed in ${OUT}.headers.txt"
 echo "cut tree: $OUT"
