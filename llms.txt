@@ -1,6 +1,6 @@
 # Avelrik
 
-> Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version 1.3.42. The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.
+> Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version 1.3.44. The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.
 
 Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: js, c, web, wasm, native, windows and android. Commands: run, build, test, check, pack.
 
@@ -23,7 +23,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](/download/AvelrikSetup-1.3.42-ed1da8e9.exe): the Windows 10/11 x64 installer, 40.1 MB, with its own Node runtime inside so nothing has to be installed first.
+* [The Windows setup](/download/AvelrikSetup-1.3.44-e874024f.exe): the Windows 10/11 x64 installer, 40.1 MB, with its own Node runtime inside so nothing has to be installed first.
 
 # 3D models, rigs and animation
 
