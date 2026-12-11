@@ -152,8 +152,14 @@ jobs:
         run: |
           set -euo pipefail
           cd payload
-          git apply --verbose ../windows/avelrik-launcher.patch
+          # core.autocrlf is true by default on a Windows runner, and it rewrote every
+          # line of the launcher to CRLF: the setup then carried a bin/avelrik.js that
+          # differed from the archive's in all 404 lines rather than only where the
+          # patch says. The patch is applied with autocrlf off, and the file is then
+          # checked for a CR, so the property is proved here rather than assumed.
+          git -c core.autocrlf=false apply --verbose ../windows/avelrik-launcher.patch
           grep -c 'native build via' bin/avelrik.js
+          if grep -q $'\r' bin/avelrik.js; then echo 'bin/avelrik.js carries a CR: the launcher must stay LF'; exit 1; fi
           node --check bin/avelrik.js
 
       - name: build the setup
