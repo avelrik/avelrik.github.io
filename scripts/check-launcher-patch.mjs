@@ -33,6 +33,20 @@ for (const [what, p] of [["bin/avelrik.js", src], ["windows/avelrik-launcher.pat
   if (!fs.existsSync(p)) { console.error(`check-launcher-patch: COULD NOT RUN: ${what} is not at ${p}`); process.exit(2); }
 }
 
+// Before anything else: a tree that already carries the launcher is not a tree
+// this patch can be applied to, and the failure downstream of that is the
+// confusing one. Somebody applying the patch twice, or building from a payload
+// that was already patched, gets told what is actually true.
+const already = fs.readFileSync(src, "utf8");
+for (const needle of ["BUNDLED_CC", "javascript backend, because no C compiler was found"]) {
+  if (already.includes(needle)) {
+    console.error("check-launcher-patch: FAILED: this tree already has the launcher patch applied");
+    console.error(`  bin/avelrik.js in ${path.basename(tree)} already contains ${JSON.stringify(needle)}, so it is not the release's own file.`);
+    console.error("  Take the patch from a pristine unpacked tarball, not from a payload that has been patched once already.");
+    process.exit(1);
+  }
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "launcher-patch-"));
 let out = "";
 try {
