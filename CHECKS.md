@@ -374,17 +374,17 @@ publishes, unpacks it and re-measures `builtins-facts.json` against it. The site
 the only thing that pushes this repo, so a gate before the push does the same work as one
 after it.
 
-Open items, and they are one blocker, not three: CI needs a token with `workflow` scope;
-`check-version.sh` needs its language-tree discovery fixed, because it exits 2 in a job with
-no `AVELRIK_TREE` and a workflow that cannot go green is worse than no workflow; and the
-Windows install itself has never been run, because no machine here is a Windows machine.
+Two of the three open items are closed. CI has a workflow that can go green:
+`.github/workflows/windows-setup.yml` builds the toolchain, the cut and the setup on
+windows-latest and tests what it built. And the Windows install has been run, on that
+runner: silent install, the PATH entry it wrote, `avelrik run` with the compiler inside the
+install, a console `.exe` and the GUI target, all green in run 48745407750.
 
-They are one item because they are one shape: a claim no machine here can make. The setup's
-payload is proved by extraction against the archive (see the check below), so the files are
-not in doubt; what is unproved is the install path - the PATH entry, the Add or Remove
-Programs entry and the uninstaller - and that needs a real Windows machine and nothing else.
-Chasing the CI gap will not close it, and closing the CI gap will not prove it. Both are
-written down here so the next person reads one paragraph instead of two.
+What is left is a desktop. A windows-latest runner is Windows Server 2022 x64, not a
+Windows 10 or 11 machine, and the uninstaller has not been run anywhere. The payload is
+still proved by extraction against the archive (see the check below), so the files are not
+in doubt. install.html says all of this in one sentence, and it stays until someone runs it
+on a desktop.
 
 ## The setup must be the archive it claims to be
 

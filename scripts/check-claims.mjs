@@ -74,6 +74,8 @@ const ALLOWED = {
     "1.3.9": "the withdrawn archive this page describes",
   },
   "install.html": {
+    "16.2.0": "the GCC version the toolchain inside the setup carries, named in the licence paragraph",
+    "14.0.0": "the mingw-w64 version whose headers and import libraries that toolchain carries",
     "1.3.7": "the --target windows --gui failure note",
     "1.3.8": "the Windows GUI target fix note",
     "1.3.20": "named only to say the node.exe and avelrik.cmd this setup bundles are the same files the 1.3.20 setup carried",

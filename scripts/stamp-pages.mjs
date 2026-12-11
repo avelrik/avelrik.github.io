@@ -269,7 +269,6 @@ const RULES = [
   // was 19.9 MB - and check-claims passed them, because those numbers ARE the size of
   // other files the site serves. A size that describes THIS setup is stamped from it.
   [/(That is why it is )\d+\.\d+ MB( and not half a megabyte)/g, '$1' + exeMb + ' MB$2', ['install.html']],
-  [/(carries no compiler: it is )\d+\.\d+ MB( and a toolchain)/g, '$1' + exeMb + ' MB$2', ['install.html']],
   
   [/(installer, )\d+\.\d+ MB/g, '$1' + exeMb + ' MB', ['llms.txt']],
 

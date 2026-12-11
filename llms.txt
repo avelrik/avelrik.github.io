@@ -23,7 +23,7 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 
 ## Download
 
-* [The Windows setup](/download/AvelrikSetup-1.3.41-694b6581.exe): the Windows 10/11 x64 installer, 19.9 MB, with its own Node runtime inside so nothing has to be installed first.
+* [The Windows setup](/download/AvelrikSetup-1.3.41-484533b5.exe): the Windows 10/11 x64 installer, 40.1 MB, with its own Node runtime inside so nothing has to be installed first.
 
 # 3D models, rigs and animation
 

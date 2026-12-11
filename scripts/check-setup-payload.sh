@@ -69,12 +69,63 @@ diffs=$(awk 'NR==FNR { want[$2]=$1; next } { if (!($2 in want)) { print "extra i
 # The setup is allowed to add exactly two files at its root: the Node runtime and the
 # launcher that calls it. That is what makes it runnable on a machine with no Node, and
 # it is the only difference a payload may have from the archive.
-added=$(printf '%s\n' "$diffs" | grep -E '^extra in the setup: (\./)?(node\.exe|avelrik\.cmd)$' || true)
+added=$(printf '%s\n' "$diffs" | grep -E '^extra in the setup: (\./)?(node\.exe|avelrik\.cmd|toolchain/|LICENSES/)' || true)
 printf '%s\n' "$added" | while IFS= read -r l; do [ -n "$l" ] && echo "added by the setup, as designed: ${l#extra in the setup: }"; done
-diffs=$(printf '%s\n' "$diffs" | grep -vE '^extra in the setup: (\./)?(node\.exe|avelrik\.cmd)$' || true)
+diffs=$(printf '%s\n' "$diffs" | grep -vE '^extra in the setup: (\./)?(node\.exe|avelrik\.cmd|toolchain/|LICENSES/)' || true)
+
+# bin/avelrik.js is the one archive file the setup changes on purpose: the launcher patch
+# teaches it to look for the compiler inside the install before the machine's PATH. The
+# patch is applied here to the archive's own copy and the result must be byte-identical to
+# the file in the setup, so a difference is proved rather than excused. If patch is missing
+# the difference stands and the check fails, which is the honest outcome.
+if printf '%s\n' "$diffs" | grep -qx 'differs: bin/avelrik.js'; then
+  REPO=$(pwd)
+  if [ -f windows/avelrik-launcher.patch ] && command -v patch >/dev/null 2>&1; then
+    mkdir -p "$TMP/patched/bin"
+    cp "$TMP/tree/bin/avelrik.js" "$TMP/patched/bin/avelrik.js"
+    if ( cd "$TMP/patched" && patch -p1 --silent < "$REPO/windows/avelrik-launcher.patch" ) >/dev/null 2>&1; then
+      a=$(sha256sum "$TMP/patched/bin/avelrik.js" | cut -d' ' -f1)
+      b=$(sha256sum "$TMP/setup/bin/avelrik.js" | cut -d' ' -f1)
+      if [ "$a" = "$b" ]; then
+        echo "differs by the launcher patch, as designed: bin/avelrik.js"
+        diffs=$(printf '%s\n' "$diffs" | grep -vx 'differs: bin/avelrik.js' || true)
+      else
+        echo "check-setup-payload: the setup's bin/avelrik.js is not the archive's copy with windows/avelrik-launcher.patch applied"
+      fi
+    fi
+  fi
+fi
 if [ -n "$(printf '%s' "$diffs")" ]; then
   printf '%s\n' "$diffs" | head -40
   echo "check-setup-payload: FAILED - the setup is not the archive it claims to be"
   exit 1
 fi
 echo "check-setup-payload: $n files in the archive, all present in the setup with the same bytes ($nlinks of them links, carried as their target's bytes)"
+
+# The setup also carries a C toolchain and the licence texts, which the archive does not
+# have. Allowing them by prefix would let any tree through, so the toolchain is held to the
+# numbers the proven cut has: file count, header count, byte total, and a digest that sorts
+# file hashes rather than paths, so no shell locale can move it. A setup that carries a
+# different compiler, or a truncated one, fails here.
+if [ -d "$TMP/setup/toolchain/mingw64" ]; then TC="$TMP/setup/toolchain/mingw64"; else TC="$TMP/setup/toolchain"; fi
+[ -d "$TC" ] || { echo "check-setup-payload: FAILED - the setup carries no toolchain"; exit 1; }
+tcfiles=$(cd "$TC" && find . -type f | wc -l | tr -d ' ')
+tcbytes=$(cd "$TC" && find . -type f -printf '%s\n' | awk '{s+=$1} END {print s}')
+tcdigest=$(cd "$TC" && find . -type f -print0 | xargs -0 sha256sum | awk '{print $1}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+tcheaders=$(find "$TC/x86_64-w64-mingw32/include" -type f 2>/dev/null | wc -l | tr -d ' ')
+echo "toolchain in the setup: $tcfiles files, $tcheaders headers, $tcbytes bytes"
+echo "toolchain digest, paths ignored: $tcdigest"
+[ "$tcfiles" = "1297" ] || { echo "check-setup-payload: FAILED - expected 1297 toolchain files, found $tcfiles"; exit 1; }
+[ "$tcheaders" = "186" ] || { echo "check-setup-payload: FAILED - expected 186 headers, found $tcheaders"; exit 1; }
+[ "$tcbytes" = "137117445" ] || { echo "check-setup-payload: FAILED - expected 137117445 toolchain bytes, found $tcbytes"; exit 1; }
+[ "$tcdigest" = "10e669476d023cff1fbdf205763c408100f459609dee1afd200d3e6b6ab6a207" ] \
+  || { echo "check-setup-payload: FAILED - the toolchain is not the proven cut: $tcdigest"; exit 1; }
+
+# The licence texts and the written offer of source are what GPLv3 redistribution needs
+# beside the binaries, so their absence is a fault in the setup, not a missing extra.
+for f in COPYING3.txt COPYING3.LIB.txt COPYING.RUNTIME.txt mingw-w64-COPYING.txt NOTICE.txt SOURCES.txt; do
+  [ -f "$TMP/setup/LICENSES/$f" ] || { echo "check-setup-payload: FAILED - LICENSES/$f is not in the setup"; exit 1; }
+done
+grep -q 'WRITTEN OFFER OF SOURCE' "$TMP/setup/LICENSES/NOTICE.txt" \
+  || { echo "check-setup-payload: FAILED - NOTICE.txt carries no written offer of source"; exit 1; }
+echo "check-setup-payload: LICENSES carries the six licence texts and the written offer of source"
