@@ -36,7 +36,7 @@
 <p class="lede">A skeleton is joints with parents, and a joint carries everything under it. Bind the parts of a mesh to joints, turn the joints, and the points follow. An animation is that same skeleton with angles keyed over time, saved as a text file a person can read and edit.</p>
 <p>Both halves come from <code>use model</code>. This page is the short path: make a skeleton, bind parts to it, pose it, then key an animation and write the file.</p>
 <h2>The skeleton</h2>
-<p><code>rig_new()</code> makes an empty rig. <code>rig_add(r, name, parent, x, y, z)</code> adds a joint and returns its number; <code>parent</code> is another joint's number, or -1 for the root, and the three floats are where the joint sits when nothing is turned. <code>rig_index(r, name)</code> finds a joint by name, <code>rig_set(r, j, rx, ry, rz)</code> turns it by degrees, <code>rig_clear(r)</code> puts every joint back to rest, and <code>rig_solve(r)</code> walks the parents and gives every joint its world matrix as a <code>Skeleton</code>.</p>
+<p><code>rig_new()</code> makes an empty rig. <code>rig_add(r, name, parent, x, y, z)</code> adds a joint and returns its number; <code>parent</code> is another joint's number, or -1 for the root, and the three floats are where the joint sits when nothing is turned. <code>rig_set(r, j, rx, ry, rz)</code> turns it by degrees, and <code>rig_solve(r)</code> walks the parents and gives every joint its world matrix as a <code>Skeleton</code>.</p>
 <p>Because a joint's matrix already includes its parent's, a shoulder carries the forearm and the hand, and a hip carries the whole leg. Nothing else in the library knows about hierarchy: it is all in the solve.</p>
 <h2>Binding parts to joints</h2>
 <p><code>bind_parts(parts, joints)</code> takes one joint number per part and returns the binding, and <code>deform(mesh, bind, sk)</code> returns the mesh with every point moved by the joint that owns its part. Build the model the same way as any other, in parts, and give each part the joint it belongs to.</p>
@@ -84,8 +84,6 @@ validation: PASS
 <pre class="raw"><code>fn rig_new() -&gt; Rig
 fn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -&gt; int
 fn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float)
-fn rig_clear(r: Rig)
-fn rig_index(r: Rig, name: str) -&gt; int
 fn rig_solve(r: Rig) -&gt; Skeleton
 fn bind_parts(parts: [Part], joints: [int]) -&gt; [int]
 fn deform(m: Mesh, bind: [int], sk: Skeleton) -&gt; Mesh

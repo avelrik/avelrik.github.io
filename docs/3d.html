@@ -50,7 +50,7 @@
 <p><code>move_part</code>, <code>spin_x</code>, <code>spin_y</code>, <code>spin_z</code> and <code>scale_part</code> each return the part moved, so they read as a chain. <code>join</code> puts one part inside another and <code>assemble</code> takes the list. <code>rot_part(p, axis, deg)</code> turns a part about any axis and <code>rot_part_about(p, axis, deg, about)</code> turns it about a point, through the library's own <code>Quat</code> maths, and both carry the part's material through. <code>export_and_check(asm, path)</code> writes the .obj and then checks the mesh, refusing to call it good unless every count is zero: bad point numbers, faces that are not three or four points, repeated points in a face, zero-area faces, duplicate faces. It prints the check, so a program that exports says what it verified. It returns the assembled mesh, not the copy it re-read, so the materials survive. <code>lib_version()</code> returns the library's banner, <code>avelrik model 1.3.9</code>.</p>
 <h2>The ladder: a face budget</h2>
 <p>Describing a model instead of building it is four calls and a number. A <code>Spec</code> is a kind, four numbers, a position and a segment count; <code>spec_box(w, h, d, x, y, z)</code>, <code>spec_cyl(r, y_top, y_bot, seg, x, y, z)</code>, <code>spec_sphere(r, seg, rings, x, y, z)</code> and <code>spec_blade(wide, narrow, length, thick, x, y, z)</code> make one each. Then <code>build_specs(specs, target)</code> builds the model at the highest detail whose face count fits <code>target</code>.</p>
-<p>The ladder has four rungs. <code>level_seg(base, level)</code> is <code>base * level / 4</code>, never below 4 segments, and <code>build_specs</code> walks the level from 4 down to 1, takes the first rung that fits, and returns a <code>Built</code> carrying the assembly, the level it chose and the target it was given. <code>budget_report(b)</code> prints all three.</p>
+<p>The ladder has four rungs, each <code>base * level / 4</code> segments and never below 4, and <code>build_specs</code> walks the level from 4 down to 1, takes the first rung that fits, and returns a <code>Built</code> carrying the assembly, the level it chose and the target it was given. <code>budget_report(b)</code> prints all three.</p>
 <p>Measured here on the 1.3.34 compiler, with a plinth, a column and a dome: the three specs give 198 faces at detail 4, 70 at detail 2 and 34 at detail 1. A target of 2000 gives detail 4 and 198 faces; a target of 100 gives detail 2 and 70 faces; a target of 10 gives <b>34 faces at detail 1</b>, because detail 1 is the floor and the ladder cannot go below it. The report prints the target and the actual side by side, so a budget that could not be met says so instead of looking met: <code>target 10 faces, actual 34 faces at detail 1 of 4</code>.</p>
 <p>One level applies to the whole list. The ladder is a property of the build, not of each spec, so a two-part model cannot spend its budget on one part and starve the other. If a part needs its own resolution, build it at its own level and place it with <code>move_part</code> before <code>assemble</code>.</p>
 <h2>A table, and gates that refuse</h2>
@@ -72,7 +72,6 @@
 <p><code>ground_shadow(cam, focal, cx, cz, rx, ry, strength)</code> puts an elliptical shadow on the floor and <code>vignette(strength)</code> darkens the edges of the frame. Both are optional and both are one call.</p>
 <h3>The calls</h3>
 <pre><code>part_new(name: str, verts: [V3], faces: [[int]]) -&gt; Part   # the constructor
-part_empty(name: str) -&gt; Part                              # no points, no faces
 mesh_new(verts: [V3], faces: [[int]]) -&gt; Mesh              # no palette
 paint(p: Part, m: Material) -&gt; Part
 paint_rgb(p: Part, r: int, g: int, b: int) -&gt; Part
@@ -117,7 +116,7 @@ faces: 198  verts: 172</code></pre>
 <p class="cap">first3d.png, written by the program above, scaled down for this page.</p>
 <p>Change one number and the same program makes a different thing: the five primitives and the arguments to <code>draw_model</code> are the whole vocabulary.</p>
 <h2>Reference</h2>
-<p>Every function in the library, in the order it is defined, read out of <code>lib/model.avk</code> in the 1.3.34 tree on 10 December 2026. It is not typed in, and <code>scripts/check-3d-methods.mjs</code> fails if a name on this page is not one the language has.</p>
+<p>Every public function in the library, in the order it is defined, read out of <code>lib/model.avk</code> in the 1.3.34 tree on 10 December 2026, with the library's private helpers left out: a program that calls one is refused by name, so documenting it here would be telling a reader to write a line the compiler rejects. <code>scripts/check-3d-methods.mjs</code> fails if a name on this page is not one the language has.</p>
 <pre class="raw"><code>fn lib_version() -&gt; str
 fn default_mat() -&gt; Material
 fn mat_new(name: str, r: int, g: int, b: int, roughness: float, metallic: float) -&gt; Material
@@ -137,8 +136,6 @@ fn clampf(v: float, lo: float, hi: float) -&gt; float
 fn mix(a: int, b: int, t: float) -&gt; int
 fn hash2(x: float, y: float) -&gt; float
 fn norm3(x: float, y: float, z: float) -&gt; V3
-fn obj_vertex_line(p: V3) -&gt; str
-fn obj_face_line(f: [int]) -&gt; str
 fn join_lines(lines: [str]) -&gt; str
 fn obj_text(m: Mesh) -&gt; str
 fn obj_write(path: str, m: Mesh) -&gt; bool
@@ -152,17 +149,10 @@ fn sphere(radius: float, cy: float, seg: int, rings: int) -&gt; Part
 fn move_part(p: Part, dx: float, dy: float, dz: float) -&gt; Part
 fn spin_y(p: Part, deg: float) -&gt; Part
 fn assemble(parts: [Part]) -&gt; Assembly
-fn digit_of(ch: str) -&gt; int
-fn next_num(s: str, c: Cursor) -&gt; float
-fn obj_index(tok: str) -&gt; int
 fn obj_parse(text: str) -&gt; Mesh
 fn face_normal(m: Mesh, f: [int]) -&gt; V3
 fn face_centre(m: Mesh, f: [int]) -&gt; V3
 fn mesh_centre(m: Mesh) -&gt; V3
-fn face_key(f: [int]) -&gt; str
-fn finite1(x: float) -&gt; bool
-fn finite3(v: V3) -&gt; bool
-fn scan_non_finite(verts: [V3]) -&gt; NonFinite
 fn check_mesh(m: Mesh) -&gt; Check
 fn check_passes(c: Check) -&gt; bool
 fn export_and_check(asm: Assembly, path: str) -&gt; Mesh
@@ -180,7 +170,6 @@ fn frame_width() -&gt; int
 fn frame_height() -&gt; int
 fn clear_frame(w: int, h: int, r: int, g: int, b: int)
 fn frame_release()
-fn shade_px(nx: float, ny: float, nz: float, vx: float, vy: float, vz: float,
 fn zb_put(x: int, y: int, z: float) -&gt; bool
 fn key_for(cam: Cam) -&gt; V3
 fn fill_for(cam: Cam) -&gt; V3
@@ -194,20 +183,13 @@ fn paint_studio(w: int, h: int)
 fn paint_dusk(w: int, h: int)
 fn ground_shadow(cam: Cam, focal: float, cx: float, cz: float, rx: int, ry: int, strength: float)
 fn vignette(strength: float)
-fn dot3(a: V3, b: V3) -&gt; float
-fn unit3(a: V3) -&gt; V3
 fn add3(a: V3, b: V3) -&gt; V3
 fn mesh_rebuilt(m: Mesh, verts: [V3], faces: [[int]]) -&gt; Mesh
 fn smooth_to_mesh(s: Smooth) -&gt; Mesh
 fn smooth(m: Mesh, crease_deg: float) -&gt; Smooth
-fn pos_key(q: V3, eps: float) -&gt; str
-fn pos_groups(m: Mesh, eps: float) -&gt; [[int]]
-fn faces_at_points(m: Mesh) -&gt; [[int]]
-fn faces_at_position(pts: [int], vadj: [[int]]) -&gt; [int]
 fn smooth_pos_eps(m: Mesh, crease_deg: float, eps: float, accept_rounding: bool) -&gt; Smooth
 fn smooth_pos(m: Mesh, crease_deg: float, accept_rounding: bool) -&gt; Smooth
 fn soup(m: Mesh) -&gt; Mesh
-fn pos_report_eps(m: Mesh, crease_deg: float, eps: float) -&gt; PosRep
 fn pos_report(m: Mesh, crease_deg: float) -&gt; PosRep
 fn pos_report_text(r: PosRep) -&gt; str
 fn part_volume(p: Part) -&gt; float
@@ -215,23 +197,10 @@ fn part_flip(p: Part) -&gt; Part
 fn part_outward(p: Part) -&gt; Part
 fn part_weld(p: Part, eps: float) -&gt; Part
 fn part_open_edges(p: Part) -&gt; int
-fn edge_key(a: int, b: int) -&gt; str
-fn subdivide_once(m: Mesh, round_amt: float) -&gt; Mesh
 fn subdivide_round(m: Mesh, n: int) -&gt; Mesh
-fn subdivide(m: Mesh, n: int, round_amt: float) -&gt; Mesh
-fn budget_check(faces: int, target: int) -&gt; str
-fn obj_text_smooth(s: Smooth) -&gt; str
-fn obj_write_smooth(path: str, s: Smooth) -&gt; bool
 fn smooth_welded(m: Mesh, crease_deg: float) -&gt; Smooth
 fn draw_smooth(s: Smooth, cam: Cam, focal: float, key: V3, fill: V3,
-fn tri_smooth(a: P2, b: P2, cc: P2, wa: V3, wb: V3, wc: V3, na: V3, nb: V3, nc: V3,
 fn join(a: Part, b: Part) -&gt; Part
-fn quat_id() -&gt; Quat
-fn quat_axis(axis: V3, deg: float) -&gt; Quat
-fn quat_len(q: Quat) -&gt; float
-fn quat_norm(q: Quat) -&gt; Quat
-fn quat_mul(a: Quat, b: Quat) -&gt; Quat
-fn quat_rotate(q: Quat, v: V3) -&gt; V3
 fn rot_part(p: Part, axis: V3, deg: float) -&gt; Part
 fn rot_part_about(p: Part, axis: V3, deg: float, about: V3) -&gt; Part
 fn spin_x(p: Part, deg: float) -&gt; Part
@@ -240,21 +209,12 @@ fn draw_part(p: Part, cam: Cam, focal: float, key: V3, fill: V3,
 fn rig_new() -&gt; Rig
 fn rig_add(r: Rig, name: str, parent: int, x: float, y: float, z: float) -&gt; int
 fn rig_set(r: Rig, j: int, rx: float, ry: float, rz: float)
-fn rig_clear(r: Rig)
-fn rig_index(r: Rig, name: str) -&gt; int
-fn euler_mat(rx: float, ry: float, rz: float) -&gt; [float]
-fn mat_mul(a: [float], b: [float]) -&gt; [float]
 fn rig_solve(r: Rig) -&gt; Skeleton
 fn bind_parts(parts: [Part], joints: [int]) -&gt; [int]
 fn deform(m: Mesh, bind: [int], sk: Skeleton) -&gt; Mesh
-fn crc_table() -&gt; [int]
 fn crc32(data: [int], from: int, to: int) -&gt; int
 fn adler32(data: [int], from: int, to: int) -&gt; int
-fn put_be(out: [int], v: int, n: int) -&gt; [int]
-fn put_bytes(out: [int], more: [int]) -&gt; [int]
-fn png_chunk(out0: [int], kind: [int], data: [int]) -&gt; [int]
 fn png_raw(w: int, h: int, pix: [int]) -&gt; [int]
-fn zlib_store(out0: [int], data: [int]) -&gt; [int]
 fn png_bytes(w: int, h: int, pix: [int]) -&gt; [int]
 fn save_model(path: str, m: Mesh) -&gt; bool
 fn save_frame(path: str) -&gt; bool
@@ -273,9 +233,6 @@ fn spec_box(w: float, h: float, d: float, x: float, y: float, z: float) -&gt; Sp
 fn spec_cyl(r: float, y_top: float, y_bot: float, seg: int, x: float, y: float, z: float) -&gt; Spec
 fn spec_sphere(r: float, seg: int, rings: int, x: float, y: float, z: float) -&gt; Spec
 fn spec_blade(wide: float, narrow: float, length: float, thick: float, x: float, y: float, z: float) -&gt; Spec
-fn level_seg(base: int, level: int) -&gt; int
-fn spec_part(s: Spec, level: int) -&gt; Part
-fn spec_faces(s: Spec, level: int) -&gt; int
 fn model_faces(specs: [Spec], level: int) -&gt; int
 fn build_specs(specs: [Spec], target: int) -&gt; Built
 fn budget_report(b: Built) -&gt; str

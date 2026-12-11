@@ -37,6 +37,13 @@ curl -fsSL -o "$TMP/avelrik-$V.tar.gz" "https://avelrik.github.io/download/avelr
 tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
 DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"
+
+echo '== the 3D pages against the release the site publishes'
+# A 3D page that names a method the language does not have is the most expensive
+# kind of wrong page: somebody writes the line, the compiler refuses it, and the
+# conclusion is that the language is broken rather than the page. The names come
+# from the tree this site publishes, not from the work tree.
+AVELRIK_TREE="$DIR" node scripts/check-3d-methods.mjs
 rm -rf "$TMP"
 
 echo '== the Windows setup against the archive it claims'
