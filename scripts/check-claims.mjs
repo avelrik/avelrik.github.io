@@ -76,6 +76,7 @@ const ALLOWED = {
     "1.3.9": "the withdrawn archive this page describes",
   },
   "benchmarks.html": {
+    "1.3.44": "the matmul row as this page published it before 1.3.45, kept visible as history beside the re-measured row",
     "11.4.0": "the gcc version the C column was compiled with, named as the tool it is",
     "22.23.5": "the Node version the JavaScript columns ran on, named as the tool it is",
     "1.2.0": "the Mojo version in the dated history table, not a current comparison",
@@ -226,6 +227,8 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
+  "avelrik-1.3.44.tar.gz":
+    "served at its stable URL and no longer linked: 1.3.45 is the current archive, and this is the tree the 1.3.44 setup was built from",
   "avelrik-1.3.43.tar.gz":
     "cut, verified and served, then superseded by 1.3.44 before it was ever published: no page lists it",
   "avelrik-1.3.42.tar.gz":
