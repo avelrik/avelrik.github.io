@@ -227,6 +227,12 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
+  "avelrik-1.3.47.tar.gz":
+    "served ahead of the release it belongs to: the pages link it once the setup built from it has been verified, and until then nothing points at it",
+  "avelrik-1.3.46.tar.gz":
+    "cut, served and never published: 1.3.47 supersedes it before any page named it",
+  "avelrik-1.3.45.tar.gz":
+    "served at its stable URL and no longer linked: 1.3.47 is the current archive, and this is the tree the 1.3.45 setup was built from",
   "avelrik-1.3.44.tar.gz":
     "served at its stable URL and no longer linked: 1.3.45 is the current archive, and this is the tree the 1.3.44 setup was built from",
   "avelrik-1.3.43.tar.gz":
