@@ -38,6 +38,12 @@ tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
 DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"
 
+echo '== the launcher patch against the release the site publishes'
+# The patch lives here and edits a file inside the language release, so nothing in
+# the language's own suite can see it go stale. This is the check that costs
+# nothing and runs before the push instead of seven minutes into a Windows build.
+node scripts/check-launcher-patch.mjs "$DIR"
+
 echo '== the 3D pages against the release the site publishes'
 # A 3D page that names a method the language does not have is the most expensive
 # kind of wrong page: somebody writes the line, the compiler refuses it, and the
