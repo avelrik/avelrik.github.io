@@ -24,22 +24,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: there is no C compiler on the runner before the install
+      - name: establish a compiler-free environment, and say what was there
         shell: pwsh
         run: |
-          # The whole claim is that the setup supplies the compiler. If the runner
-          # already has one, a green run would prove nothing, so this fails rather
-          # than warning.
+          # windows-latest ships gcc, g++ and clang at C:\mingw64\bin, so "no
+          # compiler on the runner" is not true by default and asserting it would
+          # just fail every run. The claim being tested is that the setup supplies
+          # the compiler, so the machine's compilers are taken off PATH, the run
+          # prints what it removed, and it fails if any is still reachable.
+          $names = 'gcc','g++','clang','clang++','cc','cl'
           $found = @()
-          foreach ($n in 'gcc','g++','clang','cc','cl') {
+          foreach ($n in $names) {
             $c = Get-Command $n -ErrorAction SilentlyContinue
             if ($c) { $found += "$n at $($c.Source)" }
           }
-          foreach ($d in 'C:\mingw64','C:\msys64','C:\ProgramData\mingw64','C:\Strawberry') {
-            if (Test-Path $d) { $found += "$d exists" }
+          Write-Host "compilers on the runner before the install: $($found.Count)"
+          $found | ForEach-Object { Write-Host "  $_" }
+
+          $keep = @()
+          foreach ($dir in ($env:PATH -split ';')) {
+            if ($dir -eq '') { continue }
+            $hasCompiler = $false
+            foreach ($n in $names) {
+              if ((Test-Path (Join-Path $dir "$n.exe")) -or (Test-Path (Join-Path $dir $n))) { $hasCompiler = $true }
+            }
+            if ($hasCompiler) { Write-Host "off PATH for this job: $dir" } else { $keep += $dir }
           }
-          if ($found.Count -gt 0) { throw ("a compiler is already here, so this run cannot prove the setup supplies one: " + ($found -join '; ')) }
-          Write-Host "no C compiler anywhere on PATH: the setup has to bring one"
+          $env:PATH = ($keep -join ';')
+          # every later step inherits it, including the install and the run that
+          # has to choose a compiler
+          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $still = @()
+          foreach ($n in $names) {
+            $c = Get-Command $n -ErrorAction SilentlyContinue
+            if ($c) { $still += "$n at $($c.Source)" }
+          }
+          if ($still.Count -gt 0) { throw ("a compiler is still reachable, so this run cannot prove the setup supplies one: " + ($still -join '; ')) }
+          Write-Host "no C compiler reachable: the setup has to bring one"
 
       - name: fetch the pinned toolchain source and check its hash
         shell: pwsh
