@@ -374,6 +374,28 @@ publishes, unpacks it and re-measures `builtins-facts.json` against it. The site
 the only thing that pushes this repo, so a gate before the push does the same work as one
 after it.
 
+### One push at a time, and a push waits for the previous deploy
+
+GitHub Pages rebuilds the whole site artifact on every push, and this site's artifact carries the
+Windows setup, so a deploy takes six to ten minutes. A push that lands while a deploy is running
+cancels the earlier deploy rather than queueing behind it.
+
+Two pushes from the same working copy are safe when the second contains the first: the artifact is
+the whole tree, so the later commit's pages carry the earlier commit's changes even though the
+earlier deploy was cancelled. The hazard is the other case, and it is silent. **A push from a
+branch that does not contain the commit currently deploying reverts it**, because the new artifact
+is built from that branch's tree, and nothing in the output says a page went backwards.
+
+So the rule is: wait for the previous deploy to finish before pushing again, and never push from a
+working copy that has not got the last pushed commit in its history. Eight minutes of waiting is
+cheaper than a page that served for ten minutes and then silently did not.
+
+**Noted and deliberately not done:** moving the setup out of the Pages artifact into a release asset
+would make a deploy take seconds. It would also move every download URL, and those are published:
+`avelrik.github.io/download/avelrik-<version>.tar.gz` appears in release notes, on the install page
+and in whatever people have bookmarked. Trading somebody else's working link for a faster deploy of
+our own is not a trade worth making. If it is ever done, the old paths have to keep working.
+
 Two of the three open items are closed. CI has a workflow that can go green:
 `.github/workflows/windows-setup.yml` builds the toolchain, the cut and the setup on
 windows-latest and tests what it built. And the Windows install has been run, on that
