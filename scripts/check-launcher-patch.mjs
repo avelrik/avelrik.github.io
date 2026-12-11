@@ -47,6 +47,7 @@ for (const needle of ["BUNDLED_CC", "javascript backend, because no C compiler w
   }
 }
 
+const started = process.hrtime.bigint();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "launcher-patch-"));
 let out = "";
 try {
@@ -93,7 +94,8 @@ try {
   // and it has to still be a file node will load
   try { execFileSync(process.execPath, ["--check", path.join(tmp, "bin", "avelrik.js")], { stdio: ["ignore", "pipe", "pipe"] }); }
   catch (e) { console.error("check-launcher-patch: FAILED: the patched bin/avelrik.js is not valid JavaScript"); process.stderr.write((e.stderr || "")); process.exit(1); }
-  console.log(`MATCHED       windows/avelrik-launcher.patch applies to ${path.basename(tree)}/bin/avelrik.js, and the result carries the compiler lookup and the backend line`);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  console.log(`MATCHED       windows/avelrik-launcher.patch applies to ${path.basename(tree)}/bin/avelrik.js, and the result carries the compiler lookup and the backend line (${ms.toFixed(0)} ms)`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -479,3 +479,29 @@ The gate now runs as `sh scripts/prepublish.sh > log 2>&1; echo "exit=$?"`, and 
 release reads that number before pushing. The general form: a check that reports the status of
 the last command in a pipeline is reporting on the wrong program, and a guard that fails open
 is worse than no guard, because it is believed.
+
+## A version that was built, verified and never reached anybody is skipped, not shipped
+
+1.3.46 was cut, its setup was built on Windows, installed, run, hashed and served, and it was never
+the site's version: 1.3.47 superseded it before any page named it. The rule that came out of that is
+the one to apply to the next one.
+
+**A version nobody could download is not a version.** The page moves straight from the release before
+it to the release after it, and the skipped number appears nowhere: no changelog entry, no version
+string, no row in the record, no mention in a sentence. Listing it would send a reader looking for a
+file that never existed, and the changelog is where a reader goes to find out what a version was.
+
+**What it did ship stays, declared as served and unlinked.** Its archive and its setup are still
+served at their stable URLs and nothing links them. `SERVED_UNLINKED_ARCHIVES` in
+`scripts/check-claims.mjs` carries the entry and the reason, in the same commit that stops linking
+them, so the claims run stays honest about what is on disk rather than being taught to ignore a 404
+that is not there.
+
+**Its work is not thrown away, and it is not attributed to it either.** Whatever the skipped version
+changed appears under the version that ships. 1.3.46's recursion-guard work is described in
+1.3.47's entry, because that is the release a reader can actually install.
+
+**The pages are not pushed while the site is between versions.** The local commit carrying the
+skipped version's pages is discarded rather than amended, `site-version.txt` stays on the release
+that is live until the new setup serves and has been hashed from its URL, and the push happens once.
+A site that is briefly on 1.3.46 and then on 1.3.47 was never a site anybody could use.
