@@ -36,6 +36,12 @@ for (const [what, p] of [["bin/avelrik.js", src], ["windows/avelrik-launcher.pat
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "launcher-patch-"));
 let out = "";
 try {
+  // A git repo, because that is where the workflow applies it: inside a repo,
+  // git apply reads the patch header, and a patch carrying its own "diff --git"
+  // and index lines is skipped as already applied instead of failing. A check
+  // that applies the patch outside a repo cannot see that, and this check exists
+  // because that exact difference cost a release.
+  execFileSync("git", ["init", "-q", "."], { cwd: tmp, stdio: ["ignore", "pipe", "pipe"] });
   fs.mkdirSync(path.join(tmp, "bin"));
   fs.copyFileSync(src, path.join(tmp, "bin", "avelrik.js"));
   try {
@@ -50,7 +56,13 @@ try {
   }
   const patched = fs.readFileSync(path.join(tmp, "bin", "avelrik.js"), "utf8");
   const before = fs.readFileSync(src, "utf8");
-  if (patched === before) { console.error("check-launcher-patch: FAILED: the patch applied and changed nothing"); process.exit(1); }
+  if (/Skipped patch/.test(out) || patched === before) {
+    console.error("check-launcher-patch: FAILED: git apply skipped the patch and changed nothing.");
+    console.error("A patch that carries its own 'diff --git' or 'index' header is treated as already applied inside a repo.");
+    console.error("Keep the plain '--- a/...' and '+++ b/...' header the patch has always had.");
+    process.stderr.write(out);
+    process.exit(1);
+  }
   // the three things the setup depends on, named so a re-cut that loses one fails here
   const wanted = [
     ["BUNDLED_CC", "the compiler in the install is looked for first"],

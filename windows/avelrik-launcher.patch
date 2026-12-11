@@ -1,5 +1,3 @@
-diff --git a/bin/avelrik.js b/bin/avelrik.js
-index 5ebcf36..34c5022 100644
 --- a/bin/avelrik.js
 +++ b/bin/avelrik.js
 @@ -125,15 +125,37 @@ function exitFromRun(r, what) {
