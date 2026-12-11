@@ -166,5 +166,20 @@ printf 'include: %s files, %s MB -> %s files, %s MB\n' \
   "$BEFORE_FILES" "$((BEFORE_BYTES / 1048576))" "$AFTER_FILES" "$((AFTER_BYTES / 1048576))"
 printf 'toolchain: %s MB (%s files)\n' "$(du -sm "$OUT" | cut -f1)" "$(find "$OUT" -type f | wc -l)"
 cp "$W/keep.txt" "${OUT}.headers.txt"
+
+# A canonical digest of the whole tree, computed here rather than by hand, so
+# two machines cannot disagree about how to take it. The listing is sorted in
+# the C locale: a UTF-8 collation ignores punctuation for its primary weight, so
+# the same file list can come out in a different order on a Windows runner and
+# produce a different digest over an identical tree. The second digest ignores
+# paths altogether - it sorts the file hashes, which are hex and order the same
+# under every locale - so a disagreement there means the files differ, not the
+# order.
+TREE=$(cd "$OUT" && find . -type f | LC_ALL=C sort | xargs sha256sum | LC_ALL=C sha256sum | cut -d' ' -f1)
+TREE_NOPATH=$(cd "$OUT" && find . -type f -print0 | xargs -0 sha256sum | awk '{print $1}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+TREE_BYTES=$(cd "$OUT" && find . -type f -printf '%s\n' | awk '{s+=$1} END {print s}')
+echo "tree digest, path order, C locale: $TREE"
+echo "tree digest, paths ignored:        $TREE_NOPATH"
+echo "tree bytes, sum of file sizes:     $TREE_BYTES"
 echo "the kept headers are listed in ${OUT}.headers.txt"
 echo "cut tree: $OUT"
