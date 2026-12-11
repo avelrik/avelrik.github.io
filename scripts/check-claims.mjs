@@ -102,6 +102,7 @@ const ALLOWED = {
     "1.2.0": "the Mojo version in the dated history table, not a current comparison",
   },
   "install.html": {
+    "1.3.43": "the release that made 77 library functions private, named as the reason an old setup is for reproducing a build rather than for starting one",
     "16.2.0": "the GCC version the toolchain inside the setup carries, named in the licence paragraph",
     "14.0.0": "the mingw-w64 version whose headers and import libraries that toolchain carries",
     "1.3.7": "the --target windows --gui failure note",

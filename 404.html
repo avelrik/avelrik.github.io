@@ -34,13 +34,12 @@
 <main>
 <h1>That address is not here</h1>
 <p id="what">Nothing on this site answers at this address. It may have moved, or the link may have a typo in it.</p>
-<p id="downloads" hidden><b>If you were after a download:</b> the current Windows setup is on <a href="/download.html">the download page</a>, and every older setup this site used to serve is in <a href="/download-archive.html">the download archive</a>, which links each one to the file itself.</p>
+<p id="downloads"><b>If you were after a download:</b> the current Windows setup is on <a href="/download.html">the download page</a>, and every older setup this site used to serve is in <a href="/download-archive.html">the download archive</a>, which links each one to the file itself.</p>
 <p>Where things are: <a href="/">the front page</a>, <a href="/install.html">install</a>, <a href="/docs/language.html">the language</a>, <a href="/download.html">download</a>, <a href="/changelog.html">changelog</a>.</p>
 <script>
 // A person who followed an old /download/ link is the case worth handling: say
 // what happened to those files rather than leaving them at "not here".
 if (location.pathname.indexOf("/download/") === 0) {
-  document.getElementById("downloads").hidden = false;
   document.getElementById("what").textContent = "The file that used to be at this address is in the download archive, not in the site's own folder any more.";
 }
 </script>
