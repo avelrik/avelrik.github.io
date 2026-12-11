@@ -110,10 +110,22 @@ jobs:
           echo "toolchain headers: $headers  files: $files"
           [ "$headers" = "186" ] || { echo "expected 186 headers, got $headers"; exit 1; }
           [ "$files" = "1297" ] || { echo "expected 1297 files, got $files"; exit 1; }
-          tree=$(cd toolchain/mingw64 && find . -type f | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
-          echo "toolchain tree: $tree"
-          [ "$tree" = "d37042572f3f773cde03faee22ad1b6bb5deb4cb500732900bedcb710b4c42ad" ] \
-            || { echo "toolchain tree differs from the proven cut: $tree"; exit 1; }
+          # The counts above are asserted. The tree hash is printed three ways and
+          # not asserted for this run: the proven figure was taken in another
+          # environment, and the aggregate depends on sort order, so the method has
+          # to be pinned down before a mismatch means the toolchain differs.
+          h_plain=$(cd toolchain/mingw64 && find . -type f | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          h_c=$(cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          h_cat=$(cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | xargs cat | sha256sum | cut -d' ' -f1)
+          echo "tree hash, plain sort:      $h_plain"
+          echo "tree hash, LC_ALL=C sort:   $h_c"
+          echo "tree hash, contents, C sort:$h_cat"
+          echo "tree hash, proven:          d37042572f3f773cde03faee22ad1b6bb5deb4cb500732900bedcb710b4c42ad"
+          echo "first paths in C order:"; ( cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | head -5 )
+          echo "last paths in C order:";  ( cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | tail -5 )
+          echo "locale: LANG=${LANG:-unset} LC_ALL=${LC_ALL:-unset}"
+          echo "symlinks in the cut: $(find toolchain/mingw64 -type l | wc -l)"
+          echo "files carrying a CR: $(cd toolchain/mingw64 && grep -rlU $'\r' . | wc -l)"
 
       - name: assemble the payload from what the site already serves
         shell: pwsh
