@@ -134,7 +134,7 @@ jobs:
           # the live 1.3.41 setup rather than replaced with whatever Node the runner
           # happens to have.
           New-Item -ItemType Directory payload | Out-Null
-          Invoke-WebRequest -Uri 'https://avelrik.github.io/download/avelrik-1.3.41.tar.gz' -OutFile app.tar.gz
+          Invoke-WebRequest -Uri 'https://avelrik.github.io/download/avelrik-1.3.42.tar.gz' -OutFile app.tar.gz
           tar -xzf app.tar.gz -C payload --strip-components=1
           Invoke-WebRequest -Uri 'https://avelrik.github.io/download/AvelrikSetup-1.3.41-694b6581.exe' -OutFile published-setup.exe
           & 'C:\Program Files\7-Zip\7z.exe' x -y -opublished published-setup.exe | Out-Null
@@ -172,14 +172,14 @@ jobs:
           # built beside the payload rather than from inside windows/.
           Copy-Item windows\setup.nsi setup.nsi
           & $mk -V2 setup.nsi
-          if (-not (Test-Path 'AvelrikSetup-1.3.41-toolchain.exe')) { throw "no setup was produced" }
-          $s = Get-Item 'AvelrikSetup-1.3.41-toolchain.exe'
+          if (-not (Test-Path 'AvelrikSetup-1.3.42-toolchain.exe')) { throw "no setup was produced" }
+          $s = Get-Item 'AvelrikSetup-1.3.42-toolchain.exe'
           Write-Host "setup: $($s.Name) $($s.Length) bytes, sha256 $((Get-FileHash $s.Name -Algorithm SHA256).Hash.ToLower())"
 
       - name: install silently
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.41-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
+          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.42-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
           Write-Host "installer exit code: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
 
@@ -258,5 +258,5 @@ jobs:
           path: |
             hello.exe
             starcatch.exe
-            AvelrikSetup-1.3.41-toolchain.exe
+            AvelrikSetup-1.3.42-toolchain.exe
           if-no-files-found: warn
