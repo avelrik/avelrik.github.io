@@ -36,24 +36,15 @@
 <p class="lede">Five programs, four languages, one machine. Avelrik emits C and lets gcc do the work, so the honest reading is "as fast as C on some loops, slower on others". It is not the fastest at anything here, and this page does not say it is.</p>
 
 <h2>The table</h2>
-<p>Wall-clock seconds, process start included, best of 3 runs (Python 1 run). Every program's output was checked equal across all the languages in the table, so a number is a number for the same work. Measured 11 December 2026 with Avelrik 1.3.44, with the matmul row re-measured on 1.3.45, whose bounds-check hoist is what moved it; the 1.3.44 matmul row is kept in the history below.</p>
+<p>Wall-clock seconds, process start included, best of 3 runs (Python 1 run). Every program's output was checked equal across all the languages in the table, so a number is a number for the same work. Measured 11 December 2026 with Avelrik 1.3.44.</p>
 <table>
 <thead><tr><th>program</th><th>C gcc -O3 (hand-written)</th><th>Avelrik to C (checked)</th><th>Avelrik to C (<code>--unsafe</code>)</th><th>Avelrik to JS (node)</th><th>JavaScript (hand, node)</th><th>Python 3</th></tr></thead>
 <tbody>
 <tr><td>fib</td><td>0.17</td><td>0.30</td><td>0.30</td><td>1.74</td><td>1.07</td><td>skipped</td></tr>
 <tr><td>sieve</td><td>0.09</td><td>0.15</td><td>0.15</td><td>1.05</td><td>0.17</td><td>skipped</td></tr>
 <tr><td>mandel</td><td>0.11</td><td>0.11</td><td>0.11</td><td>0.15</td><td>0.14</td><td>8.93</td></tr>
-<tr><td>matmul</td><td>0.034</td><td>0.044</td><td>0.043</td><td>0.44</td><td>0.23</td><td>26.01</td></tr>
+<tr><td>matmul</td><td>0.03</td><td>0.12</td><td>0.04</td><td>0.44</td><td>0.23</td><td>26.01</td></tr>
 <tr><td>collatz</td><td>0.64</td><td>0.71</td><td>0.70</td><td>4.81</td><td>4.78</td><td>skipped</td></tr>
-</tbody>
-</table>
-
-<h2>History: the matmul row before 1.3.45</h2>
-<p>The matmul row read 0.03 against C, 0.12 checked, 0.04 with <code>--unsafe</code>, 0.44 in JS, 0.23 in hand-written JS and 26.01 in Python when this table was first published with 1.3.44, and it is kept here rather than overwritten, because the move from 0.12 s to 0.044 s is the change 1.3.45 is about. The new row is read from the 1.3.45 archive's <code>CHANGELOG.md</code>, which records 0.119 s to 0.044 s against C's 0.034 and <code>--unsafe</code>'s 0.043 on the same machine, with every output still equal to the C output. The other four rows are unchanged from the 1.3.44 run.</p>
-<table>
-<thead><tr><th>program</th><th>C gcc -O3 (hand-written)</th><th>Avelrik to C (checked)</th><th>Avelrik to C (<code>--unsafe</code>)</th><th>Avelrik to JS (node)</th><th>JavaScript (hand, node)</th><th>Python 3</th></tr></thead>
-<tbody>
-<tr><td>matmul, 1.3.44</td><td>0.03</td><td>0.12</td><td>0.04</td><td>0.44</td><td>0.23</td><td>26.01</td></tr>
 </tbody>
 </table>
 
@@ -67,8 +58,8 @@
 
 <h2>Where Avelrik loses</h2>
 <ul>
-<li><b>It is not faster than C anywhere in this table.</b> Equal on mandelbrot, 1.1 times slower on collatz, 1.7 on sieve, 1.8 on recursive fib, and 1.3 on matmul since 1.3.45, where it was 3.5 before the bounds check left the loop.</li>
-<li><b>Bounds checks cost real time on array-heavy code, and the check a provable loop cannot need was most of it.</b> matmul read 4 times C with the checks on and 1.3 times with <code>--unsafe</code> until 1.3.45, which checks such a loop once before it starts: the checked build is 0.044 s against C's 0.034 and <code>--unsafe</code>'s 0.043, within 5 per cent of the unchecked build. sieve is 1.7 times either way, because it is not index-heavy.</li>
+<li><b>It is not faster than C anywhere in this table.</b> Equal on mandelbrot, 1.1 times slower on collatz, 1.7 on sieve, 1.8 on recursive fib, 4 on matmul.</li>
+<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is 4 times C with the checks on and 1.3 times with <code>--unsafe</code>; sieve is 1.7 times either way, because it is not index-heavy.</li>
 <li><b>Recursion is the worst case here.</b> fib is 1.8 times C, and the collector is not the reason: the same program built with <code>--no-gc</code> measures 0.31 against 0.30 with it.</li>
 <li><b>The JS backend is at or behind hand-written JS.</b> Level on collatz (4.81 against 4.78), behind on fib (1.74 against 1.07) and matmul (0.44 against 0.23), and 6 times behind on sieve, because the sieve uses a plain array of booleans where the hand-written version uses a typed array.</li>
 <li><b>Python 3</b> is 8.9 seconds on mandelbrot and 26 on matmul: 80 to 800 times C on these programs.</li>

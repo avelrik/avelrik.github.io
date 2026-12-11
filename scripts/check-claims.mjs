@@ -76,7 +76,7 @@ const ALLOWED = {
     "1.3.9": "the withdrawn archive this page describes",
   },
   "benchmarks.html": {
-    "1.3.44": "the matmul row as this page published it before 1.3.45, kept visible as history beside the re-measured row",
+    "1.3.44": "the release the table's numbers were measured on, named as the measurement it is; the page's rows are that run's and stay that run's until a run of a later release replaces them",
     "11.4.0": "the gcc version the C column was compiled with, named as the tool it is",
     "22.23.5": "the Node version the JavaScript columns ran on, named as the tool it is",
     "1.2.0": "the Mojo version in the dated history table, not a current comparison",
