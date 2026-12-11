@@ -13,7 +13,7 @@ Unicode true
 !include "WinMessages.nsh"
 
 !define APPNAME "Avelrik"
-!define VERSION "1.3.43"
+!define VERSION "1.3.44"
 !define PUBLISHER "Avelrik"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Avelrik"
 
