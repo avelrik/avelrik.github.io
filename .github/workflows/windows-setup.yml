@@ -110,22 +110,21 @@ jobs:
           echo "toolchain headers: $headers  files: $files"
           [ "$headers" = "186" ] || { echo "expected 186 headers, got $headers"; exit 1; }
           [ "$files" = "1297" ] || { echo "expected 1297 files, got $files"; exit 1; }
-          # The counts above are asserted. The tree hash is printed three ways and
-          # not asserted for this run: the proven figure was taken in another
-          # environment, and the aggregate depends on sort order, so the method has
-          # to be pinned down before a mismatch means the toolchain differs.
-          h_plain=$(cd toolchain/mingw64 && find . -type f | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
-          h_c=$(cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
-          h_cat=$(cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | xargs cat | sha256sum | cut -d' ' -f1)
-          echo "tree hash, plain sort:      $h_plain"
-          echo "tree hash, LC_ALL=C sort:   $h_c"
-          echo "tree hash, contents, C sort:$h_cat"
-          echo "tree hash, proven:          d37042572f3f773cde03faee22ad1b6bb5deb4cb500732900bedcb710b4c42ad"
-          echo "first paths in C order:"; ( cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | head -5 )
-          echo "last paths in C order:";  ( cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | tail -5 )
-          echo "locale: LANG=${LANG:-unset} LC_ALL=${LC_ALL:-unset}"
-          echo "symlinks in the cut: $(find toolchain/mingw64 -type l | wc -l)"
-          echo "files carrying a CR: $(cd toolchain/mingw64 && grep -rlU $'\r' . | wc -l)"
+          # The numbers that pin the tree. The counts are asserted, and so are the
+          # byte total and the digest that ignores paths: that one sorts the file
+          # hashes, which are hex and order the same under every locale, so no
+          # collation can move it. The ordered digest is printed for the record and
+          # not asserted, because it depends on the shell's sort order and the same
+          # tree gives two different numbers on a POSIX box and on a UTF-8 one.
+          bytes=$(cd toolchain/mingw64 && find . -type f -printf '%s\n' | awk '{s+=$1} END {print s}')
+          nopath=$(cd toolchain/mingw64 && find . -type f -print0 | xargs -0 sha256sum | awk '{print $1}' | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+          ordered=$(cd toolchain/mingw64 && find . -type f | LC_ALL=C sort | xargs sha256sum | LC_ALL=C sha256sum | cut -d' ' -f1)
+          echo "toolchain bytes: $bytes"
+          echo "toolchain digest, paths ignored: $nopath"
+          echo "toolchain digest, path order, C locale (recorded, not asserted): $ordered"
+          [ "$bytes" = "137117445" ] || { echo "expected 137117445 bytes, got $bytes"; exit 1; }
+          [ "$nopath" = "10e669476d023cff1fbdf205763c408100f459609dee1afd200d3e6b6ab6a207" ] \
+            || { echo "the cut tree differs from the proven one: $nopath"; exit 1; }
 
       - name: assemble the payload from what the site already serves
         shell: pwsh
