@@ -1,0 +1,69 @@
+--- a/bin/avelrik.js
++++ b/bin/avelrik.js
+@@ -81,15 +81,37 @@
+ }
+ 
+ function die(msg) { process.stderr.write(msg + '\n'); process.exit(1); }
+-function gccOk() { try { cp.execSync('gcc --version', { stdio: 'ignore' }); return true; } catch { return false; } }
++// The setup ships its own toolchain, so it is looked for before the machine's
++// PATH is consulted: a setup that carries a compiler and then asks the machine
++// for one has not solved anything. AVELRIK_CC still wins, for a user who wants
++// a specific compiler.
++const BUNDLED_CC = path.join(__dirname, '..', 'toolchain', 'mingw64', 'bin',
++  process.platform === 'win32' ? 'x86_64-w64-mingw32-gcc.exe' : 'x86_64-w64-mingw32-gcc');
++function findCC() {
++  if (process.env.AVELRIK_CC) { const ok = exeOk(process.env.AVELRIK_CC); if (ok) return { exe: ok, bundled: false, from: 'AVELRIK_CC' }; }
++  const bundled = exeOk(BUNDLED_CC);
++  if (bundled) return { exe: bundled, bundled: true, from: 'the compiler in this install' };
++  const onPath = exeOk('gcc');
++  if (onPath) return { exe: onPath, bundled: false, from: 'gcc on PATH' };
++  return null;
++}
++// A run that quietly changes backend is the fault this replaces: the user was
++// told the program ran, and never told it ran as JavaScript because no C
++// compiler was found. The backend is now named on every run.
++function gccOk() { return findCC() !== null; }
+ 
+ function nativeBuild(src, exe, opts) {
++  const cc = findCC();
++  if (!cc) die('no C compiler found: this build has no toolchain/ directory beside it and there is no gcc on PATH.\n  Set AVELRIK_CC to a C compiler, or use the setup that carries one.');
+   const c = compile(src, 'c', opts);
+   const cfile = exe + '.c';
+   fs.writeFileSync(cfile, c);
+   const cflags = (process.env.AVELRIK_CFLAGS || DEFAULT_CFLAGS).split(/\s+/).filter(Boolean);
+-  const r = cp.spawnSync('gcc', [...cflags, '-fwrapv', '-o', exe, cfile, '-lm'], { encoding: 'utf8' });
+-  if (r.status !== 0) die('gcc failed:\n' + r.stderr);
++  // Windows: -static so the program does not need libwinpthread beside it, and
++  // the two import libraries the emitted Windows runtime calls into.
++  const win = process.platform === 'win32' ? ['-static', '-lpsapi', '-lwinhttp'] : [];
++  const r = cp.spawnSync(cc.exe, [...cflags, '-fwrapv', '-o', exe, cfile, '-lm', ...win], { encoding: 'utf8' });
++  if (r.status !== 0) die((cc.bundled ? 'the compiler in this install' : 'gcc') + ' failed:\n' + (r.stderr || r.stdout));
+ }
+ 
+ // Windows: find a cross compiler that can produce a PE binary. Order: AVELRIK_MINGW,
+@@ -98,6 +120,8 @@
+ function exeOk(p) { try { cp.execFileSync(p, ['--version'], { stdio: 'ignore' }); return p; } catch { return null; } }
+ 
+ function findWinGcc() {
++  const bundled = exeOk(BUNDLED_CC);
++  if (bundled) return bundled;
+   if (process.env.AVELRIK_MINGW) {
+     const inDir = path.join(process.env.AVELRIK_MINGW, 'x86_64-w64-mingw32-gcc');
+     const p = fs.existsSync(inDir) ? inDir : process.env.AVELRIK_MINGW;
+@@ -288,7 +312,15 @@
+         const r = cp.spawnSync('node', [path.join(__dirname, '..', 'runtime', 'wasm_host.js'), w], { stdio: 'inherit' });
+         exitFromRun(r, 'the wasm host');
+       }
+-      const useJs = flag('--js') || opts.runJs || (!opts.runNative && !gccOk());
++      const cc = findCC();
++      const askedJs = flag('--js') || opts.runJs;
++      const useJs = askedJs || (!opts.runNative && !cc);
++      if (useJs && !askedJs) {
++        process.stderr.write('avelrik: javascript backend, because no C compiler was found\n'
++          + '  the program runs, but it is not a native binary: install a C compiler or use the setup that carries one\n');
++      } else if (!useJs) {
++        process.stderr.write('avelrik: native build via ' + cc.exe + ' (' + cc.from + ')\n');
++      }
+       const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'avelrik-'));
+       if (useJs) {
+         const f = path.join(tmp, base + '.js'); fs.writeFileSync(f, compile(src, 'js', opts));
