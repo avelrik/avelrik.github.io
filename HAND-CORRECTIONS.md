@@ -602,3 +602,14 @@ changelog" and "what 1.2.3 adds" for eleven releases. The title now says what th
 which release is newest, and the description names the newest entry through a stamp rule, so it
 follows `site-version.txt` from here. The page's own history still lists 1.2.3, which is what
 `HISTORICAL` is for.
+
+`benchmarks.html` was carrying the 1.3.48-era table under a sentence saying the numbers came from the
+1.3.47 archive. A page that dates its own table is honest but it is also a page inviting a reader to
+distrust it, so the table was regenerated instead: `RUNS=3 SKIP_SLOW_PY=1 taskset -c 0 python3
+run.py` inside the unpacked 1.3.51 tree, which writes `bench/results.md` with its own provenance and
+compares every row's output to the C row's. That file is published at
+`/download/bench-results-1.3.51.md` and the page links it, so the numbers on the page are the file
+and not a transcription. The ratios in "Where Avelrik loses", the `--no-gc` pair, the machine bullet
+and the command bullet were recomputed from it. The copy of `bench/results.md` inside the 1.3.51
+tarball was cut before that run and still carries the older table; the next cut should replace it
+with this one so the archive and the page agree.
