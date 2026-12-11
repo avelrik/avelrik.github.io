@@ -35,6 +35,7 @@
 <h1>Benchmarks, measured and published with the losses in</h1>
 <p class="lede">Five programs, four languages, one machine. Avelrik emits C and lets gcc do the work, so the honest reading is "as fast as C on some loops, slower on others". It is not the fastest at anything here, and this page does not say it is.</p>
 
+<p>What the native columns measure, then, is the C the compiler emits, built by the same gcc that builds the hand-written row, plus a small runtime for allocation, strings and the collector. There is no hand-written optimising backend here, and the distance between the checked column and the C column is exactly where the emitted code differs from what a person would have written.</p>
 <h2>The table</h2>
 <p>Wall-clock seconds, process start included, best of 3 runs (Python 1 run). Every row's output was compared to the C row's and matched, so a number is a number for the same work. The table is the one the release's own runner wrote, <a href="/download/bench-results-1.3.51.md">bench-results-1.3.51.md</a>, and it keeps that file's three decimals, because at two the difference between 0.020 and 0.025 is a single digit of rounding and the gap disappears. Measured 11 December 2026.</p>
 <table>
