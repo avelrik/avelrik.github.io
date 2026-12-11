@@ -62,6 +62,7 @@ const ALLOWED = {
     "1.3.33": "the tree the film module's signatures and the program's output were read from on 10 December 2026",
   },
   "docs/builtins.html": {
+    "1.3.41": "the release the built-in, keyword and library-function counts on this page were measured on, before 1.3.42",
     "1.3.34": "the release the built-in, keyword and library-function counts were measured on, ahead of the installer this site serves",
     "1.3.33": "the release the previous built-in count was measured on",
     "1.3.20": "the release the table below the counts is a listing of, named as a snapshot",
@@ -87,7 +88,10 @@ const ALLOWED = {
     "1.0.0": "the first release, whose meaning the page explains",
   },
   "docs/features.html": { "1.1.0": "the tag it was republished from" },
-  "docs/spec.html": { "1.1.0": "the tag it was republished from" },
+  "docs/spec.html": {
+    "1.3.41": "the release the finite() examples were run on, named as the measurement it is",
+    "1.1.0": "the tag it was republished from",
+  },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
   "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
   "index.html": {
@@ -216,6 +220,8 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
+  "avelrik-1.3.41.tar.gz":
+    "served at its stable URL and no longer linked: 1.3.42 is the current archive, and this is the tree the 1.3.41 setup was built from",
   "avelrik-1.3.40.tar.gz":
     "served at its stable URL and no longer linked: 1.3.41 is the current archive, and 1.3.40's nine node_modules/.bin links do not resolve, which 1.3.41 fixes",
   "avelrik-1.3.37.tar.gz":
