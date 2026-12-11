@@ -26,9 +26,27 @@ v=$(cat site-version.txt)
 bad=0
 for f in *.html docs/*.html 3d/*.html; do
   [ -f "$f" ] || continue
-  for got in $(grep -o "Avelrik [0-9][0-9.]*[0-9]." "$f" | sed "s/Avelrik //;s/.$//" | sort -u); do
-    if [ "$got" != "$v" ] && [ "$got" != "1.1.0" ]; then echo "$f: footer says $got, expected $v"; bad=1; fi
-  done
+  # The version on a page is either this release, or an older one named as what
+  # it is: the sentence it sits in says the number was measured, or the table it
+  # sits in is presented as history. What this guard is for is the other case -
+  # a page that reads as if it were measured on today's build - so the label is
+  # required rather than the older number being banned, which would forbid ever
+  # recording what an earlier release measured.
+  hits=$(grep -o ".\{0,60\}Avelrik [0-9][0-9.]*[0-9]" "$f" || true)
+  if [ -n "$hits" ]; then
+    ifs_save=$IFS
+    IFS='
+'
+    for line in $hits; do
+      got=$(printf '%s' "$line" | sed 's/.*Avelrik //')
+      case "$got" in "$v"|"1.1.0") continue ;; esac
+      case "$line" in
+        *[Mm]easured*|*[Hh]istory*) ;;
+        *) echo "$f: names $got, which is not $v and is not labelled as a measurement or as history"; bad=1 ;;
+      esac
+    done
+    IFS=$ifs_save
+  fi
   # A link to an older release is not drift when the file it names is that
   # release's own recorded asset: the Windows setup still carries 1.3.7 and
   # lives in the v1.3.7 release, so the pages link there on purpose.
