@@ -38,6 +38,9 @@ tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
 DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"
 
+echo '== the sitemap against the pages and their last changes'
+node scripts/gen-sitemap.mjs --check
+
 echo '== the launcher patch against the release the site publishes'
 # The patch lives here and edits a file inside the language release, so nothing in
 # the language's own suite can see it go stale. This is the check that costs

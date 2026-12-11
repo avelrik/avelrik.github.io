@@ -360,6 +360,20 @@ success. It now prints `examined N page(s), changed M` on every run, and a rule 
 matches nothing is a fault that exits 1 - the population is counted, then the count is
 checked.
 
+## The pages that are not for readers
+
+Four pages exist and nothing points at them on purpose, and the sitemap leaves them out:
+`gallery.html` and `shelf.html` say the model library is being rebuilt and will describe the new one
+when it ships, `play.html` says the playground moved to `/playground`, and `lab.html` is a private
+room behind a password. All four carry `<meta name="robots" content="noindex">`, so a crawler that
+finds one anyway does not index a page that tells a stranger nothing.
+
+`scripts/gen-sitemap.mjs` writes the sitemap from the list of pages that are for readers, and stamps
+each entry's `lastmod` from that file's own last change in git rather than a date typed by hand.
+`prepublish` runs it with `--check`, so a page added to the site without being added to the sitemap -
+which is how `benchmarks.html` went unlisted - fails the gate instead of being discovered months
+later.
+
 ## Why there is no CI, and what stands in for it
 
 `.github/workflows/1-claims.yml` cannot be pushed with the token this line has: GitHub
