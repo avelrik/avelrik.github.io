@@ -596,3 +596,9 @@ sentence it allowed quoted a plan (that 1.3.48 would publish `rig_index` and the
 rather than the record. `rig_index` was never published, `rig_find(r, name)` is the public way to
 reach a joint by name, and the six `quat_*` functions, `dot3`, `sub3`, `mul3` and `mix3` are public
 from 1.3.49, which the page now says with 1.3.47 and 1.3.49 as declared exceptions.
+
+`changelog.html`'s description, both social cards and its structured data described "the 1.2.3
+changelog" and "what 1.2.3 adds" for eleven releases. The title now says what the page is rather than
+which release is newest, and the description names the newest entry through a stamp rule, so it
+follows `site-version.txt` from here. The page's own history still lists 1.2.3, which is what
+`HISTORICAL` is for.

@@ -243,6 +243,10 @@ const RULES = [
   // beside it are, and stamp-pages did not own their shape, so 1.3.51 shipped a page
   // that still said the setup installs 1.3.47. check-claims caught it; these two rules
   // are so the next release does not need a hand edit to say what it is.
+  // The changelog's description named 1.2.3 for eleven releases, in the description, the
+  // two social cards and the structured data. The release it names is the newest entry
+  // on the page, so it is stamped like every other version here.
+  [/(newest first: the )\d+\.\d+\.\d+( notes)/g, '$1' + version + '$2', null],
   [/(the setup installs )\d+\.\d+\.\d+( from this archive)/g, '$1' + version + '$2', null],
   [/(The source archive above is )\d+\.\d+\.\d+( and needs Node)/g, '$1' + version + '$2', null],
   [/(carries the )\d+\.\d+\.\d+( compiler)/g, '$1' + version + '$2', null],
