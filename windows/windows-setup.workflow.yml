@@ -1,0 +1,183 @@
+# Windows check for the setup that carries its own compiler.
+#
+# Self-contained on purpose: nothing here is handed a prebuilt installer. The job
+# cuts the C toolchain from the pinned winlibs release, takes the runtime and the
+# launcher out of the setup the site already publishes, assembles the payload,
+# builds the setup with makensis, installs it silently, and then runs what the
+# setup is for: a native build, a standalone exe, and the GUI target.
+#
+# A binary handed to this job would prove that binary runs. This proves the
+# scripts in windows/ reproduce an install that works on a clean Windows machine.
+name: windows-setup
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows-setup.yml'
+      - 'windows/**'
+
+jobs:
+  install-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: there is no C compiler on the runner before the install
+        shell: pwsh
+        run: |
+          # The whole claim is that the setup supplies the compiler. If the runner
+          # already has one, a green run would prove nothing, so this fails rather
+          # than warning.
+          $found = @()
+          foreach ($n in 'gcc','g++','clang','cc','cl') {
+            $c = Get-Command $n -ErrorAction SilentlyContinue
+            if ($c) { $found += "$n at $($c.Source)" }
+          }
+          foreach ($d in 'C:\mingw64','C:\msys64','C:\ProgramData\mingw64','C:\Strawberry') {
+            if (Test-Path $d) { $found += "$d exists" }
+          }
+          if ($found.Count -gt 0) { throw ("a compiler is already here, so this run cannot prove the setup supplies one: " + ($found -join '; ')) }
+          Write-Host "no C compiler anywhere on PATH: the setup has to bring one"
+
+      - name: fetch the pinned toolchain source and check its hash
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip'
+          $want = '3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1'
+          Invoke-WebRequest -Uri $url -OutFile winlibs.zip
+          $got = (Get-FileHash winlibs.zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host "winlibs.zip $((Get-Item winlibs.zip).Length) bytes, sha256 $got"
+          if ($got -ne $want) { throw "winlibs hash mismatch: $got" }
+
+      - name: cut the toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          # windows/make-toolchain.sh unpacks with unzip, which Git Bash does not
+          # carry. Give it one that calls 7-Zip rather than editing the script the
+          # setup was actually built with.
+          if ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/shim"
+            cat > "$RUNNER_TEMP/shim/unzip" <<'SH'
+          #!/bin/sh
+          # unzip -q FILE -d DIR, over 7-Zip
+          file=""; dir="."
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q|-o) shift ;;
+              -d) dir="$2"; shift 2 ;;
+              *) file="$1"; shift ;;
+            esac
+          done
+          exec "/c/Program Files/7-Zip/7z.exe" x -y "-o$(cygpath -w "$dir")" "$(cygpath -w "$file")" >/dev/null
+          SH
+            chmod +x "$RUNNER_TEMP/shim/unzip"
+            export PATH="$RUNNER_TEMP/shim:$PATH"
+            echo "no unzip in Git Bash; using a 7-Zip shim"
+          fi
+          sh windows/make-toolchain.sh winlibs.zip toolchain/mingw64
+          test -f toolchain/mingw64/bin/x86_64-w64-mingw32-gcc.exe
+
+      - name: assemble the payload from what the site already serves
+        shell: pwsh
+        run: |
+          # The compiler tree comes from the release the site publishes, and so do
+          # the runtime and the launcher: node.exe and avelrik.cmd are taken out of
+          # the live 1.3.41 setup rather than replaced with whatever Node the runner
+          # happens to have.
+          New-Item -ItemType Directory payload | Out-Null
+          Invoke-WebRequest -Uri 'https://avelrik.github.io/download/avelrik-1.3.41.tar.gz' -OutFile app.tar.gz
+          tar -xzf app.tar.gz -C payload --strip-components=1
+          Invoke-WebRequest -Uri 'https://avelrik.github.io/download/AvelrikSetup-1.3.41-694b6581.exe' -OutFile published-setup.exe
+          & 'C:\Program Files\7-Zip\7z.exe' x -y -opublished published-setup.exe | Out-Null
+          Copy-Item published\node.exe payload\node.exe
+          Copy-Item published\avelrik.cmd payload\avelrik.cmd
+          Copy-Item -Recurse toolchain payload\toolchain
+          .\payload\node.exe --version
+          Write-Host "payload files: $((Get-ChildItem -Recurse -File payload | Measure-Object).Count)"
+
+      - name: apply the launcher patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd payload
+          git apply --verbose ../windows/avelrik-launcher.patch
+          grep -c 'native build via' bin/avelrik.js
+          node --check bin/avelrik.js
+
+      - name: build the setup
+        shell: pwsh
+        run: |
+          $mk = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress; }
+          if (-not (Test-Path $mk)) { throw "makensis is not on the runner" }
+          # setup.nsi names payload\*.* relative to the working directory, so it is
+          # built beside the payload rather than from inside windows/.
+          Copy-Item windows\setup.nsi setup.nsi
+          & $mk -V2 setup.nsi
+          if (-not (Test-Path 'AvelrikSetup-1.3.41-toolchain.exe')) { throw "no setup was produced" }
+          $s = Get-Item 'AvelrikSetup-1.3.41-toolchain.exe'
+          Write-Host "setup: $($s.Name) $($s.Length) bytes, sha256 $((Get-FileHash $s.Name -Algorithm SHA256).Hash.ToLower())"
+
+      - name: install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.41-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
+          Write-Host "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+
+      - name: the install landed and PATH was written
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Avelrik'
+          if (-not (Test-Path (Join-Path $dir 'bin\avelrik.js'))) { throw "no bin\avelrik.js in $dir" }
+          if (-not (Test-Path (Join-Path $dir 'toolchain\mingw64\bin\x86_64-w64-mingw32-gcc.exe'))) { throw "the compiler the setup carries is not in the install" }
+          $path = [Environment]::GetEnvironmentVariable('Path','User')
+          Write-Host "user PATH: $path"
+          if ($path -notlike "*$dir*") { throw "PATH was not written" }
+
+      - name: avelrik builds and runs natively, and says so
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik --version
+          $out = & avelrik run examples\hello.avk 2>&1 | Out-String
+          Write-Host $out
+          # the line this whole run exists for
+          $backend = ($out -split "`n" | Where-Object { $_ -match 'backend|native build' }) -join ' / '
+          Write-Host "BACKEND LINE: $backend"
+          if ($out -match 'javascript backend') { throw "run fell back to JavaScript with the toolchain installed" }
+          if ($out -notmatch 'native build via') { throw "run did not report a native build" }
+          if ($out -notmatch 'sum 1\.\.10 = 55') { throw "the program did not print its output" }
+
+      - name: a standalone exe, and it runs
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik build examples\hello.avk --target windows -o hello.exe
+          if (-not (Test-Path hello.exe)) { throw "no exe produced" }
+          $o = & .\hello.exe | Out-String
+          Write-Host $o
+          if ($o -notmatch 'Hello, world!') { throw "the exe did not run" }
+
+      - name: the GUI target links on real Windows
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik build examples\starcatch.avk --target windows --gui `
+            --embed examples\assets\hero.json,examples\assets\blip.wav,examples\assets\thud.wav `
+            -o starcatch.exe
+          if (-not (Test-Path starcatch.exe)) { throw "no GUI exe produced" }
+          Get-Item starcatch.exe | Select-Object Name,Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-builds
+          path: |
+            hello.exe
+            starcatch.exe
+            AvelrikSetup-1.3.41-toolchain.exe
+          if-no-files-found: warn
