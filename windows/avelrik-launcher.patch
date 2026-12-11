@@ -1,6 +1,8 @@
+diff --git a/bin/avelrik.js b/bin/avelrik.js
+index 5ebcf36..34c5022 100644
 --- a/bin/avelrik.js
 +++ b/bin/avelrik.js
-@@ -81,15 +81,37 @@
+@@ -125,15 +125,37 @@ function exitFromRun(r, what) {
  }
  
  function die(msg) { process.stderr.write(msg + '\n'); process.exit(1); }
@@ -41,7 +43,7 @@
  }
  
  // Windows: find a cross compiler that can produce a PE binary. Order: AVELRIK_MINGW,
-@@ -98,6 +120,8 @@
+@@ -142,6 +164,8 @@ function nativeBuild(src, exe, opts) {
  function exeOk(p) { try { cp.execFileSync(p, ['--version'], { stdio: 'ignore' }); return p; } catch { return null; } }
  
  function findWinGcc() {
@@ -50,7 +52,7 @@
    if (process.env.AVELRIK_MINGW) {
      const inDir = path.join(process.env.AVELRIK_MINGW, 'x86_64-w64-mingw32-gcc');
      const p = fs.existsSync(inDir) ? inDir : process.env.AVELRIK_MINGW;
-@@ -288,7 +312,15 @@
+@@ -358,7 +382,15 @@ function main(argv) {
          const r = cp.spawnSync('node', [path.join(__dirname, '..', 'runtime', 'wasm_host.js'), w], { stdio: 'inherit' });
          exitFromRun(r, 'the wasm host');
        }
@@ -64,6 +66,6 @@
 +      } else if (!useJs) {
 +        process.stderr.write('avelrik: native build via ' + cc.exe + ' (' + cc.from + ')\n');
 +      }
-       const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'avelrik-'));
+       const tmp = tmpDir('avelrik-');
        if (useJs) {
          const f = path.join(tmp, base + '.js'); fs.writeFileSync(f, compile(src, 'js', opts));
