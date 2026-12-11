@@ -163,7 +163,9 @@ jobs:
       - name: avelrik builds and runs natively, and says so
         shell: pwsh
         run: |
+          # the examples live inside the install, not in this repository
           $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          Set-Location "$env:LOCALAPPDATA\Avelrik"
           avelrik --version
           $out = & avelrik run examples\hello.avk 2>&1 | Out-String
           Write-Host $out
@@ -178,9 +180,11 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
-          avelrik build examples\hello.avk --target windows -o hello.exe
-          if (-not (Test-Path hello.exe)) { throw "no exe produced" }
-          $o = & .\hello.exe | Out-String
+          Set-Location "$env:LOCALAPPDATA\Avelrik"
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'hello.exe'
+          avelrik build examples\hello.avk --target windows -o $exe
+          if (-not (Test-Path $exe)) { throw "no exe produced" }
+          $o = & $exe | Out-String
           Write-Host $o
           if ($o -notmatch 'Hello, world!') { throw "the exe did not run" }
 
@@ -188,11 +192,13 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          Set-Location "$env:LOCALAPPDATA\Avelrik"
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'starcatch.exe'
           avelrik build examples\starcatch.avk --target windows --gui `
             --embed examples\assets\hero.json,examples\assets\blip.wav,examples\assets\thud.wav `
-            -o starcatch.exe
-          if (-not (Test-Path starcatch.exe)) { throw "no GUI exe produced" }
-          Get-Item starcatch.exe | Select-Object Name,Length
+            -o $exe
+          if (-not (Test-Path $exe)) { throw "no GUI exe produced" }
+          Get-Item $exe | Select-Object Name,Length
 
       - uses: actions/upload-artifact@v4
         if: always()
