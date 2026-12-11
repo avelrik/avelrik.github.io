@@ -99,8 +99,21 @@ jobs:
             export PATH="$RUNNER_TEMP/shim:$PATH"
             echo "no unzip in Git Bash; using a 7-Zip shim"
           fi
-          sh windows/make-toolchain.sh winlibs.zip toolchain/mingw64
+          # the tree, then the header cut, then the numbers the proven cut has to
+          # come out as. A build that quietly ships the uncut tree fails here
+          # instead of passing with 4.7 MB of headers nobody uses.
+          sh windows/make-toolchain.sh winlibs.zip "$RUNNER_TEMP/mingw64"
+          sh windows/cut-headers.sh "$RUNNER_TEMP/mingw64" toolchain/mingw64
           test -f toolchain/mingw64/bin/x86_64-w64-mingw32-gcc.exe
+          headers=$(find toolchain/mingw64/x86_64-w64-mingw32/include -type f | wc -l)
+          files=$(find toolchain/mingw64 -type f | wc -l)
+          echo "toolchain headers: $headers  files: $files"
+          [ "$headers" = "186" ] || { echo "expected 186 headers, got $headers"; exit 1; }
+          [ "$files" = "1297" ] || { echo "expected 1297 files, got $files"; exit 1; }
+          tree=$(cd toolchain/mingw64 && find . -type f | sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          echo "toolchain tree: $tree"
+          [ "$tree" = "d37042572f3f773cde03faee22ad1b6bb5deb4cb500732900bedcb710b4c42ad" ] \
+            || { echo "toolchain tree differs from the proven cut: $tree"; exit 1; }
 
       - name: assemble the payload from what the site already serves
         shell: pwsh
