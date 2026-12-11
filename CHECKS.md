@@ -560,3 +560,10 @@ changed appears under the version that ships. 1.3.46's recursion-guard work is d
 skipped version's pages is discarded rather than amended, `site-version.txt` stays on the release
 that is live until the new setup serves and has been hashed from its URL, and the push happens once.
 A site that is briefly on 1.3.46 and then on 1.3.47 was never a site anybody could use.
+**The benchmarks page cannot outlive the release it describes.** Its table is one run, so it is not
+stamped: `stamp-pages.mjs` relabels nothing there. Instead `scripts/check-claims.mjs` reads the
+results file the page links, `/download/bench-results-<version>.md`, and fails when that version is
+not the one in `site-version.txt`. A new release that moves the site forward without regenerating the
+results file and re-reading the table from it stops at the gate, rather than shipping a page whose
+numbers describe a build nobody can download any more. Proved both ways: green on the release the
+page describes, red naming `benchmarks.html` when `site-version.txt` is moved ahead of it.

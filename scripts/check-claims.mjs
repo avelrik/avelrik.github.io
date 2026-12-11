@@ -187,6 +187,16 @@ for (const page of pages) {
     fail("version", page, `${v} is neither the site version (${siteVersion}) nor the release record (${recordVersion}) and is not a declared exception`);
   }
 }
+// benchmarks.html is a specific run, not a claim about the current release, so it
+// must not be relabelled by a stamp: the page names the release whose results file
+// its table came from, and that name has to be the release the site is on. A new
+// release that moves site-version.txt without a fresh results file fails here,
+// instead of leaving the page describing a build nobody can download any more.
+{
+  const m = read("benchmarks.html").match(/\/download\/bench-results-(1\.\d+\.\d+)\.md/);
+  if (!m) fail("benchmarks", "benchmarks.html", "no /download/bench-results-<version>.md link: the page has to name the run its table was read from");
+  else if (m[1] !== siteVersion) fail("benchmarks", "benchmarks.html", `the table is the ${m[1]} run and the site is on ${siteVersion}: regenerate the results file from this release and re-read the table from it`);
+}
 // the record's own line must agree with site-version.txt
 if (recordVersion !== siteVersion) fail("version", "release-assets.txt", `record says ${recordVersion}, site-version.txt says ${siteVersion}`);
 
