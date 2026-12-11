@@ -1,0 +1,41 @@
+Avelrik 1.3.41 - the C toolchain this setup installs
+====================================================
+
+This setup installs a C compiler so that "avelrik run" can build a native
+Windows program without anything else installed. The compiler is GCC 16.2.0
+with binutils 2.47, built for Windows by the winlibs project against
+mingw-w64 14.0.0 (ucrt, release r3). The files are byte for byte the files
+winlibs published; the only change is that most of them were left out to keep
+the download small. The C++ compiler, the Fortran and Objective-C front ends,
+gdb, cmake and most of the headers are not in this install.
+
+Those programs are free software under the GNU General Public License,
+version 3. That licence gives you rights this setup cannot take away: you may
+run the compiler for any purpose, read and change its source, and pass copies
+of it to other people. The licence texts are in this folder:
+
+    COPYING3.txt            the GNU GPL version 3
+    COPYING3.LIB.txt        the GCC Runtime Library Exception
+    COPYING.RUNTIME.txt     the same exception, as shipped by winlibs
+    mingw-w64-COPYING.txt   the mingw-w64 headers and import libraries
+    SOURCES.txt             where the exact source archives are published
+
+WRITTEN OFFER OF SOURCE
+
+For three years from the day you downloaded this setup, we will give you the
+complete corresponding source of GCC 16.2.0 and binutils 2.47 as used to build
+this toolchain, on a durable medium, for no more than the cost of physically
+performing the transfer of that copy to you. Ask by opening an issue at
+
+    https://github.com/avelrik/avelrik.github.io/issues
+
+and say which version you downloaded. You do not have to buy anything, own a
+copy of Avelrik, or be a customer to ask. The same source archives can also be
+downloaded directly, free, from the addresses listed in SOURCES.txt beside this
+file.
+
+The rest of Avelrik - the compiler, the runtime, the documentation and the
+model library - is kode-hq's own work and is not covered by the GPL. Its terms
+are at https://avelrik.github.io/terms.html . Those terms apply to Avelrik, not
+to the GCC and binutils binaries in this folder: nothing here or there limits
+the rights the GPL gives you in those binaries.
