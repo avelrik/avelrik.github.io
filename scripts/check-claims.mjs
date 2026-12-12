@@ -58,9 +58,6 @@ const ALLOWED = {
     "1.3.34": "the runner version, and the bundle whose language-side behaviour this page records: re-measured on it on 10 December 2026",
     "1.3.33": "named as history only: the release where exhausting memory was a silent kernel kill with exit 137",
   },
-  "docs/3d-film.html": {
-    "1.3.33": "the tree the film module's signatures and the program's output were read from on 10 December 2026",
-  },
   "docs/builtins.html": {
     "1.3.42": "the release the built-in counts on this page were measured on before 1.3.44",
     "1.3.41": "the release the built-in, keyword and library-function counts on this page were measured on, before 1.3.42",
@@ -72,13 +69,6 @@ const ALLOWED = {
     "1.3.37": "the version the browser runner reports in its own /health, which is a separate deploy from the setup this site serves; check-limits-live compares this number against that endpoint every day",
     "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
     "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",
-  },
-  "download.html": {
-    "1.3.34": "the source archive this page publishes, which is ahead of the installer it serves",
-    "1.3.33": "the withdrawn archive this page described before 1.3.34",
-    "1.3.7": "the --target windows --gui failure note",
-    "1.3.8": "the Windows GUI target fix note",
-    "1.3.9": "the withdrawn archive this page describes",
   },
   "download-archive.html": {
     "1.3.18": "a version in the download archive, which exists to list the setups this site used to serve and where each one went",
@@ -137,6 +127,8 @@ const ALLOWED = {
   },
   "download.html": {
     "1.3.37": "the runner's version, named to say the playground runs on a separate deploy behind the site's language version",
+    "1.3.34": "the source archive this page published while it was ahead of the installer, if a page sentence still names it",
+    "1.3.33": "the withdrawn archive this page described before 1.3.34",
     "1.3.7": "the release the Windows GUI target failed to compile on; the page says what that failure was so a reader can tell the fix apart",
     "1.3.8": "the release that fixed the Windows GUI target, which the page names as the first one that builds it",
     "1.3.9": "the last archive published under the MIT licence file, and the one this page says was withdrawn; both facts are about that release and no other",

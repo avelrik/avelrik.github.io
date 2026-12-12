@@ -41,9 +41,13 @@ if (version !== siteVersion) {
   die(`the newest changelog heading says ${version} and site-version.txt says ${siteVersion}: one of them is wrong, and this page will not guess which`);
 }
 
+// A changelog heading is a label, not a sentence: "1.3.54, the first ten minutes work, is the newest
+// release" was a heading pushed into a sentence frame, and it did not parse. The heading is set as
+// the label it is, followed by its own full stop, and the next sentence stands alone. Any heading
+// anyone writes later, colon and all, drops into the same frame.
 const headline = title
-  ? `<strong>${version}</strong>, <a href="/changelog.html">${title}</a>, is the newest release.`
-  : `<strong>${version}</strong> is the newest release, and <a href="/changelog.html">the changelog</a> says what changed.`;
+  ? `<strong>Release ${version}:</strong> <a href="/changelog.html">${title}</a>.`
+  : `<strong>Release ${version}.</strong> <a href="/changelog.html">The changelog</a> says what changed.`;
 const line =
   `${START}<p class="note">${headline} ` +
   `<a href="/3d.html">Build a model</a>, <a href="/3d/video.html">render it to video</a>, ` +

@@ -708,3 +708,16 @@ otherwise. That number is a live fact, so it is declared in check-claims with it
 check-claims had four separate `"index.html"` entries in its ALLOWED map. A JavaScript object keeps
 the last duplicate key, so three of them, including the 1.3.34 allowance for the structured data, had
 never applied to anything. They are merged into one entry.
+
+The news line read "1.3.54, the first ten minutes work, is the newest release": a changelog heading pushed
+into a sentence frame. A heading is a label, so it is set as one now, followed by its own full stop,
+and the next sentence stands alone. Any heading written later, colon and all, drops into the same
+frame.
+
+`scripts/check-dup-keys.mjs` parses every script with acorn and reports an object literal that sets the
+same key twice, because a JavaScript object keeps the last one silently. It found two more in
+check-claims.mjs beyond the index.html ones: `docs/3d-film.html` and `download.html` each appeared
+twice in the allowed-version map, so five allowances across the three had never applied to anything.
+All merged, and the check runs in prepublish. Proved failing on a file with `{ a: 1, b: 2, a: 3 }`.
+YAML has the same fault and no check yet: the workflow file I corrupted today had two `name:` keys and
+two `steps:`, and it still looked like a workflow.

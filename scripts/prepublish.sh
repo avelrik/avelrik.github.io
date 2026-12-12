@@ -77,6 +77,12 @@ echo '== the front page news line against the changelog'
 # heading now, and this fails if the page does not carry it.
 node scripts/gen-news.mjs --check
 
+echo '== no object literal in scripts/ sets the same key twice'
+# check-claims.mjs carried four "index.html" entries and two "download.html" entries in one map, and
+# a JavaScript object keeps the last, so five of those allowances had never applied to anything.
+# Nothing in the world would have reported it.
+node scripts/check-dup-keys.mjs
+
 echo '== the launcher patch against the release the site publishes'
 # The patch lives here and edits a file inside the language release, so nothing in
 # the language's own suite can see it go stale. This is the check that costs
