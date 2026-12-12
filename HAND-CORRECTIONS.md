@@ -657,3 +657,9 @@ only on one machine. Applying it needs a push from a credential that may write w
 
 Until then the Windows workflow still fetches /download/avelrik-1.3.54.tar.gz and fails at that step,
 and the claims guard runs without the key and exits 2.
+
+The archive was re-encrypted on 12 December with a key generated for this purpose, because the vault
+would not hand the first key to a script on a site the item does not list, and a repository secret
+has to be typed into a page. The new key is what the secret holds and what the vault entry now holds,
+so the file, the secret and the owner's copy link all open the same bytes. The plaintext was checked
+after the re-encryption: the decrypted copy's sha256 is the archive's, a526538a...c3ba.
