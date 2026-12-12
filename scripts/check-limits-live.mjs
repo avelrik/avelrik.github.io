@@ -24,6 +24,9 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const limits = JSON.parse(fs.readFileSync(path.join(root, "limits.json"), "utf8"));
 const runner = (process.env.RUNNER || limits.runner).replace(/\/+$/, "");
+// The site whose front page names the runner version. SITE exists so the comparison can be shown
+// failing without editing the live page: point it at a copy that says a different number.
+const site = (process.env.SITE || "https://avelrik.github.io").replace(/\/+$/, "");
 const L = limits.limits;
 
 let differs = 0;
@@ -57,6 +60,27 @@ if (health.status !== "ok") {
   process.exit(2);
 }
 ok("the runner answers /health", `${health.service} ${health.service_version}, engine ${health.avelrik}`);
+
+// The front page tells a visitor which version the browser runner is on, so nobody believes he is
+// running the release the setup carries when he is not. That number is a live fact about a separate
+// deploy, so it is compared here instead of trusted: the runner moving without the page moving is a
+// page that lies about which compiler a visitor's program runs on.
+let frontPage = "";
+try {
+  frontPage = await (await fetch(`${site}/`, { signal: AbortSignal.timeout(20000) })).text();
+} catch (e) {
+  console.error(`check-limits-live: cannot read ${site}/ to compare the runner version it names: ${e.message}`);
+  process.exit(2);
+}
+const named = (frontPage.match(/That runner is on (1\.\d+\.\d+)/) || [])[1];
+const live = String(health.avelrik || "").split("+")[0];
+if (!named) {
+  console.error("check-limits-live: the front page no longer says which version the browser runner is on, so this check cannot run");
+  process.exit(2);
+}
+named === live
+  ? ok("the front page names the runner's version", `the page says ${named}, /health says ${live}`)
+  : bad("the front page names the runner's version", `the page says ${named}, /health says ${live}: update index.html, or the runner if it is the one behind`);
 
 const declared = health.limits || {};
 const same = (name, mine, theirs) => (mine === theirs ? ok(`${name} declared`) : bad(`${name} declared`, `limits.json says ${mine}, /health says ${theirs}`));
