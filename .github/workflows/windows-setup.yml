@@ -126,18 +126,42 @@ jobs:
           [ "$nopath" = "10e669476d023cff1fbdf205763c408100f459609dee1afd200d3e6b6ab6a207" ] \
             || { echo "the cut tree differs from the proven one: $nopath"; exit 1; }
 
+      - name: put the archive in place from the copy committed to this repo
+        shell: bash
+        env:
+          AVELRIK_ARCHIVE_KEY: ${{ secrets.AVELRIK_ARCHIVE_KEY }}
+        run: |
+          set -euo pipefail
+          # This job used to fetch the archive from the site. The site stopped serving it
+          # on 12 December 2026 at the owner's instruction, so that fetch is a 404 now.
+          # The archive is committed encrypted at .github/private/ and its key is a
+          # repository secret: the bytes come from the same commit as the rest of this
+          # run, no public URL is involved, and a missing key fails the run instead of
+          # building something that is not the release.
+          if [ -z "${AVELRIK_ARCHIVE_KEY:-}" ]; then
+            echo "AVELRIK_ARCHIVE_KEY is not set, so the archive cannot be decrypted and nothing can be assembled"
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in .github/private/avelrik-1.3.54.tar.gz.enc -out app.tar.gz \
+            -pass env:AVELRIK_ARCHIVE_KEY
+          got=$(sha256sum app.tar.gz | cut -d' ' -f1)
+          want=a526538aa25a68ff57958365eee4789184f231f7633dcdacf9472b4dc5e7c3ba
+          echo "app.tar.gz $(stat -c %s app.tar.gz) bytes, sha256 $got"
+          if [ "$got" != "$want" ]; then
+            echo "the decrypted archive is not the 1.3.54 archive: $got"
+            exit 1
+          fi
+
       - name: assemble the payload from what the site already serves
         shell: pwsh
         run: |
-          # The compiler tree comes from the release the site publishes, and so do
-          # the runtime and the launcher: node.exe and avelrik.cmd are taken out of
-          # a published setup rather than replaced with whatever Node the runner
-          # happens to have. That setup is fetched from the downloads-archive
-          # release, not from a page on the site: the site only ever serves the
-          # current setup, so a page URL here 404s the moment the next setup ships
-          # (it did, and that is why the run after 1.3.47 failed at this step).
+          # The compiler tree is app.tar.gz, decrypted in the step above from the copy
+          # committed to this repo. The runtime and the launcher are taken out of a
+          # published setup rather than replaced with whatever Node the runner happens
+          # to have; that setup comes from the downloads-archive release, not from a
+          # page on the site, because the site only ever serves the current setup.
           New-Item -ItemType Directory payload | Out-Null
-          Invoke-WebRequest -Uri 'https://avelrik.github.io/download/avelrik-1.3.54.tar.gz' -OutFile app.tar.gz
           tar -xzf app.tar.gz -C payload --strip-components=1
           $setup = 'https://github.com/avelrik/avelrik.github.io/releases/download/downloads-archive/AvelrikSetup-1.3.41-694b6581.exe'
           Invoke-WebRequest -Uri $setup -OutFile published-setup.exe
