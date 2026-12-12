@@ -71,6 +71,12 @@ node scripts/gen-builtins.mjs --verify-source "$DIR"
 echo '== the sitemap against the pages and their last changes'
 node scripts/gen-sitemap.mjs --check
 
+echo '== the front page news line against the changelog'
+# The front page carried "1.2.0 added four modules" while selling 1.3.54: twenty releases of drift
+# in the one paragraph a returning visitor reads first. It is written from the changelog's newest
+# heading now, and this fails if the page does not carry it.
+node scripts/gen-news.mjs --check
+
 echo '== the launcher patch against the release the site publishes'
 # The patch lives here and edits a file inside the language release, so nothing in
 # the language's own suite can see it go stale. This is the check that costs

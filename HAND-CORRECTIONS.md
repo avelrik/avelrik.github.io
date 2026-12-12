@@ -681,3 +681,30 @@ The same run confirmed the bytes the site serves for the setup: 40,176,689 bytes
 Three places on the site said the setup had been installed and run on "a Windows Server 2022 x64 machine in CI". The runs that prove it, 48954355919 and the published-setup job on 2a5836b, both ran on Microsoft Windows Server 2025 (runner image windows-2025-vs2026, read from the job log). The sentence was wrong about the machine before it was narrow about the evidence, so install.html and both places in download.html now carry the same sentence, naming the version the run used, and the note in install.html no longer repeats the list it already gives. The `1.3.54` line in release-assets.txt carried the same 2022 wording, and also still said the archive is "served at /download/avelrik-1.3.54.tar.gz", which stopped being true when the archive was withdrawn; both are corrected on that line. The older release lines carry the 2022 wording for their own runs and have not been re-checked.
 
 The older release lines in release-assets.txt named "Windows Server 2022 x64" for their own CI runs. Those run logs have not been re-read, and a version nobody verified is the thing this week was about, so the version came out: the lines now say "a GitHub Actions Windows runner". Only the 1.3.54 line names a version, because that run was read (Microsoft Windows Server 2025, image windows-2025-vs2026). An unversioned true sentence does not go stale the next time windows-latest moves.
+
+The front page changed in four ways on 12 December, all of them about a stranger's first five seconds.
+
+The news line was "1.2.0 added four modules" on a page selling 1.3.54: twenty releases of drift in the
+one paragraph a returning visitor reads first. It is now written by `scripts/gen-news.mjs` from
+changelog.html's newest heading, carries the version it talks about, and fails when that heading
+disagrees with site-version.txt. `prepublish` runs it with `--check`, so the two cannot drift apart
+again without a red gate.
+
+The download button said "Windows 10/11 x64" while install.html and download.html both say the setup
+has not been tried on a Windows 10 or 11 desktop. The button was the part that was wrong, so it says
+"Windows x64" and the honest sentence stays where it was.
+
+The one code sample sat below the film, about 7 KB into the page. The first four lines of it are now
+beside the download button in a two-column hero (one column under 760px), and the whole program is
+above the film rather than below it.
+
+"The language's source is not published" sat above the sample, where it read as a warning about a
+download; it now follows the sample, where it reads as a fact.
+
+The browser line also names the runner's version: the playground runs on a separate deploy that is on
+1.3.37, not the 1.3.54 the setup carries, and the front page no longer lets a visitor believe
+otherwise. That number is a live fact, so it is declared in check-claims with its reason.
+
+check-claims had four separate `"index.html"` entries in its ALLOWED map. A JavaScript object keeps
+the last duplicate key, so three of them, including the 1.3.34 allowance for the structured data, had
+never applied to anything. They are merged into one entry.

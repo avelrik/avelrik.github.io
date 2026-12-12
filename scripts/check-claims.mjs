@@ -68,6 +68,11 @@ const ALLOWED = {
     "1.3.33": "the release the previous built-in count was measured on",
     "1.3.20": "the release the table below the counts is a listing of, named as a snapshot",
   },
+  "index.html": {
+    "1.3.37": "the version the browser runner reports in its own /health, which is a separate deploy from the setup this site serves; check-limits-live compares this number against that endpoint every day",
+    "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
+    "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",
+  },
   "download.html": {
     "1.3.34": "the source archive this page publishes, which is ahead of the installer it serves",
     "1.3.33": "the withdrawn archive this page described before 1.3.34",
@@ -114,7 +119,6 @@ const ALLOWED = {
     "1.3.20": "named only to say the node.exe and avelrik.cmd this setup bundles are the same files the 1.3.20 setup carried",
   },
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
-  "index.html": { "1.2.0": "says what 1.2.0 added to the language" },
   "docs/limits.html": {
     "1.1.0": "the release the limits were measured on",
     "1.0.0": "the first release, whose meaning the page explains",
@@ -126,10 +130,6 @@ const ALLOWED = {
   },
   "docs/roadmap.html": { "1.1.0": "the shipped additions it lists" },
   "terms.html": { "1.3.9": "the withdrawn archive the licence page describes" },
-  "index.html": {
-    "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
-    "1.2.0": "the release that added the four modules the note describes, per changelog.html's 1.2.0 section",
-  },
   "docs/3d-film.html": {
     "1.3.34": "the release the film program was run on, which produced the same frames as the 1.3.33 run",
     "1.3.33": "named only to say lib/film.avk is byte-identical in 1.3.33 and 1.3.34",
@@ -140,9 +140,6 @@ const ALLOWED = {
     "1.3.7": "the release the Windows GUI target failed to compile on; the page says what that failure was so a reader can tell the fix apart",
     "1.3.8": "the release that fixed the Windows GUI target, which the page names as the first one that builds it",
     "1.3.9": "the last archive published under the MIT licence file, and the one this page says was withdrawn; both facts are about that release and no other",
-  },
-  "index.html": {
-    "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",
   },
   "3d.html": {
     "1.3.35": "the release the film on this page was rendered on; its build record and the rebuild script both gate on that tree, so the page names it",

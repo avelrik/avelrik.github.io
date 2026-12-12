@@ -24,7 +24,7 @@
 <meta name="twitter:title" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:description" content="Avelrik is a small, statically typed programming language. One file becomes five outputs: a native program, a browser page, a Windows .exe, an Android APK, and the generated source.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
-<link rel="stylesheet" href="/style.css?v=2fb72f852cd2">
+<link rel="stylesheet" href="/style.css?v=77b9b6522a5a">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
@@ -35,17 +35,17 @@
 <h1>Avelrik</h1>
 <p class="lede">A small, statically typed language. One source file becomes a program for your own machine, a page that runs in any browser, or a standalone Windows .exe. No framework, and nothing to install beside it.</p>
 <p class="release">Version 1.3.54. These pages document its syntax and its built-in names.</p>
-<div class="actions"><a class="btn" href="/download/AvelrikSetup-1.3.54-c70987f2.exe">Download 1.3.54<small>40.2 MB setup, Windows 10/11 x64</small></a><a class="btn ghost" href="/docs/language.html">Read the language</a><a class="btn ghost" id="apk-download" href="/download/AvelrikStudio.apk">Android app<small>0.9 MB, Avelrik Studio</small></a></div>
-<p class="note">Nothing to install to try it: <a href="/playground.html">run a program from the browser</a>, and the frame it drew comes back as a picture.</p>
-<div class="note">The setup is one file: no administrator rights, and <code>avelrik</code> lands on your PATH. <a href="/install.html">What it does and what it needs</a>. The language's source is not published: <a href="/terms.html">the terms</a> say what you may do with the compiler and the model library.</div>
-<p class="note"><strong>1.2.0</strong> added four modules: <code>use shape</code> builds a part from a formula, <code>use sky</code> is the plate a model stands in, <code>use film</code> turns a frame sequence into a video, and <code>use str</code> is the string work every program was writing by hand. <a href="/3d.html">Build a model</a>, <a href="/3d/video.html">render it to video</a>, or <a href="/playground.html">run a program in the browser</a>. <a href="/changelog.html">The changelog</a>.</p>
-<section class="promo" id="film">
-<video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo3d-final-poster.png" aria-label="The Avelrik 3D film, 13.5 seconds, silent">
-<source src="/media/promo3d-final-1080.mp4" type="video/mp4">
-Your browser does not play video. <a href="/media/promo3d-final-1080.mp4">Open the film</a>.
-</video>
-<p class="cap">13.5 seconds, 405 frames at 1920x1080 and 30 frames a second (read from the file with ffprobe on 10 December 2026), rendered frame by frame by a program written in Avelrik itself, and ffmpeg only joins the frames and encodes them. The film is silent: the file carries no audio track. Its closing card says what it is, <i>rendered by an Avelrik program</i>. The program that drew it is <a href="/built-with/film3d-final.txt">built-with/film3d-final.txt</a>; <a href="/3d.html">the 3D page</a> shows how the scene is built, and the earlier 24-second film with its score lives at <a href="/film.html">film.html</a>.</p>
-</section>
+<div class="hero">
+<div class="actions"><a class="btn" href="/download/AvelrikSetup-1.3.54-c70987f2.exe">Download 1.3.54<small>40.2 MB setup, Windows x64</small></a><a class="btn ghost" href="/docs/language.html">Read the language</a><a class="btn ghost" id="apk-download" href="/download/AvelrikStudio.apk">Android app<small>0.9 MB, Avelrik Studio</small></a></div>
+<pre class="peek nowrap"><code>fn fib(n: int) -&gt; int {
+  if n &lt; 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+</code></pre>
+</div>
+<p class="note">Nothing to install to try it: <a href="/playground.html">run a program from the browser</a>, and the frame it drew comes back as a picture. That runner is on 1.3.37, not the 1.3.54 the setup carries.</p>
+<div class="note">The setup is one file: no administrator rights, and <code>avelrik</code> lands on your PATH. <a href="/install.html">What it does and what it needs</a>.</div>
+<!-- news:start --><p class="note"><strong>1.3.54</strong>, <a href="/changelog.html">the first ten minutes work</a>, is the newest release. <a href="/3d.html">Build a model</a>, <a href="/3d/video.html">render it to video</a>, or <a href="/playground.html">run a program in the browser</a>.</p><!-- news:end -->
 <pre><code>fn fib(n: int) -&gt; int {
   if n &lt; 2 { return n }
   return fib(n - 1) + fib(n - 2)
@@ -56,6 +56,14 @@ for i in 0..10 {
 }
 </code></pre>
 <p>Save that as <code>fib.avk</code> and run it with <code>avelrik run fib.avk</code>. The same file makes any of these.</p>
+<p class="note">The language's source is not published: <a href="/terms.html">the terms</a> say what you may do with the compiler and the model library.</p>
+<section class="promo" id="film">
+<video autoplay controls muted loop playsinline preload="metadata" poster="/media/promo3d-final-poster.png" aria-label="The Avelrik 3D film, 13.5 seconds, silent">
+<source src="/media/promo3d-final-1080.mp4" type="video/mp4">
+Your browser does not play video. <a href="/media/promo3d-final-1080.mp4">Open the film</a>.
+</video>
+<p class="cap">13.5 seconds, 405 frames at 1920x1080 and 30 frames a second (read from the file with ffprobe on 10 December 2026), rendered frame by frame by a program written in Avelrik itself, and ffmpeg only joins the frames and encodes them. The film is silent: the file carries no audio track. Its closing card says what it is, <i>rendered by an Avelrik program</i>. The program that drew it is <a href="/built-with/film3d-final.txt">built-with/film3d-final.txt</a>; <a href="/3d.html">the 3D page</a> shows how the scene is built, and the earlier 24-second film with its score lives at <a href="/film.html">film.html</a>.</p>
+</section>
 <h2>What you get</h2>
 <p>One file, five outputs. Every one of them comes from the same checked syntax tree, so the language you write does not change between them; which built-ins each output has is on the <a href="/docs/builtins.html">built-ins page</a>. The flag that picks each one is on the <a href="/docs/cli.html">command line page</a>.</p>
 <ul class="outputs">
