@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nufena</string>
+    <string name="tagline">Your agent, in the app.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="key_hint">Your private key</string>
+    <string name="sign_in_with_key">Sign in with key</string>
+    <string name="email_hint">you@example.com</string>
+    <string name="code_hint">Six-digit code</string>
+    <string name="send_code">Send code</string>
+    <string name="ask_hint">Ask Nufena anything</string>
+    <string name="send">Send</string>
+</resources>
