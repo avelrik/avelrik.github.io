@@ -198,6 +198,32 @@ for (const page of pages) {
   if (!m) fail("benchmarks", "benchmarks.html", "no /download/bench-results-<version>.md link: the page has to name the run its table was read from");
   else if (m[1] !== siteVersion) fail("benchmarks", "benchmarks.html", `the table is the ${m[1]} run and the site is on ${siteVersion}: regenerate the results file from this release and re-read the table from it`);
 }
+// download-archive.html lists every setup this site used to serve, each with a byte
+// count and a sha256, and those rows were typed by hand. A row that disagrees with the
+// record is a download whose hash does not match the file behind it, which is the one
+// thing that page exists to let a person check. Where the record has a setup for that
+// version the three fields are compared; where it has none, the row is listed as
+// unbacked in the summary rather than passed silently.
+{
+  const rec = new Map();
+  for (const l of read("release-assets.txt").split("\n")) {
+    if (!l || l.startsWith("#")) continue;
+    const f = l.split(/\s+/);
+    // keyed by the setup's own name, not by version: 1.3.41 was rebuilt three times and
+    // the record holds one of them, so a version key would call the other two wrong
+    if (f[4] && f[4] !== "-" && f[6] && f[6] !== "-") rec.set(f[4], { ver: f[0], bytes: f[5], sha: f[6] });
+  }
+  const rows = [...read("download-archive.html").matchAll(
+    /<tr><td>(1\.\d+\.\d+)<\/td><td><a href="[^"]*?([^"/]+\.exe)">[^<]*<\/a><\/td><td>(\d+)<\/td><td><code>([0-9a-f]{64})<\/code><\/td><\/tr>/g)];
+  const unbacked = [];
+  for (const [, ver, exe, bytes, sha] of rows) {
+    const r = rec.get(exe);
+    if (!r) { unbacked.push(exe); continue; }
+    if (r.bytes !== bytes) fail("archive", "download-archive.html", `${exe} says ${bytes} bytes and the record says ${r.bytes}`);
+    if (r.sha !== sha) fail("archive", "download-archive.html", `${exe} carries a sha256 the record does not: ${sha.slice(0, 12)} against ${r.sha.slice(0, 12)}`);
+  }
+  if (unbacked.length) console.log(`  archive rows with no record line to compare: ${[...new Set(unbacked)].join(", ")}`);
+}
 // the record's own line must agree with site-version.txt
 if (recordVersion !== siteVersion) fail("version", "release-assets.txt", `record says ${recordVersion}, site-version.txt says ${siteVersion}`);
 

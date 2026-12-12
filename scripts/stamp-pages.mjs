@@ -219,7 +219,73 @@ const exeMb = (Number(exeBytes) / 1e6).toFixed(1);   // the setup carries its ow
 const mb = hasTgz ? (Number(tgzBytes) / 1e6).toFixed(1) : null;
 
 // [pattern, replacement, files it applies to (null = every listed file)]
+// benchmarks.html's "Where Avelrik loses" list is arithmetic on the table above it, and
+// arithmetic typed by hand goes stale the same way a filename does: the table moves with a
+// new run and the sentence beside it keeps the old ratio. The numbers here are computed
+// from the results file the page links, which is the archive's own bench/results.md, so the
+// section cannot disagree with the table it is describing. The prose is the template; only
+// the figures come from the file.
+function benchmarksLoses() {
+  const dir = path.join(root, 'download');
+  const file = fs.existsSync(dir)
+    ? fs.readdirSync(dir).find((f) => f === 'bench-results-' + version + '.md')
+    : null;
+  if (!file) return null;
+  const md = fs.readFileSync(path.join(dir, file), 'utf8');
+  const COLS = ['C gcc -O3 (hand-written)', 'Avelrik -> C (checked)', 'Avelrik -> C (--unsafe)',
+    'Avelrik -> JS (node)', 'JavaScript (hand, node)', 'Python 3'];
+  const rows = {};
+  for (const line of md.split('\n')) {
+    if (!line.startsWith('|') || /^\|\s*(program|-)/.test(line)) continue;
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.length !== COLS.length + 1) continue;
+    const get = (i) => { const m = /^([\d.]+)s$/.exec(cells[i]); return m ? Number(m[1]) : null; };
+    rows[cells[0]] = {
+      c: get(1), checked: get(2), unsafe: get(3), js: get(4), handjs: get(5), py: get(6),
+    };
+  }
+  const need = ['fib', 'sieve', 'mandel', 'matmul', 'collatz'];
+  if (!need.every((p) => rows[p] && rows[p].c)) return null;
+  const r = (a, b) => (a / b).toFixed(2);
+  const secs = (t) => (t >= 1 ? t.toFixed(1) : t.toFixed(3));
+  const label = { fib: 'fib', sieve: 'sieve', mandel: 'mandelbrot', matmul: 'matmul', collatz: 'collatz' };
+  const byC = need.slice().sort((a, b) => rows[a].checked / rows[a].c - rows[b].checked / rows[b].c);
+  const byJs = need.slice().sort((a, b) => rows[a].js / rows[a].handjs - rows[b].js / rows[b].handjs);
+  const li = [];
+  li.push('<li><b>It is behind C on every program in the table.</b> ' +
+    byC.map((p) => `${r(rows[p].checked, rows[p].c)} times C on ${label[p]}`).join(', ') +
+    '. The closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.</li>');
+  li.push('<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is ' +
+    `${r(rows.matmul.checked, rows.matmul.c)} times C on the checked build ` +
+    `(${rows.matmul.checked.toFixed(3)} against ${rows.matmul.c.toFixed(3)}) and ` +
+    `${r(rows.matmul.unsafe, rows.matmul.c)} with <code>--unsafe</code> (${rows.matmul.unsafe.toFixed(3)}), ` +
+    'so part of that gap is the check and part is the emitted code. sieve is ' +
+    `${r(rows.sieve.checked, rows.sieve.c)} times on the checked build ` +
+    `(${rows.sieve.checked.toFixed(3)} against ${rows.sieve.c.toFixed(3)}) and ` +
+    `${r(rows.sieve.unsafe, rows.sieve.c)} with <code>--unsafe</code> (${rows.sieve.unsafe.toFixed(3)}), ` +
+    'because it is not index-heavy.</li>');
+  li.push('<li><b>Recursion is the worst case here.</b> fib is ' +
+    `${r(rows.fib.checked, rows.fib.c)} times C, and the collector is not the reason: the ` +
+    'collector table further down puts it within about two percent on these programs.</li>');
+  li.push('<li><b>The JS backend is behind hand-written JS on every program in the table.</b> ' +
+    byJs.map((p) => `${label[p]} ${r(rows[p].js, rows[p].handjs)} times hand-written JS ` +
+      `(${rows[p].js.toFixed(3)} against ${rows[p].handjs.toFixed(3)})`).join(', ') +
+    '. The sieve is the widest gap because it uses a plain array of booleans where the ' +
+    'hand-written version uses a typed array.</li>');
+  li.push('<li><b>Python 3</b> is ' +
+    `${secs(rows.mandel.py)} seconds on mandelbrot and ${secs(rows.matmul.py)} on matmul: ` +
+    `${Math.round(rows.mandel.py / rows.mandel.c)} and ${Math.round(rows.matmul.py / rows.matmul.c)} times C on those two programs. ` +
+    `It is ${secs(rows.fib.py)} seconds on fib and ${secs(rows.collatz.py)} on collatz, which is ` +
+    `${Math.round(rows.fib.py / rows.fib.c)} and ${Math.round(rows.collatz.py / rows.collatz.c)} times C.</li>`);
+  return '<h2>Where Avelrik loses</h2>\n<ul>\n' + li.join('\n') + '\n</ul>';
+}
+const loses = benchmarksLoses();
+
 const RULES = [
+  // The "Where Avelrik loses" section is generated from the results file, in place: the
+  // rule matches the whole section whatever it currently says, so a stale figure is
+  // replaced rather than merely detected.
+  ...(loses ? [[/(<h2>Where Avelrik loses<\/h2>\n<ul>[\s\S]*?<\/ul>)/g, loses, ['benchmarks.html']]] : []),
   [/(?<!\/download\/)(?<!downloads-archive\/)AvelrikSetup-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.exe/g, exe, null],
   // The name rule above steps around anything under /download/, so the link target needs
   // its own rule: without it a page names 1.3.20 and links 1.3.19, which is how the

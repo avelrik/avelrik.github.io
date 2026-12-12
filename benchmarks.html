@@ -59,11 +59,11 @@
 
 <h2>Where Avelrik loses</h2>
 <ul>
-<li><b>It is behind C on every program in the table.</b> 1.07 times C on mandelbrot, 1.10 on collatz, 1.24 on matmul, 1.32 on sieve, 1.41 on recursive fib. The two closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.</li>
-<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is 1.24 times C on the checked build (0.041 against 0.033) and 1.18 with <code>--unsafe</code> (0.039), so part of that gap is the check and part is the emitted code. sieve is 1.32 times on the checked build (0.144 against 0.109) and the same with <code>--unsafe</code> (0.145), because it is not index-heavy.</li>
+<li><b>It is behind C on every program in the table.</b> 1.07 times C on mandelbrot, 1.10 times C on collatz, 1.24 times C on matmul, 1.32 times C on sieve, 1.41 times C on fib. The closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.</li>
+<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is 1.24 times C on the checked build (0.041 against 0.033) and 1.18 with <code>--unsafe</code> (0.039), so part of that gap is the check and part is the emitted code. sieve is 1.32 times on the checked build (0.144 against 0.109) and 1.33 with <code>--unsafe</code> (0.145), because it is not index-heavy.</li>
 <li><b>Recursion is the worst case here.</b> fib is 1.41 times C, and the collector is not the reason: the collector table further down puts it within about two percent on these programs.</li>
-<li><b>The JS backend is at or behind hand-written JS.</b> Level on collatz (4.812 against 4.774) and mandelbrot (0.145 against 0.141), 1.6 times behind on fib (1.751 against 1.075), 1.9 on matmul (0.437 against 0.225), and 5.9 times behind on sieve (1.085 against 0.184), because the sieve uses a plain array of booleans where the hand-written version uses a typed array.</li>
-<li><b>Python 3</b> is 8.3 seconds on mandelbrot and 25.9 on matmul: 79 and 784 times C on those two programs. It is 22.8 seconds on fib and 58.4 on collatz, which is 136 and 91 times C.</li>
+<li><b>The JS backend is behind hand-written JS on every program in the table.</b> collatz 1.01 times hand-written JS (4.812 against 4.774), mandelbrot 1.03 times hand-written JS (0.145 against 0.141), fib 1.63 times hand-written JS (1.751 against 1.075), matmul 1.94 times hand-written JS (0.437 against 0.225), sieve 5.90 times hand-written JS (1.085 against 0.184). The sieve is the widest gap because it uses a plain array of booleans where the hand-written version uses a typed array.</li>
+<li><b>Python 3</b> is 8.3 seconds on mandelbrot and 25.9 on matmul: 80 and 784 times C on those two programs. It is 22.8 seconds on fib and 58.4 on collatz, which is 136 and 91 times C.</li>
 </ul>
 
 <h2>What these numbers do not say</h2>

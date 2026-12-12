@@ -53,6 +53,13 @@ echo '== the 3D pages against the release the site publishes'
 # conclusion is that the language is broken rather than the page. The names come
 # from the tree this site publishes, not from the work tree.
 AVELRIK_TREE="$DIR" node scripts/check-3d-methods.mjs
+
+echo '== the model pack against the release the site publishes'
+# Two pages describe a library the published release does not carry, and they say it is
+# being rebuilt. That sentence was checked by nothing: a release that shipped lib/models
+# again would leave them saying it is gone, and a release that dropped it would leave
+# them offering it. Both directions are compared here.
+node scripts/check-model-pack.mjs "$DIR"
 rm -rf "$TMP"
 
 echo '== the Windows setup against the archive it claims'
