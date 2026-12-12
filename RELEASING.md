@@ -21,17 +21,23 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
    diff: the setup's name, size and hash on install.html and download.html come from the
    record, not from a person.
 6. **Say what is proved and what is not.** install.html states both: the payload is proved
-   by extraction, and the install is proved on a Windows Server 2022 x64 CI runner - the
+   by extraction, and the install is proved on the Windows Server runner named in the release's
+   record line - the
    windows-setup workflow installs the setup silently, checks the PATH entry, runs
    `avelrik run` with the compiler inside the install, and builds a console and a GUI .exe.
    What is still unproved is a desktop: no Windows 10 or 11 machine has run it, and the
    uninstaller has not been exercised anywhere. Both sentences stay on install.html until
    one has. See CHECKS.md for why the CI runner closes the install question and not the
    desktop one.
-7. **Gate, then push.** `sh scripts/prepublish.sh`. It runs the stamp check, the built-ins
+7. **No number in a changelog entry without a source.** An entry may state a measurement only
+   if it names the file it was read from, the way benchmarks.html names its results file. If it
+   cannot name one, the number comes out. Nothing checks this and nothing can: a changelog number
+   is prose about a measurement nobody kept. Old entries stand as they are; the rule is for the
+   next one.
+8. **Gate, then push.** `sh scripts/prepublish.sh`. It runs the stamp check, the built-ins
    table check, the claims check, the numbers audit and the setup-payload check. A push
    that fails any of them is a release that would have shipped a disagreement.
-8. **Verify the served bytes.** After Pages builds, fetch the setup back off the site and
+9. **Verify the served bytes.** After Pages builds, fetch the setup back off the site and
    compare its sha256 with the record. Leave the previous setup in place: a link in
    someone's hand must not 404.
 
