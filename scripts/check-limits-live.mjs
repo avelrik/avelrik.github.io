@@ -1,0 +1,125 @@
+// check-limits-live.mjs - the limits on api.html, against the runner that serves them.
+//
+//   node scripts/check-limits-live.mjs            check and print one line per probe
+//   RUNNER=https://... node scripts/check-limits-live.mjs   point it somewhere else
+//
+// limits.json is a dated hand probe: the largest value the runner accepted and the
+// smallest it refused, one program on each side, measured on 10 December 2026. api.html
+// and for-ai.txt carry those numbers and a visitor reads them as what the runner does
+// now. A release cannot make them wrong; the runner can, and then the site publishes a
+// stale limit as fact with nothing noticing.
+//
+// So this compares rather than re-measures. It asks /health what the service says its
+// limits are, then runs the same brackets limits.json records, and it FAILS on any
+// difference. It never writes limits.json: a changed limit is a decision for a person,
+// who has to say whether the service really moved or had a bad day.
+//
+// exit 0  every declared limit and every measured bracket matches limits.json
+// exit 1  something differs, and the difference is printed
+// exit 2  the runner could not be reached, or /health did not answer ok - not a pass
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const limits = JSON.parse(fs.readFileSync(path.join(root, "limits.json"), "utf8"));
+const runner = (process.env.RUNNER || limits.runner).replace(/\/+$/, "");
+const L = limits.limits;
+
+let differs = 0;
+const ok = (what, detail) => console.log(`MATCHED  ${what}${detail ? ": " + detail : ""}`);
+const bad = (what, detail) => { differs++; console.log(`DIFFERS  ${what}: ${detail}`); };
+
+async function run(code) {
+  const res = await fetch(`${runner}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, format: "json" }),
+    signal: AbortSignal.timeout(120000),
+  });
+  let body = {};
+  try { body = await res.json(); } catch {}
+  return { status: res.status, body };
+}
+
+// 1. the runner is up, and what it declares is what the pages publish
+let health;
+try {
+  const res = await fetch(`${runner}/health`, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`/health answered HTTP ${res.status}`);
+  health = await res.json();
+} catch (e) {
+  console.error(`check-limits-live: cannot reach ${runner}: ${e.message}`);
+  process.exit(2);
+}
+if (health.status !== "ok") {
+  console.error(`check-limits-live: ${runner}/health reports status ${JSON.stringify(health.status)}`);
+  process.exit(2);
+}
+ok("the runner answers /health", `${health.service} ${health.service_version}, engine ${health.avelrik}`);
+
+const declared = health.limits || {};
+const same = (name, mine, theirs) => (mine === theirs ? ok(`${name} declared`) : bad(`${name} declared`, `limits.json says ${mine}, /health says ${theirs}`));
+same("source_bytes", L.source_bytes.value, declared.source_bytes);
+same("run_ms", L.run_ms.value, declared.run_ms);
+same("stdout_bytes", L.stdout_bytes.value, declared.stdout_bytes);
+same("body_bytes", L.body_bytes.value, declared.body_bytes);
+same("memory_mb", L.memory_mb.value, Math.round((declared.memory_bytes || 0) / (1024 * 1024)));
+const declaredCanvas = String(declared.canvas || "").replace(/,/g, "");
+if (declaredCanvas && !declaredCanvas.includes(String(L.canvas_pixels.value))) {
+  bad("canvas_pixels declared", `/health says "${declared.canvas}", limits.json says ${L.canvas_pixels.value} pixels`);
+} else if (declaredCanvas) {
+  ok("canvas_pixels declared", declared.canvas);
+}
+
+// 2. the brackets, one program on each side, exactly as limits.json records them
+try {
+  const pad = (n) => "print(1)\n" + "#".repeat(n - "print(1)\n".length);
+  const a = await run(pad(L.source_bytes.accepted));
+  const r = await run(pad(L.source_bytes.refused));
+  if (a.status === 200 && a.body.ok && String(a.body.stdout).trim() === "1") ok("source_bytes accepted side", `${L.source_bytes.accepted} bytes ran`);
+  else bad("source_bytes accepted side", `${L.source_bytes.accepted} bytes did not run: HTTP ${a.status} ${a.body.error || ""}`);
+  if (r.status === 400 && (r.body.error || "").includes(L.source_bytes.refusal)) ok("source_bytes refused side", `${L.source_bytes.refused} bytes refused with the recorded message`);
+  else bad("source_bytes refused side", `${L.source_bytes.refused} bytes: HTTP ${r.status} ${r.body.error || "no error"}`);
+
+  const build = (n) => `var s: str = "x"\nwhile len(s) < 65536 { s = s + s }\nprint(substr(s, 0, ${n - 1}))\n`;
+  const sa = await run(build(L.stdout_bytes.value));
+  const sr = await run(build(L.stdout_bytes.value + 1));
+  if (sa.status === 200 && (sa.body.stdout || "").length === L.stdout_bytes.value) ok("stdout_bytes accepted side", `${L.stdout_bytes.value} bytes printed`);
+  else bad("stdout_bytes accepted side", `expected ${L.stdout_bytes.value} bytes, got ${(sa.body.stdout || "").length} (HTTP ${sa.status})`);
+  if ((sr.body.error || "").includes(L.stdout_bytes.refusal)) ok("stdout_bytes refused side", `${L.stdout_bytes.value + 1} bytes refused with the recorded message`);
+  else bad("stdout_bytes refused side", `${L.stdout_bytes.value + 1} bytes: ${sr.body.error || "no error"}`);
+
+  const draw = (w, h) => `canvas(${w}, ${h})\nfill("red")\nrect(0.0, 0.0, 10.0, 10.0)\n`;
+  const ca = await run(draw(1600, 1250));
+  const cr = await run(draw(1600, 1251));
+  if (ca.status === 200 && ca.body.ok) ok("canvas accepted side", "1600x1250 drew");
+  else bad("canvas accepted side", `1600x1250: HTTP ${ca.status} ${ca.body.error || ""}`);
+  if ((cr.body.error || "").includes("over the limit: at most 1600x1600 and 2000000 pixels")) ok("canvas refused side", "1600x1251 refused with the recorded message");
+  else bad("canvas refused side", `1600x1251: ${cr.body.error || "no error"}`);
+
+  const grow = (n) => `var a: [int] = []\nvar i: int = 0\nwhile i < ${n} { push(a, i)\ni = i + 1 }\nprint(len(a))\n`;
+  const ma = await run(grow(L.memory_mb.survived_ints));
+  const mr = await run(grow(L.memory_mb.died_ints));
+  if (ma.status === 200 && String(ma.body.stdout).trim() === String(L.memory_mb.survived_ints)) ok("memory accepted side", `${L.memory_mb.survived_ints} ints survived`);
+  else bad("memory accepted side", `${L.memory_mb.survived_ints} ints: HTTP ${ma.status} ${ma.body.error || ma.body.stdout || ""}`);
+  if ((mr.body.error || "").includes("out of memory") && (mr.body.error || "").includes(`${L.memory_mb.value} MB`)) ok("memory refused side", `${L.memory_mb.died_ints} ints died with the recorded message`);
+  else bad("memory refused side", `${L.memory_mb.died_ints} ints: ${mr.body.error || "no error"}`);
+
+  // The accepted side of body_bytes cannot be probed: the source cap binds first, which is
+  // what limits.json's own note says. Only the refused side is a bracket here.
+  const base = JSON.stringify({ code: "print(1)\n", format: "json" });
+  const body = JSON.stringify({ code: "print(1)\n" + "#".repeat(L.body_bytes.refused - base.length), format: "json" });
+  const res = await fetch(`${runner}/run`, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(30000) });
+  let br = {}; try { br = await res.json(); } catch {}
+  if (body.length === L.body_bytes.refused && res.status === 400 && (br.error || "").includes(L.body_bytes.refusal)) ok("body_bytes refused side", `${body.length} bytes refused with the recorded message`);
+  else bad("body_bytes refused side", `sent ${body.length} bytes, HTTP ${res.status}, ${br.error || "no error"}`);
+} catch (e) {
+  console.error(`check-limits-live: a probe could not complete: ${e.message}`);
+  process.exit(2);
+}
+
+console.log(differs
+  ? `check-limits-live: ${differs} difference(s) from limits.json. Do not edit limits.json to match: decide first whether the service really moved.`
+  : "check-limits-live: every declared limit and every measured bracket matches limits.json");
+process.exit(differs ? 1 : 0);

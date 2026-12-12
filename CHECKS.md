@@ -595,3 +595,14 @@ own files. And `check-docs.mjs`, which compares the built-in list in the release
 `docs/spec.html` and `docs/builtins.html`, was written months ago and was not in prepublish; it is now,
 against the archive the site serves, because a name in one list and not another is a user who calls it
 and loses an hour.
+**The runner's limits are compared, not re-typed.** `limits.json` is a hand probe of the production
+runner dated 10 December 2026, and `api.html` and `for-ai.txt` carry its numbers where a visitor reads
+them as current. A release cannot make them wrong; the runner can, and then the site publishes a stale
+limit as fact with nothing noticing. `scripts/check-limits-live.mjs` asks the runner's `/health` what it
+declares, then runs the same brackets `limits.json` records (65,536 bytes of source accepted and 65,537
+refused, 65,536 bytes of output accepted and 65,537 refused, 1600x1250 drawn and 1600x1251 refused,
+33,000,000 integers surviving and 34,000,000 dying, a 262,145-byte body refused) and fails on any
+difference. It never rewrites the file: a moved limit is a decision for a person, who has to say whether
+the service really moved or had a bad day. A runner it cannot reach is exit 2, not a pass. It runs daily
+in `.github/workflows/limits-live.yml`, which opens an issue on failure, and it is deliberately not in
+prepublish because it does not depend on the release.
