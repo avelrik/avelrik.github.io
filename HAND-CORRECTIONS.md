@@ -645,3 +645,15 @@ the next run would have failed at that step. It now decrypts `.github/private/av
 with the repository secret `AVELRIK_ARCHIVE_KEY`, asserts the decrypted bytes against the archive's
 recorded sha256, and fails when the secret is absent rather than assembling something that is not the
 release.
+
+The two workflow files that carry that change could not be pushed: the push credential is a fine
+grained token without the workflow permission, so GitHub refused any commit touching
+.github/workflows. The diff is committed at `scripts/pending-workflow-archive-key.patch` so it is not
+only on one machine. Applying it needs a push from a credential that may write workflows:
+
+    git apply scripts/pending-workflow-archive-key.patch
+    git commit -am 'take the archive from the copy committed to the repo in the workflows'
+    git push
+
+Until then the Windows workflow still fetches /download/avelrik-1.3.54.tar.gz and fails at that step,
+and the claims guard runs without the key and exits 2.
