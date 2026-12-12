@@ -1,6 +1,152 @@
 # Windows check for the setup that carries its own compiler.
 #
+# Windows check for the setup that carries its own compiler.
+#
 # Nothing in this file has been run: there is no GitHub credential in this lane
+# (gh is not authenticated, no git config, no netrc, no SSH key), so a lane that
+# can push has to add this and press Run. What it answers is the one question
+# wine cannot: does the setup install and build on real Windows.
+#
+# Copy to .github/workflows/windows-setup.yml in the repo the site is served
+# from (avelrik/avelrik.github.io). Public repo, so windows-latest costs nothing.
+name: windows-setup-published
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows-setup-published.yml'
+
+jobs:
+  install-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: download the setup the site publishes
+        shell: pwsh
+        run: |
+          # The name and hash are read from the record for the version the site is on,
+          # not typed here. Typed, they went stale: this step still asked for the 1.3.41
+          # setup long after the site had moved on, so the run failed at its first
+          # download and proved nothing about the setup a visitor actually gets.
+          $v = (Get-Content site-version.txt -Raw).Trim()
+          $row = Get-Content release-assets.txt | Where-Object { $_ -match "^$([regex]::Escape($v)) " } | Select-Object -First 1
+          if (-not $row) { throw "release-assets.txt has no line for $v" }
+          $f = $row -split '\s+'
+          $exe = $f[4]; $sha = $f[6]
+          if ($exe -eq '-' -or $sha -eq '-') { throw "the $v line carries no setup name and hash: $row" }
+          Write-Host "record for ${v}: $exe, sha256 $sha"
+          Invoke-WebRequest -Uri "https://avelrik.github.io/download/$exe" -OutFile setup.exe
+          "SETUP_EXE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SETUP_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Get-FileHash setup.exe -Algorithm SHA256).Hash.ToLower()
+
+      - name: the bytes served are the bytes the record names
+        shell: pwsh
+        run: |
+          $got = (Get-FileHash setup.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "$env:SETUP_EXE served at $((Get-Item setup.exe).Length) bytes, sha256 $got"
+          if ($got -ne $env:SETUP_SHA) { throw "the site serves $got, and release-assets.txt names $env:SETUP_SHA for $env:SETUP_EXE" }
+
+      - name: there is no C compiler on the runner before the setup
+        shell: pwsh
+        run: |
+          $gcc = Get-Command gcc -ErrorAction SilentlyContinue
+          if ($gcc) { Write-Host "gcc already present at $($gcc.Source) - this run proves less" }
+          else { Write-Host "no gcc on PATH: the setup has to supply one" }
+
+      - name: install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+
+      - name: install landed and PATH was written
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Avelrik'
+          if (-not (Test-Path (Join-Path $dir 'bin\avelrik.js'))) { throw "no bin\avelrik.js in $dir" }
+          if (-not (Test-Path (Join-Path $dir 'toolchain\mingw64\bin\x86_64-w64-mingw32-gcc.exe'))) { throw "no toolchain" }
+          $path = [Environment]::GetEnvironmentVariable('Path','User')
+          Write-Host "user PATH: $path"
+          if ($path -notlike "*$dir*") { throw "PATH was not written" }
+
+      - : the licence texts and the written source offer are installed
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Avelrik\LICENSES'
+          foreach ($f in 'COPYING3.txt','COPYING3.LIB.txt','COPYING.RUNTIME.txt','mingw-w64-COPYING.txt','NOTICE.txt','SOURCES.txt') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "LICENSES\$f is missing from the install" }
+          }
+          $notice = Get-Content (Join-Path $dir 'NOTICE.txt') -Raw
+          if ($notice -notmatch 'WRITTEN OFFER OF SOURCE') { throw 'NOTICE.txt carries no written offer' }
+          Write-Host 'licence texts and the written offer are installed'
+
+      - name: avelrik builds and runs natively
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik --version
+          $out = & avelrik run examples\hello.avk 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'native build via') { throw "run did not report a native build" }
+          if ($out -notmatch 'sum 1\.\.10 = 55') { throw "the program did not print its output" }
+
+      - name: a standalone exe, and it runs
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik build examples\hello.avk --target windows -o hello.exe
+          if (-not (Test-Path hello.exe)) { throw "no exe produced" }
+          $o = & .\hello.exe | Out-String
+          Write-Host $o
+          if ($o -notmatch 'Hello, world!') { throw "the exe did not run" }
+
+      - name: the GUI target links on real Windows
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          avelrik build examples\starcatch.avk --target windows --gui `
+            --embed examples\assets\hero.json,examples\assets\blip.wav,examples\assets\thud.wav `
+            -o starcatch.exe
+          Get-Item starcatch.exe | Select-Object Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-builds
+          path: |
+            hello.exe
+            starcatch.exe# Windows check for the setup that carries its own compiler.
+            #
+            # Nothing in this file has been run: there is no GitHub credential in this lane
+            # (gh is not authenticated, no git config, no netrc, no SSH key), so a lane that
+            # can push has to add this and press Run. What it answers is the one question
+            # wine cannot: does the setup install and build on real Windows.
+            #
+            # Copy to .github/workflows/windows-setup.yml in the repo the site is served
+            # from (avelrik/avelrik.github.io). Public repo, so windows-latest costs nothing.
+            name: windows-setup-published
+
+            on:
+              workflow_dispatch:
+                push:
+                    paths:
+                          - '.github/workflows/windows-setup-published.yml'
+
+                          jobs:
+                            install-and-build:
+                                runs-on: windows-latest
+                                    timeout-minutes: 20
+                                        steps:
+                                              - uses: actions/checkout@v4
+
+                                                    - name: download the setup the site publishes
+                                                            shell: pwsh
+                                                                    run: |
+                                                                              # The name and hash are read from the record for the version the site is on,
+                                                                                        # not typed here. 
 # (gh is not authenticated, no git config, no netrc, no SSH key), so a lane that
 # can push has to add this and press Run. What it answers is the one question
 # wine cannot: does the setup install and build on real Windows.
