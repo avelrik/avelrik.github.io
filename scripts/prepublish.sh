@@ -97,9 +97,9 @@ echo '== the model pack against the release the site publishes'
 # them offering it. Both directions are compared here.
 node scripts/check-model-pack.mjs "$DIR"
 rm -rf "$TMP"
-[ -z "$ARCHIVE_TMP" ] || rm -rf "$ARCHIVE_TMP"
 
 echo '== the Windows setup against the archive it claims'
 sh scripts/check-setup-payload.sh
 
+[ -z "$ARCHIVE_TMP" ] || rm -rf "$ARCHIVE_TMP"
 echo 'prepublish: all checks passed'

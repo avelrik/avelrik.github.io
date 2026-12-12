@@ -105,6 +105,40 @@ if [ -n "$tree" ] && [ -d "$tree" ]; then
   echo "language tree: $src (AVELRIK_TREE)"
 else
   arc="avelrik-$v.tar.gz"
+  # The durable copy of the archive is committed encrypted at .github/private/, and the
+  # key is never in the tree: in CI it arrives as the repository secret
+  # AVELRIK_ARCHIVE_KEY, and locally as the vault file AVELRIK_ARCHIVE_KEY_FILE names.
+  # The site stopped serving the archive on 12 December 2026, so the fetch below is a
+  # fallback for the day a release carries one again, not the normal path.
+  enc=".github/private/avelrik-$v.tar.gz.enc"
+  keyf=${AVELRIK_ARCHIVE_KEY_FILE:-}
+  if [ -z "$keyf" ] && [ -n "${AVELRIK_ARCHIVE_KEY:-}" ]; then
+    keyf="$tmp/archive.key"
+    (umask 077; printf '%s' "$AVELRIK_ARCHIVE_KEY" > "$keyf")
+  fi
+  if [ -f "$enc" ] && [ -n "$keyf" ] && [ -f "$keyf" ]; then
+    if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$enc" -out "$tmp/$arc" -pass "file:$keyf" 2>/dev/null; then
+      mkdir -p "$tmp/tree"
+      if tar -xzf "$tmp/$arc" -C "$tmp/tree" 2>/dev/null; then
+        found=$(dirname "$(find "$tmp/tree" -maxdepth 2 -name package.json | head -1)")
+        treev=$(node -p "require('$found/package.json').version" 2>/dev/null || echo "")
+        if [ "$treev" = "$v" ]; then
+          src=$(cd "$found" && pwd)/
+          [ -n "${AVELRIK_WABT:-}" ] || AVELRIK_WABT="$src/node_modules/wabt"
+          AVELRIK_TREE="$src"
+          export AVELRIK_WABT AVELRIK_TREE
+          echo "language tree: $src (decrypted from $enc, $(size "$tmp/$arc") bytes, SHA-256 $(sum "$tmp/$arc"))"
+        else
+          echo "source checks NOT run: the committed copy says ${treev:-unknown} in package.json and site-version.txt says $v"
+        fi
+      else
+        echo "source checks NOT run: the committed copy $enc decrypted but did not unpack"
+      fi
+    else
+      echo "source checks NOT run: the committed copy $enc did not decrypt with the key given"
+    fi
+  fi
+  if [ -z "$src" ]; then
   page=$(grep -o "avelrik-$v\.tar\.gz</a>, [0-9]* bytes, SHA-256 <code>[0-9a-f]\{64\}" download.html | head -1)
   page_s=$(echo "$page" | grep -o '[0-9a-f]\{64\}')
   page_b=$(echo "$page" | grep -o ', [0-9]* bytes' | grep -o '[0-9]*')
@@ -140,6 +174,7 @@ else
     else
       echo "source checks NOT run: $arc did not unpack"
     fi
+  fi
   fi
 fi
 
@@ -238,10 +273,15 @@ ras=release-assets.txt
 # passed for a month because it never matched the ".tar.gz" the site had started
 # serving: a check that cannot fail is not a check. What it enforces now is the
 # pair - the name on the page is the name this release carries.
+serves_arc=0
+[ -f "download/avelrik-$v.tar.gz" ] && serves_arc=1
 for f in index.html download.html install.html build.html docs/*.html 3d/*.html llms.txt for-ai.txt; do
   [ -f "$f" ] || continue
   for named in $(grep -o 'avelrik-[0-9][0-9.]*\.\(tar\.gz\|tgz\)' "$f" | sort -u); do
-    if [ "$named" != "avelrik-$v.tar.gz" ]; then
+    if [ "$serves_arc" = "0" ]; then
+      echo "$f names $named, and this release publishes no archive: the source is not distributed"
+      bad=1
+    elif [ "$named" != "avelrik-$v.tar.gz" ]; then
       echo "$f names $named, and this release serves avelrik-$v.tar.gz"
       bad=1
     fi
@@ -379,7 +419,20 @@ fi
 # compares the page with the record, and the record with itself, proves nothing.
 arc="avelrik-$v.tar.gz"
 arcpage=$(grep -o "avelrik-$v\.tar\.gz</a>, [0-9]* bytes, SHA-256 <code>[0-9a-f]\{64\}" download.html | head -1)
-if [ -z "$arcpage" ]; then
+if [ ! -f "download/$arc" ]; then
+  # The normal state since 12 December 2026: the site publishes no archive. Then the
+  # page must not state one either, in any sentence or link, because a stated file that
+  # does not exist is a dead download offered to a stranger.
+  if [ -n "$arcpage" ]; then
+    echo "download.html states $arc with its size and SHA-256, and this repo does not carry it"; bad=1
+  fi
+  for f in index.html download.html install.html build.html docs/*.html 3d/*.html llms.txt for-ai.txt; do
+    [ -f "$f" ] || continue
+    if grep -q "avelrik-$v\.tar\.gz" "$f"; then
+      echo "$f still names $arc, and this repo does not carry it"; bad=1
+    fi
+  done
+elif [ -z "$arcpage" ]; then
   echo "download.html does not carry $arc's name, size and SHA-256 in one sentence"; bad=1
 else
   page_arc_b=$(echo "$arcpage" | grep -o ', [0-9]* bytes' | grep -o '[0-9]*')

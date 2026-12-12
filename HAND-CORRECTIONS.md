@@ -639,3 +639,9 @@ nowhere in this repo; scripts/prepublish.sh decrypts it when AVELRIK_ARCHIVE_KEY
 file, and exits 2 when there is neither a local archive nor a key, because a skipped check is not a
 passed check. .github/ is not part of the published tree; /private/avelrik-1.3.54.tar.gz.enc returns
 404 on the site.
+
+The Windows workflow fetched the archive from the site, which stopped serving it the same day, so
+the next run would have failed at that step. It now decrypts `.github/private/avelrik-1.3.54.tar.gz.enc`
+with the repository secret `AVELRIK_ARCHIVE_KEY`, asserts the decrypted bytes against the archive's
+recorded sha256, and fails when the secret is absent rather than assembling something that is not the
+release.
