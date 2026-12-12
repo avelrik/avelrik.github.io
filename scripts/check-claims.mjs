@@ -109,6 +109,9 @@ const ALLOWED = {
     "1.3.20": "named only to say the node.exe and avelrik.cmd this setup bundles are the same files the 1.3.20 setup carried",
   },
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
+  "examples.html": {
+    "1.3.37": "the version the browser runner reports in its own /health, which the run links on this page compile on; check-limits-live compares this number against that endpoint every day",
+  },
   "docs/limits.html": {
     "1.1.0": "the release the limits were measured on",
     "1.0.0": "the first release, whose meaning the page explains",

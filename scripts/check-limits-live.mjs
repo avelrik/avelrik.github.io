@@ -65,22 +65,27 @@ ok("the runner answers /health", `${health.service} ${health.service_version}, e
 // running the release the setup carries when he is not. That number is a live fact about a separate
 // deploy, so it is compared here instead of trusted: the runner moving without the page moving is a
 // page that lies about which compiler a visitor's program runs on.
-let frontPage = "";
-try {
-  frontPage = await (await fetch(`${site}/`, { signal: AbortSignal.timeout(20000) })).text();
-} catch (e) {
-  console.error(`check-limits-live: cannot read ${site}/ to compare the runner version it names: ${e.message}`);
-  process.exit(2);
-}
-const named = (frontPage.match(/That runner is on (1\.\d+\.\d+)/) || [])[1];
+// Every page that tells a visitor which compiler the browser runner is on. One sentence, the same
+// words, compared against /health on each page that carries it, so the day the runner moves every
+// page that has to change is named in one line.
 const live = String(health.avelrik || "").split("+")[0];
-if (!named) {
-  console.error("check-limits-live: the front page no longer says which version the browser runner is on, so this check cannot run");
-  process.exit(2);
+for (const page of ["/", "/examples.html"]) {
+  let text = "";
+  try {
+    text = await (await fetch(`${site}${page}`, { signal: AbortSignal.timeout(20000) })).text();
+  } catch (e) {
+    console.error(`check-limits-live: cannot read ${site}${page} to compare the runner version it names: ${e.message}`);
+    process.exit(2);
+  }
+  const named = (text.match(/That runner is on (1\.\d+\.\d+)/) || [])[1];
+  if (!named) {
+    console.error(`check-limits-live: ${page} no longer says which version the browser runner is on, so this check cannot run`);
+    process.exit(2);
+  }
+  named === live
+    ? ok(`${page} names the runner's version`, `the page says ${named}, /health says ${live}`)
+    : bad(`${page} names the runner's version`, `the page says ${named}, /health says ${live}: update ${page}, or the runner if it is the one behind`);
 }
-named === live
-  ? ok("the front page names the runner's version", `the page says ${named}, /health says ${live}`)
-  : bad("the front page names the runner's version", `the page says ${named}, /health says ${live}: update index.html, or the runner if it is the one behind`);
 
 const declared = health.limits || {};
 const same = (name, mine, theirs) => (mine === theirs ? ok(`${name} declared`) : bad(`${name} declared`, `limits.json says ${mine}, /health says ${theirs}`));

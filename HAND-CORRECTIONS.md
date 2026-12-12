@@ -747,3 +747,14 @@ the manifest serves. Today it prints "the APK bundles 1.3.24 and the channel ser
 app will update, because the channel is not newer than the app". Proved in the other direction by
 sealing a doctored pair at 1.3.99: "an installed app updates on its next launch". That is the check
 that would have caught this in November.
+
+The second button on the front page was "Read the language", which lands on a page whose first program
+is the same fib program the front page shows beside the download button: a dead end for someone still
+deciding. The order is now Download, "See it run" (/examples.html: three short programs, each readable
+and each with a Run it link), "Read the language", Android app. The docs page keeps its place in the
+nav.
+
+examples.html now carries the same sentence the front page carries, in the same words: "That runner is
+on 1.3.37, not the 1.3.54 the setup carries." The second click is now "Run it", so the gap has to be
+said there too. check-limits-live compares that sentence against the runner's /health on both pages,
+so when the runner reaches 1.3.54 the check names both pages that need the line taken out.
