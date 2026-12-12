@@ -32,8 +32,18 @@ echo '== the facts against the archive the site publishes'
 # runner_version, which is the same number only while the runner is on the site's
 # release: on 10 December the site moved to 1.3.40 and the runner stayed on 1.3.37.
 V=$(tr -d '\r\n' < site-version.txt)
+# The archive is not published. The site stopped serving it on 12 December 2026 at the
+# owner's instruction, so the tree these checks need comes from a copy kept outside the
+# repo: AVELRIK_ARCHIVE, or ~/archives/avelrik-<version>.tar.gz. A missing copy is exit 2,
+# which is not a pass: the checks that need the tree have not run.
+ARCHIVE=${AVELRIK_ARCHIVE:-$HOME/archives/avelrik-$V.tar.gz}
+if [ ! -f "$ARCHIVE" ]; then
+  echo "prepublish: no archive for $V at $ARCHIVE, and the site no longer publishes one."
+  echo "prepublish: put the tarball there (or set AVELRIK_ARCHIVE) and run again; the release-tree checks have not run."
+  exit 2
+fi
 TMP=$(mktemp -d)
-curl -fsSL -o "$TMP/avelrik-$V.tar.gz" "https://avelrik.github.io/download/avelrik-$V.tar.gz"
+cp "$ARCHIVE" "$TMP/avelrik-$V.tar.gz"
 tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
 DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"

@@ -37,7 +37,11 @@ TMP=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMP"' EXIT
 echo "check-setup-payload: $setup against $archive"
 curl -fsSL -o "$TMP/$setup" "https://avelrik.github.io/download/$setup" || { echo "check-setup-payload: could not fetch $setup"; exit 2; }
-curl -fsSL -o "$TMP/$archive" "https://avelrik.github.io/download/$archive" || { echo "check-setup-payload: could not fetch $archive"; exit 2; }
+# The archive is no longer served (12 December 2026): the site publishes the setup, not the
+# source. The comparison still runs against a local copy kept outside the repo.
+ARCHIVE=${AVELRIK_ARCHIVE:-$HOME/archives/avelrik-$V.tar.gz}
+[ -f "$ARCHIVE" ] || { echo "check-setup-payload: no archive for $V at $ARCHIVE, and the site no longer publishes one"; exit 2; }
+cp "$ARCHIVE" "$TMP/$archive"
 mkdir -p "$TMP/setup" "$TMP/tree"
 ( cd "$TMP/setup" && 7z x -y "../$setup" > /dev/null ) || { echo "check-setup-payload: 7z could not open the setup"; exit 2; }
 tar -xzf "$TMP/$archive" -C "$TMP/tree" --strip-components=1 || { echo "check-setup-payload: could not unpack $archive"; exit 2; }

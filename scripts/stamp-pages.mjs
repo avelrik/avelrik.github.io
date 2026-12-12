@@ -313,8 +313,6 @@ const RULES = [
   // two social cards and the structured data. The release it names is the newest entry
   // on the page, so it is stamped like every other version here.
   [/(newest first: the )\d+\.\d+\.\d+( notes)/g, '$1' + version + '$2', null],
-  [/(the setup installs )\d+\.\d+\.\d+( from this archive)/g, '$1' + version + '$2', null],
-  [/(The source archive above is )\d+\.\d+\.\d+( and needs Node)/g, '$1' + version + '$2', null],
   [/(carries the )\d+\.\d+\.\d+( compiler)/g, '$1' + version + '$2', null],
   [/(setup is version )\d+\.\d+\.\d+(:)/g, '$1' + version + '$2', null],
   [/(content="Download Avelrik )\d+\.\d+\.\d+(")/g, '$1' + version + '$2', null],

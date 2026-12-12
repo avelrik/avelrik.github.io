@@ -305,30 +305,11 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
-  "avelrik-1.3.51.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.54 is the current archive, and this is the tree the 1.3.51 setup was built from",
-  "avelrik-1.3.47.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.51 is the current archive, and this is the tree the 1.3.47 setup was built from",
-  "avelrik-1.3.46.tar.gz":
-    "skipped: cut, served and never published: 1.3.47 supersedes it before any page named it",
-  "avelrik-1.3.45.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.47 is the current archive, and this is the tree the 1.3.45 setup was built from",
-  "avelrik-1.3.44.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.45 is the current archive, and this is the tree the 1.3.44 setup was built from",
-  "avelrik-1.3.43.tar.gz":
-    "cut, verified and served, then superseded by 1.3.44 before it was ever published: no page lists it",
-  "avelrik-1.3.42.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.44 is the current archive, and this is the tree the 1.3.42 setup was built from",
-  "avelrik-1.3.41.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.42 is the current archive, and this is the tree the 1.3.41 setup was built from",
-  "avelrik-1.3.40.tar.gz":
-    "served at its stable URL and no longer linked: 1.3.41 is the current archive, and 1.3.40's nine node_modules/.bin links do not resolve, which 1.3.41 fixes",
-  "avelrik-1.3.37.tar.gz":
-    "the archive the 1.3.37 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.40 is the current archive",
-  "avelrik-1.3.36.tar.gz":
-    "the archive the 1.3.36 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.37 is the current archive",
-  "avelrik-1.3.34.tar.gz":
-    "the archive the 1.3.34 setup's payload was compared with; served at its stable URL, no page lists it because 1.3.36 is the current archive",
+  // Empty on purpose. The site served a source archive per release from 10 December 2026
+  // until 12 December 2026, when every one of them was removed at the owner's instruction:
+  // the archive is the language's source, and it is not published. The rule above still
+  // holds, so an archive that appears in download/ again has to be linked from a page with
+  // its size and hash, or declared here with the reason.
 };
 // A version that was cut, served and never published is skipped, not shipped: the
 // page moves from the release before it to the release after it, and the skipped
