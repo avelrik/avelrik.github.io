@@ -83,6 +83,12 @@ echo '== no object literal in scripts/ sets the same key twice'
 # Nothing in the world would have reported it.
 node scripts/check-dup-keys.mjs
 
+echo '== the Android update channel against the bundle it serves'
+# The app installs a bundle only when the manifest's version is newer than the one it carries, and
+# refuses a bundle whose inner version differs from the manifest's. Both numbers are read out of the
+# served file here, with the app's own envelope, instead of being trusted from two hand-written places.
+node scripts/check-lang-manifest.mjs
+
 echo '== the launcher patch against the release the site publishes'
 # The patch lives here and edits a file inside the language release, so nothing in
 # the language's own suite can see it go stale. This is the check that costs

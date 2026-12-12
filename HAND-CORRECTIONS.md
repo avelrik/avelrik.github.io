@@ -721,3 +721,21 @@ twice in the allowed-version map, so five allowances across the three had never 
 All merged, and the check runs in prepublish. Proved failing on a file with `{ a: 1, b: 2, a: 3 }`.
 YAML has the same fault and no check yet: the workflow file I corrupted today had two `name:` keys and
 two `steps:`, and it still looked like a workflow.
+
+The Android update channel was checked by opening the bundle instead of trusting the manifest, and the
+manifest is not the thing that is wrong. `download/lang.enc` (1,351,005 bytes, sha256 b52b2413...)
+contains a 1.3.10 tree: its inner version is 1.3.10 and its treeDigest is 3413bf3d, both read by
+opening it with the app's own AVB1 envelope and the key in the app's assets. The app bundles 1.3.24
+(inner digest db4a8576). So the manifest tells the truth about the file it serves; the channel itself
+is 44 releases behind the site, and because the app updates only when the manifest's version is newer
+than its own, every installed copy stays on 1.3.24 and the update path has never fired.
+
+That is not a one-line version change: bumping the number over the 1.3.10 bundle would be rejected by
+the app, which compares the bundle's inner version to the manifest's. The bundle has to be rebuilt
+from 1.3.54 with the Studio's own `tools/bundle.mjs`, which is not in the language tree and not in this
+repo, so it is the Studio lane's build, not a text edit here.
+
+`scripts/check-lang-manifest.mjs` now reads both numbers out of the served bytes with the app's
+envelope and fails when the manifest and the bundle disagree, so a version written in one place and
+not the other cannot ship again. It prints, without failing, when the channel is behind the site.
+Proved failing on a manifest that claimed 1.3.54 over the 1.3.10 bundle.
