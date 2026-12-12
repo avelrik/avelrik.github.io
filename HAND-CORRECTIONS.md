@@ -778,3 +778,19 @@ sentences on install.html and download.html, and exits 2 if those pages name a v
 not. Proved by typing 2019 into install.html (the check fails, and `stamp` rewrites it back) and by
 taking the OS out of the record line (exit 2, naming both pages). The record line is still typed by a
 person off the run's log: the wrong number now appears in one line instead of two pages.
+
+Two more facts left the "typed by a person" column.
+
+`scripts/check-run-os.mjs` reads the run id off the release's record line, fetches that run's job log
+with a token, and compares the "Microsoft Windows Server <year>" line in it with the version the record
+states. It cannot run locally (the log endpoint needs a credential), so it belongs in CI next to
+check-version.sh. Proved against the live log: the record and run 48954355919 agree on Windows Server
+2025, and a record doctored to 2019 fails with "the record says Windows Server 2019, and the log of run
+48954355919 says Windows Server 2025".
+
+The wasm row's format word is not prose after all. `emit_wasm.js` returns text (WAT) and
+`bin/avelrik.js` runs `runtime/wat2wasm.js` over it, so the build writes a `.wasm` binary assembled
+from text, which is exactly what docs/features.html says. check-targets.mjs now asserts the pair: with
+the assemble step present the row must say "emits WebAssembly text" and "assembled"; with no such step
+it must not. Proved by changing the row to "binary" (caught) and by pointing at a tree with the
+assemble step removed (caught).
