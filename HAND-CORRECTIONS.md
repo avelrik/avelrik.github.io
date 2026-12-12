@@ -663,3 +663,17 @@ would not hand the first key to a script on a site the item does not list, and a
 has to be typed into a page. The new key is what the secret holds and what the vault entry now holds,
 so the file, the secret and the owner's copy link all open the same bytes. The plaintext was checked
 after the re-encryption: the decrypted copy's sha256 is the archive's, a526538a...c3ba.
+
+Two more things came out of running the workflows for the first time.
+
+`.github/workflows/windows-setup-published.yml` had never run. Its first real run installed the setup,
+found the toolchain and the licence texts, and then stopped at "cannot read examples/hello.avk": the
+job asked for `examples/` and `examples/assets/`, which live in the language archive and not in this
+repository. The test program is now written inside the step, one line per string so the YAML
+indentation never reaches the file, and the GUI target was left to `windows-setup.yml`, which has the
+archive and the examples. The step is also pwsh, not bash: the bash version exited 127 because Git
+Bash does not apply PATHEXT, so `avelrik.cmd` on PATH is not a command there. On 12 December at 13:01
+the job passed: 1.3.54 installed, `avelrik run` printed "native build via ...\toolchain\mingw64\bin\x86_64-w64-mingw32-gcc.exe", "Hello, world!" and "sum 1..10 = 55", and the standalone exe it
+built ran and printed the same.
+
+The same run confirmed the bytes the site serves for the setup: 40,176,689 bytes, sha256 c70987f2..., read from the `release-assets.txt` line rather than typed into the workflow.
