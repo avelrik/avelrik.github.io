@@ -64,6 +64,21 @@ if (!line) {
   process.exit(2);
 }
 const [, tgzField, tgzBytesField, tgzShaField, exe, exeBytes, exeSha] = line;
+// The Windows version the setup was verified on is a fact about a CI run, and the run is named on
+// this release's record line: "run 48954355919 installs the setup silently on Windows Server 2025
+// x64". The pages take the name from there instead of typing it, so a page cannot disagree with the
+// record. The record is still typed by a person off that run's log: this moves a wrong number from
+// two pages to one line, which is a smaller fault, not the same as no fault.
+const recordNote = line.slice(9).join(' ');
+const osName = (recordNote.match(/on (Windows Server \d{4}) x64/) || [])[1] || null;
+const OS_PAGES = ['install.html', 'download.html'];
+const osOnPages = OS_PAGES.filter((f) => {
+  try { return /Windows Server \d{4}/.test(fs.readFileSync(path.join(root, f), 'utf8')); } catch { return false; }
+});
+if (osOnPages.length && !osName) {
+  console.error(`stamp: ${osOnPages.join(" and ")} name a Windows Server version, and the ${version} line of release-assets.txt does not say which one the run used`);
+  process.exit(2);
+}
 // A line may name no archive: this site ships a Windows setup and no tarball, so
 // the tarball columns are '-' for the current release. The tarball rules and the
 // must-carry list below are switched off for that line, and a page that still
@@ -463,6 +478,15 @@ if (hasTgz) {
       '$1' + tgzBytes + ' bytes$2' + tgzSha, ['download.html']],
     [/<td>(avelrik-\d+\.\d+\.\d+(?:-[0-9a-f]+)?\.tgz)<\/td><td>\d+ bytes<\/td><td class="sig">[0-9a-f]{64}<\/td>/g,
       '<td>' + tgz + '</td><td>' + tgzBytes + ' bytes</td><td class="sig">' + tgzSha + '</td>', ['download.html']],
+  );
+}
+
+// The OS name in the two sentences that say where the setup was verified, read from the record line
+// above rather than typed into the pages. Two phrasings because the two pages word it differently.
+if (osName) {
+  RULES.push(
+    [/([Oo]n )(Windows Server \d{4})( x64 in CI)/g, '$1' + osName + '$3', ['install.html', 'download.html']],
+    [/(on a )(Windows Server \d{4})( x64 CI runner)/g, '$1' + osName + '$3', ['download.html']],
   );
 }
 

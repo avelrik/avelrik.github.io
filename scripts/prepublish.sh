@@ -102,6 +102,12 @@ echo '== the 3D pages against the release the site publishes'
 # from the tree this site publishes, not from the work tree.
 AVELRIK_TREE="$DIR" node scripts/check-3d-methods.mjs
 
+echo '== the targets the pages claim against the targets the compiler has'
+# "One source file becomes a program for your own machine, a page that runs in any browser, or a
+# standalone Windows .exe" is the sentence a stranger decides on, and nothing compared it with the
+# compiler: a wrong word in it passed the whole gate on 12 December 2026.
+node scripts/check-targets.mjs "$DIR"
+
 echo '== the three built-in lists agree with the release SPEC.md'
 # SPEC.md in the tarball, docs/spec.html and docs/builtins.html each list the built-ins
 # every target has. A name in one and not another is a user who calls it and loses an

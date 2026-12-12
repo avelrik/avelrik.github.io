@@ -758,3 +758,23 @@ examples.html now carries the same sentence the front page carries, in the same 
 on 1.3.37, not the 1.3.54 the setup carries." The second click is now "Run it", so the gap has to be
 said there too. check-limits-live compares that sentence against the runner's /health on both pages,
 so when the runner reaches 1.3.54 the check names both pages that need the line taken out.
+
+Two of the three facts that could drift on this site no longer can, and the third is named for what it
+is.
+
+`scripts/check-targets.mjs` compares the targets the pages claim with the targets the compiler accepts,
+read from the `--target c|js|web|native|wasm|windows|android` usage line in the release's
+`bin/avelrik.js`. Both directions fail: a page naming a target the compiler does not accept, and a
+target the compiler accepts that no page names. Proved by adding `--target assembly` to
+docs/features.html (caught) and by adding `|assembly` to a copy of the usage line (caught). It runs in
+prepublish against the archive's tree. What it does not check is the prose inside each target's
+description: "emits WebAssembly text" is a sentence with no source in the build, and changing it to
+"binary" still passes the gate. That is the same category as a number in a changelog entry, and it is
+named rather than papered over.
+
+The Windows version the setup was verified on is now stamped from the record. `stamp-pages.mjs` reads
+"on Windows Server 2025 x64" out of the 1.3.54 line of release-assets.txt and writes it into the two
+sentences on install.html and download.html, and exits 2 if those pages name a version the record does
+not. Proved by typing 2019 into install.html (the check fails, and `stamp` rewrites it back) and by
+taking the OS out of the record line (exit 2, naming both pages). The record line is still typed by a
+person off the run's log: the wrong number now appears in one line instead of two pages.
