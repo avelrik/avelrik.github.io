@@ -606,3 +606,9 @@ difference. It never rewrites the file: a moved limit is a decision for a person
 the service really moved or had a bad day. A runner it cannot reach is exit 2, not a pass. It runs daily
 in `.github/workflows/limits-live.yml`, which opens an issue on failure, and it is deliberately not in
 prepublish because it does not depend on the release.
+**The sentences the pages quote from the runner.** `playground.html` tells a reader what happens when they
+run `record(4)`: the runner answers `record (web call) is not supported by the wasm backend yet`. That
+sentence was a claim about the service in the page's own words, and nothing compared the two, so the
+service could reword its message and the page would go on quoting the old one. The daily comparison now
+reads the quoted message out of the page and posts `record(4)` to the runner, and fails when the two
+differ. Proved by editing the page's quote and watching it fail.

@@ -119,6 +119,26 @@ try {
   process.exit(2);
 }
 
+// 3. the sentence the playground quotes from the runner. It is a claim about what the
+// runner answers, written in the page's own words, and nothing compared the two: the
+// message can be reworded by the service and the page would keep quoting the old one.
+try {
+  const page = fs.readFileSync(path.join(root, "playground.html"), "utf8");
+  const m = /does not: the runner's backend answers <code>([^<]+)<\/code>/.exec(page);
+  if (!m) {
+    bad("the playground's record() sentence", "playground.html no longer carries the sentence this probe checks");
+  } else {
+    const quoted = m[1];
+    const res = await run("record(4)\n");
+    const said = String(res.body.error || "").replace(/^program\.avk: line \d+: /, "");
+    if (said === quoted) ok("the playground's record() sentence", `the runner still answers "${quoted}"`);
+    else bad("the playground's record() sentence", `the page quotes "${quoted}" and the runner answers "${said}"`);
+  }
+} catch (e) {
+  console.error(`check-limits-live: the playground probe could not complete: ${e.message}`);
+  process.exit(2);
+}
+
 console.log(differs
   ? `check-limits-live: ${differs} difference(s) from limits.json. Do not edit limits.json to match: decide first whether the service really moved.`
   : "check-limits-live: every declared limit and every measured bracket matches limits.json");
