@@ -613,3 +613,29 @@ and not a transcription. The ratios in "Where Avelrik loses", the `--no-gc` pair
 and the command bullet were recomputed from it. The copy of `bench/results.md` inside the 1.3.51
 tarball was cut before that run and still carries the older table; the next cut should replace it
 with this one so the archive and the page agree.
+
+## 12 December 2026, the release assets the owner ordered gone on 9 December
+
+The 9 December order was that the source must not be published in any form. It held on the site
+pages and it did not hold on the release pages: eleven .tgz archives (1.2.0, 1.2.2, 1.2.3, 1.2.5,
+1.3.1 through 1.3.8) and eight compiler-bundle-*.js files (1.2.5, 1.3.1 through 1.3.8) were still
+downloadable, each one either the language's source or the compiler as a readable file. All nineteen
+assets were deleted on 12 December at the owner's instruction. Every release keeps its Windows setup,
+and v1.3.9 keeps its APK; v1.3.8 and v1.2.2 now hold no assets at all.
+
+Nothing live fetched them: no page, no script, and nothing in runner-vercel names a compiler-bundle.
+One consumer did exist for the v1.3.8 archive, in runner-vercel/svc2/run.mjs, which lists it as a
+source download; the route that would have served it (GET /download) is not mounted on the deployed
+service, so the entry was dead code pointing at a public file. It is now a dead entry pointing at a
+404, and the run API lane has it.
+
+release-assets.txt is the record the pages are stamped from, so each of those rows now carries - in
+the archive and bundle columns with a note naming what was withdrawn and when. The rows still carry
+the setup name, byte count and hash for the release they belong to.
+
+The archive itself is not lost with the machine it was on. It is committed at
+.github/private/avelrik-1.3.54.tar.gz.enc, AES-256 with a key that lives in the vault and appears
+nowhere in this repo; scripts/prepublish.sh decrypts it when AVELRIK_ARCHIVE_KEY_FILE names the key
+file, and exits 2 when there is neither a local archive nor a key, because a skipped check is not a
+passed check. .github/ is not part of the published tree; /private/avelrik-1.3.54.tar.gz.enc returns
+404 on the site.

@@ -37,11 +37,31 @@ V=$(tr -d '\r\n' < site-version.txt)
 # repo: AVELRIK_ARCHIVE, or ~/archives/avelrik-<version>.tar.gz. A missing copy is exit 2,
 # which is not a pass: the checks that need the tree have not run.
 ARCHIVE=${AVELRIK_ARCHIVE:-$HOME/archives/avelrik-$V.tar.gz}
+ARCHIVE_TMP=
 if [ ! -f "$ARCHIVE" ]; then
-  echo "prepublish: no archive for $V at $ARCHIVE, and the site no longer publishes one."
-  echo "prepublish: put the tarball there (or set AVELRIK_ARCHIVE) and run again; the release-tree checks have not run."
+  # The durable copy is committed encrypted at .github/private/, because this repo is
+  # public and the archive is the language. The key is in the vault and is handed to a
+  # script as a file path, never committed and never printed. No key is exit 2, not a
+  # pass: the checks that need the tree have not run.
+  ENC=$(cd "$(dirname "$0")/.." && pwd)/.github/private/avelrik-$V.tar.gz.enc
+  if [ -f "$ENC" ] && [ -n "${AVELRIK_ARCHIVE_KEY_FILE:-}" ] && [ -f "${AVELRIK_ARCHIVE_KEY_FILE:-}" ]; then
+    ARCHIVE_TMP=$(mktemp -d)
+    if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENC" -out "$ARCHIVE_TMP/avelrik-$V.tar.gz" -pass "file:$AVELRIK_ARCHIVE_KEY_FILE" 2>/dev/null; then
+      ARCHIVE="$ARCHIVE_TMP/avelrik-$V.tar.gz"
+      echo "prepublish: no archive on this machine; decrypted the committed copy .github/private/avelrik-$V.tar.gz.enc"
+    else
+      echo "prepublish: the committed copy for $V did not decrypt with the key at AVELRIK_ARCHIVE_KEY_FILE. The release-tree checks have not run."
+      rm -rf "$ARCHIVE_TMP"
+      exit 2
+    fi
+  fi
+fi
+if [ ! -f "$ARCHIVE" ]; then
+  echo "prepublish: no archive for $V at $ARCHIVE, and the site does not publish one."
+  echo "prepublish: either put the tarball there (or set AVELRIK_ARCHIVE), or set AVELRIK_ARCHIVE_KEY_FILE to the vault key file so the committed copy .github/private/avelrik-$V.tar.gz.enc can be decrypted; the release-tree checks have not run."
   exit 2
 fi
+export AVELRIK_ARCHIVE="$ARCHIVE"
 TMP=$(mktemp -d)
 cp "$ARCHIVE" "$TMP/avelrik-$V.tar.gz"
 tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
@@ -77,6 +97,7 @@ echo '== the model pack against the release the site publishes'
 # them offering it. Both directions are compared here.
 node scripts/check-model-pack.mjs "$DIR"
 rm -rf "$TMP"
+[ -z "$ARCHIVE_TMP" ] || rm -rf "$ARCHIVE_TMP"
 
 echo '== the Windows setup against the archive it claims'
 sh scripts/check-setup-payload.sh
