@@ -16,6 +16,7 @@
 // that will not open.
 import { readFileSync } from "node:fs";
 import { createHash, createHmac } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 
 const KEY = "avelrik-studio-2026-kode-hq-01"; // in the app's assets/app/app.js; obfuscation, not a secret
 const MANIFEST = "download/lang-manifest.json";
@@ -55,6 +56,37 @@ if (!op.ok) {
 }
 const inner = JSON.parse(op.text);
 const siteVersion = readFileSync("site-version.txt", "utf8").trim();
+
+// What the app in the store actually carries, read the same way: the bundle inside the APK is the
+// thing the update is compared against, so "will an installed app update" is a question about two
+// numbers, and neither of them needs the app opened.
+const APK = "download/AvelrikStudio.apk";
+function apkEntry(apk, wanted) {
+  // Minimal zip reader: end-of-central-directory, then the central directory, then the entry.
+  const eocd = apk.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) throw new Error("no end-of-central-directory record");
+  const count = apk.readUInt16LE(eocd + 10);
+  let off = apk.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    if (apk.readUInt32LE(off) !== 0x02014b50) throw new Error("bad central directory entry");
+    const method = apk.readUInt16LE(off + 10);
+    const compSize = apk.readUInt32LE(off + 20);
+    const nameLen = apk.readUInt16LE(off + 28);
+    const extraLen = apk.readUInt16LE(off + 30);
+    const commentLen = apk.readUInt16LE(off + 32);
+    const localOff = apk.readUInt32LE(off + 42);
+    const name = apk.subarray(off + 46, off + 46 + nameLen).toString("utf8");
+    if (name === wanted) {
+      const lNameLen = apk.readUInt16LE(localOff + 26);
+      const lExtraLen = apk.readUInt16LE(localOff + 28);
+      const start = localOff + 30 + lNameLen + lExtraLen;
+      const raw = apk.subarray(start, start + compSize);
+      return method === 0 ? raw : inflateRawSync(raw);
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return null;
+}
 const sha = createHash("sha256").update(bundle).digest("hex");
 
 let bad = 0;
@@ -70,6 +102,35 @@ line(!manifest.treeDigest || manifest.treeDigest === inner.treeDigest, "the mani
 // Not a failure: the channel is allowed to lag the site while a bundle is rebuilt. It is printed
 // because a channel 44 releases behind is a silent "no update" on every installed copy.
 if (inner.version !== siteVersion) {
-  console.log(`  note    the update channel serves ${inner.version} and this site is ${siteVersion}: an installed app only updates when the manifest is newer than the bundle it carries`);
+  console.log(`  note    the update channel serves ${inner.version} and this site is ${siteVersion}`);
+}
+
+// Will an installed app update? The app installs a bundle only when the manifest's version is greater
+// than the bundle it carries, so this is a comparison of two numbers and neither needs the app open.
+let apkVersion = null;
+try {
+  const apk = readFileSync(APK);
+  const bytes = apkEntry(apk, "assets/app/lang.enc");
+  if (bytes) {
+    const op2 = open(bytes);
+    if (op2.ok) apkVersion = JSON.parse(op2.text).version;
+  }
+} catch (e) {
+  console.error(`check-lang-manifest: cannot read ${APK} (${e.message}), so whether an installed app would update was not answered`);
+  process.exit(2);
+}
+if (!apkVersion) {
+  console.error(`check-lang-manifest: ${APK} carries no readable assets/app/lang.enc, so whether an installed app would update was not answered`);
+  process.exit(2);
+}
+const cmp = (a, b) => {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  return 0;
+};
+if (cmp(manifest.version, apkVersion) > 0) {
+  console.log(`  update  the APK bundles ${apkVersion} and the channel serves ${manifest.version}: an installed app updates on its next launch`);
+} else {
+  console.log(`  update  the APK bundles ${apkVersion} and the channel serves ${manifest.version}: NO installed app will update, because the channel is not newer than the app`);
 }
 process.exit(bad ? 1 : 0);

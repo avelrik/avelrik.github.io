@@ -739,3 +739,11 @@ repo, so it is the Studio lane's build, not a text edit here.
 envelope and fails when the manifest and the bundle disagree, so a version written in one place and
 not the other cannot ship again. It prints, without failing, when the channel is behind the site.
 Proved failing on a manifest that claimed 1.3.54 over the 1.3.10 bundle.
+
+`check-lang-manifest.mjs` now also answers, without opening the app, whether an installed copy would
+update: it reads the bundle inside the APK the site serves (`assets/app/lang.enc`, the same AVB1
+envelope, read out of the zip in the script) and compares the version the app carries with the version
+the manifest serves. Today it prints "the APK bundles 1.3.24 and the channel serves 1.3.10: NO installed
+app will update, because the channel is not newer than the app". Proved in the other direction by
+sealing a doctored pair at 1.3.99: "an installed app updates on its next launch". That is the check
+that would have caught this in November.
