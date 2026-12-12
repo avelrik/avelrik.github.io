@@ -1,0 +1,50 @@
+# The limits on api.html, against the runner that serves them.
+#
+# limits.json is a hand probe dated 10 December 2026: the largest value the runner
+# accepted and the smallest it refused, one program on each side. api.html and
+# for-ai.txt carry those numbers, and a visitor reads them as what the runner does now.
+# A release cannot make them wrong; the runner can, and then the site publishes a stale
+# limit as fact with nothing noticing.
+#
+# scripts/check-limits-live.mjs compares instead of re-measuring: it asks /health what
+# the service declares, then runs the same brackets the file records, and fails on any
+# difference. It never edits limits.json, because a moved limit is a decision for a
+# person: is the service really different, or did it have a bad day.
+name: limits-live
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/limits-live.yml'
+      - 'scripts/check-limits-live.mjs'
+      - 'limits.json'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: compare the live runner with limits.json
+        run: node scripts/check-limits-live.mjs
+      - name: open an issue when a limit moved, or the runner did not answer
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="A limit on the runner no longer matches limits.json"
+          body="$(date -u +%Y-%m-%dT%H:%M:%SZ) the daily comparison failed. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          body="$body
+          Every line of the log says which limit differs and both numbers, or that the runner could not be reached. Do not edit limits.json to match the runner until someone decides whether the service really moved."
+          n=$(gh issue list --search "$title in:title" --json number --jq '.[0].number' || true)
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
