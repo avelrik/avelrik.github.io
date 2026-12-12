@@ -83,39 +83,38 @@ jobs:
           Write-Host 'licence texts and the written offer are installed'
 
       - name: avelrik builds and runs natively
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          export PATH="$LOCALAPPDATA/Avelrik:$PATH"
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
           avelrik --version
           # The program is written here rather than taken from examples/, which lives in
           # the language archive and not in this repository: the first run of this job
-          # asked for examples/hello.avk, which does not exist here, and stopped at
-          # "cannot read examples/hello.avk" after the install had already passed. Each
-          # line is its own quoted argument, so the YAML indentation never reaches the
-          # file.
-          printf '%s\n' \
-            '# Hello, Avelrik' \
-            'let name = "world"' \
-            'print("Hello, {name}!")' \
-            'var total = 0' \
-            'for i in 1..11 { total += i }' \
-            'print("sum 1..10 =", total)' > hello.avk
-          out=$(avelrik run hello.avk 2>&1)
-          echo "$out"
-          case "$out" in *"native build via"*) : ;; *) echo "run did not report a native build"; exit 1 ;; esac
-          case "$out" in *"sum 1..10 = 55"*) : ;; *) echo "the program did not print its output"; exit 1 ;; esac
+          # asked for examples\hello.avk, which does not exist here, and stopped at
+          # "cannot read examples\hello.avk" after the install had already passed. Each
+          # line is its own string, so the YAML indentation never reaches the file.
+          $prog = @(
+            '# Hello, Avelrik',
+            'let name = "world"',
+            'print("Hello, {name}!")',
+            'var total = 0',
+            'for i in 1..11 { total += i }',
+            'print("sum 1..10 =", total)'
+          ) -join "`n"
+          Set-Content -Path hello.avk -Value $prog -NoNewline -Encoding utf8
+          $out = & avelrik run hello.avk 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'native build via') { throw "run did not report a native build" }
+          if ($out -notmatch 'sum 1\.\.10 = 55') { throw "the program did not print its output" }
 
       - name: a standalone exe, and it runs
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          export PATH="$LOCALAPPDATA/Avelrik:$PATH"
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
           avelrik build hello.avk --target windows -o hello.exe
-          test -f hello.exe || { echo "no exe produced"; exit 1; }
-          out=$(./hello.exe 2>&1)
-          echo "$out"
-          case "$out" in *"Hello, world!"*) : ;; *) echo "the exe did not run"; exit 1 ;; esac
+          if (-not (Test-Path hello.exe)) { throw "no exe produced" }
+          $o = & .\hello.exe | Out-String
+          Write-Host $o
+          if ($o -notmatch 'Hello, world!') { throw "the exe did not run" }
 
       # The GUI target is not built here. It needs examples\starcatch.avk and the three
       # assets it embeds, which live in the language archive and not in this repository,
