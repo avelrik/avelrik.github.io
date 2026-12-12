@@ -587,3 +587,11 @@ unbacked rather than passed silently. And `scripts/check-model-pack.mjs`, run by
 the unpacked archive, requires `models.html` and `shelf.html` to say the library is being rebuilt while
 the release has no `lib/models`, and to be `gen-shelf.mjs`'s own output when it does. Each was proved
 in both directions before it was pushed.
+**Two more facts the record could not prove on its own.** The Android app's byte count and sha256 on
+the download page came out of `release-assets.txt` and nothing compared them with
+`download/AvelrikStudio.apk`, which is in the repo; `check-claims.mjs` now hashes the file and fails
+when the line disagrees, the way the setup's and the archive's numbers are already computed from their
+own files. And `check-docs.mjs`, which compares the built-in list in the release's `SPEC.md` with
+`docs/spec.html` and `docs/builtins.html`, was written months ago and was not in prepublish; it is now,
+against the archive the site serves, because a name in one list and not another is a user who calls it
+and loses an hour.

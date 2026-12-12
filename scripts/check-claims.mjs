@@ -224,6 +224,23 @@ for (const page of pages) {
   }
   if (unbacked.length) console.log(`  archive rows with no record line to compare: ${[...new Set(unbacked)].join(", ")}`);
 }
+// The setup's and the archive's numbers are computed from the files in download/ before
+// they reach a page, but the Android app's came out of the record alone. The file is in
+// the repo, so the record is checked against it here: a release that swaps the app and
+// not the line would otherwise put a hash on the page that the file does not have.
+{
+  const [ver, , , , , , , , , app, appBytes, appSha] = record;
+  if (app && app !== "-") {
+    const p = path.join(ROOT, "download", app);
+    if (!fs.existsSync(p)) fail("app", "release-assets.txt", `the record names ${app} for ${ver} and it is not in download/`);
+    else {
+      const b = fs.statSync(p).size;
+      const h = createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+      if (String(b) !== appBytes) fail("app", "release-assets.txt", `${app} is ${b} bytes and the record says ${appBytes}`);
+      if (h !== appSha) fail("app", "release-assets.txt", `${app} hashes to ${h.slice(0, 12)} and the record says ${String(appSha).slice(0, 12)}`);
+    }
+  }
+}
 // the record's own line must agree with site-version.txt
 if (recordVersion !== siteVersion) fail("version", "release-assets.txt", `record says ${recordVersion}, site-version.txt says ${siteVersion}`);
 

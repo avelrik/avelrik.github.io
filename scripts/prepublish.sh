@@ -54,6 +54,12 @@ echo '== the 3D pages against the release the site publishes'
 # from the tree this site publishes, not from the work tree.
 AVELRIK_TREE="$DIR" node scripts/check-3d-methods.mjs
 
+echo '== the three built-in lists agree with the release SPEC.md'
+# SPEC.md in the tarball, docs/spec.html and docs/builtins.html each list the built-ins
+# every target has. A name in one and not another is a user who calls it and loses an
+# hour, in either direction, and nothing else on this site compares them.
+node scripts/check-docs.mjs "$DIR/docs/SPEC.md" docs/spec.html docs/builtins.html
+
 echo '== the model pack against the release the site publishes'
 # Two pages describe a library the published release does not carry, and they say it is
 # being rebuilt. That sentence was checked by nothing: a release that shipped lib/models
