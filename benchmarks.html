@@ -37,40 +37,40 @@
 
 <p>What the native columns measure, then, is the C the compiler emits, built by the same gcc that builds the hand-written row, plus a small runtime for allocation, strings and the collector. There is no hand-written optimising backend here, and the distance between the checked column and the C column is exactly where the emitted code differs from what a person would have written.</p>
 <h2>The table</h2>
-<p>Wall-clock seconds, process start included, best of 3 runs (Python 1 run). Every row's output was compared to the C row's and matched, so a number is a number for the same work. The table is the one the release's own runner wrote, <a href="/download/bench-results-1.3.51.md">bench-results-1.3.51.md</a>, and it keeps that file's three decimals, because at two the difference between 0.020 and 0.025 is a single digit of rounding and the gap disappears. Measured 11 December 2026.</p>
+<p>Wall-clock seconds, process start included, best of 3 runs (Python 1 run). Every row's output was compared to the C row's and matched, so a number is a number for the same work. The table is the one the release's own runner wrote, <a href="/download/bench-results-1.3.54.md">bench-results-1.3.54.md</a>, and it keeps that file's three decimals, because at two the difference between 0.033 and 0.041 is a single digit of rounding and the gap disappears. Measured 12 December 2026.</p>
 <table>
 <thead><tr><th>program</th><th>C gcc -O3 (hand-written)</th><th>Avelrik to C (checked)</th><th>Avelrik to C (<code>--unsafe</code>)</th><th>Avelrik to JS (node)</th><th>JavaScript (hand, node)</th><th>Python 3</th></tr></thead>
 <tbody>
-<tr><td>fib</td><td>0.130</td><td>0.178</td><td>0.177</td><td>1.438</td><td>0.786</td><td>skipped</td></tr>
-<tr><td>sieve</td><td>0.093</td><td>0.110</td><td>0.107</td><td>0.758</td><td>0.152</td><td>skipped</td></tr>
-<tr><td>mandel</td><td>0.066</td><td>0.075</td><td>0.075</td><td>0.095</td><td>0.090</td><td>5.972</td></tr>
-<tr><td>matmul</td><td>0.020</td><td>0.025</td><td>0.025</td><td>0.351</td><td>0.182</td><td>16.562</td></tr>
-<tr><td>collatz</td><td>0.627</td><td>0.616</td><td>0.618</td><td>4.307</td><td>4.241</td><td>skipped</td></tr>
+<tr><td>fib</td><td>0.167</td><td>0.236</td><td>0.236</td><td>1.751</td><td>1.075</td><td>22.763</td></tr>
+<tr><td>sieve</td><td>0.109</td><td>0.144</td><td>0.145</td><td>1.085</td><td>0.184</td><td>4.200</td></tr>
+<tr><td>mandel</td><td>0.105</td><td>0.112</td><td>0.112</td><td>0.145</td><td>0.141</td><td>8.348</td></tr>
+<tr><td>matmul</td><td>0.033</td><td>0.041</td><td>0.039</td><td>0.437</td><td>0.225</td><td>25.867</td></tr>
+<tr><td>collatz</td><td>0.640</td><td>0.707</td><td>0.706</td><td>4.812</td><td>4.774</td><td>58.443</td></tr>
 </tbody>
 </table>
 
 <h2>The machine, the flags and the command</h2>
 <ul>
-<li><b>Machine:</b> a Linux sandbox that reports two vCPUs, with the run pinned to one core by <code>taskset -c 0</code> so a stray thread cannot use the second. The C column is <code>gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0</code> on the hand-written C, and the native columns are built with the flags <code>avelrik --flags</code> prints: <code>-O3 -ffp-contract=off -march=native</code>. Those two facts are the ones <code>bench/results.md</code> records; the CPU model is not in it, so this page does not name one.</li>
+<li><b>Machine:</b> the x86_64 Linux sandbox the release was cut in. The C column is <code>gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0</code> on the hand-written C, and the native columns are built with the flags <code>avelrik --flags</code> prints: <code>-O3 -ffp-contract=off -march=native</code>. Those two facts are the ones <code>bench/results.md</code> records; the CPU model is not in it, so this page does not name one.</li>
 <li><b>No Mojo column.</b> No Mojo toolchain was available on this machine, so the column is absent rather than copied forward from an older run on another box.</li>
 <li><b>Workloads:</b> <code>fib</code> is fib(40) by recursion; <code>sieve</code> is Eratosthenes to 20,000,000; <code>mandel</code> is 600x600 with 200 iterations; <code>matmul</code> is a 500x500 float matrix multiply; <code>collatz</code> is the longest chain below 3,000,000.</li>
-<li><b>The command, exactly:</b> <code>cd bench &amp;&amp; RUNS=3 SKIP_SLOW_PY=1 taskset -c 0 python3 run.py</code>. <code>SKIP_SLOW_PY=1</code> skips the three Python runs that take 15 to 40 seconds each. Every program is rebuilt by the runner from source, so the numbers belong to the tree the runner is in.</li>
+<li><b>The command, exactly:</b> <code>cd bench &amp;&amp; RUNS=3 python3 run.py</code>. No Python row is skipped in this run, which is why all five carry a time. Every program is rebuilt by the runner from source, so the numbers belong to the tree the runner is in.</li>
 </ul>
 
 <h2>Where Avelrik loses</h2>
 <ul>
-<li><b>It is behind C on four of the five programs, and level on the fifth.</b> 1.14 times C on mandelbrot, 1.18 on sieve, 1.25 on matmul, 1.37 on recursive fib, and 0.98 on collatz, where the checked build reads 0.616 s against C's 0.627 s. That last one is two percent either way and is not a win worth claiming.</li>
-<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is 1.25 times C on the checked build (0.025 against 0.020) and the same 0.025 with <code>--unsafe</code>, so on this program the check is not what the gap is made of. sieve is 1.18 times either way (0.110 checked, 0.107 <code>--unsafe</code>), because it is not index-heavy.</li>
-<li><b>Recursion is the worst case here.</b> fib is 1.37 times C, and the collector is not the reason: the same program built with <code>--no-gc</code> reads 0.178 against 0.178 with it.</li>
-<li><b>The JS backend is at or behind hand-written JS.</b> Level on collatz (4.307 against 4.241) and mandelbrot (0.095 against 0.090), 1.8 times behind on fib (1.438 against 0.786), 1.9 on matmul (0.351 against 0.182), and 5 times behind on sieve (0.758 against 0.152), because the sieve uses a plain array of booleans where the hand-written version uses a typed array.</li>
-<li><b>Python 3</b> is 6.0 seconds on mandelbrot and 16.6 on matmul: 90 and 828 times C on those two programs.</li>
+<li><b>It is behind C on every program in the table.</b> 1.07 times C on mandelbrot, 1.10 on collatz, 1.24 on matmul, 1.32 on sieve, 1.41 on recursive fib. The two closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.</li>
+<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is 1.24 times C on the checked build (0.041 against 0.033) and 1.18 with <code>--unsafe</code> (0.039), so part of that gap is the check and part is the emitted code. sieve is 1.32 times on the checked build (0.144 against 0.109) and the same with <code>--unsafe</code> (0.145), because it is not index-heavy.</li>
+<li><b>Recursion is the worst case here.</b> fib is 1.41 times C, and the collector is not the reason: the collector table further down puts it within about two percent on these programs.</li>
+<li><b>The JS backend is at or behind hand-written JS.</b> Level on collatz (4.812 against 4.774) and mandelbrot (0.145 against 0.141), 1.6 times behind on fib (1.751 against 1.075), 1.9 on matmul (0.437 against 0.225), and 5.9 times behind on sieve (1.085 against 0.184), because the sieve uses a plain array of booleans where the hand-written version uses a typed array.</li>
+<li><b>Python 3</b> is 8.3 seconds on mandelbrot and 25.9 on matmul: 79 and 784 times C on those two programs. It is 22.8 seconds on fib and 58.4 on collatz, which is 136 and 91 times C.</li>
 </ul>
 
 <h2>What these numbers do not say</h2>
 <ul>
 <li><b>Nothing about Mojo.</b> The earlier Mojo column, below, was measured on a different machine on 7 December 2026 and is kept as history, not as a current comparison.</li>
-<li><b>Nothing about a workstation.</b> This is one core of a shared sandbox: the ratios travel better than the absolute times. The C column alone shows it, 0.130 s for fib here against 0.167 s on the box that ran the 11 December table.</li>
-<li><b>fib is 1.37 times C, and the reason the gap used to be wider is known.</b> The depth guard's leave was <code>if (q_depth &gt; 0) q_depth--;</code> and deleting that test took fib from 0.305 s on the 1.3.49 tarball to 0.239 s on 1.3.51's, measured on the machine that cut them, with the 5,000-frame limit unchanged. The rest of the distance to the 7 December parity is the machine, which is why the C column is quoted beside it.</li>
+<li><b>Nothing about a workstation.</b> This is a shared sandbox, and the file records the architecture and the compiler rather than the CPU model or the core count, so the ratios are the part worth comparing. The C column alone shows how much the box moves: 0.167 s for fib here, 0.130 s on the machine that ran the 11 December table.</li>
+<li><b>fib is 1.41 times C, and the reason the gap used to be wider is known.</b> The depth guard's leave was <code>if (q_depth &gt; 0) q_depth--;</code> and deleting that test took fib from 0.305 s on the 1.3.49 tarball to 0.239 s on 1.3.51's, measured on the machine that cut them, with the 5,000-frame limit unchanged. The rest of the distance to the 7 December parity is the machine, which is why the C column is quoted beside it.</li>
 </ul>
 
 <h2>History: 7 December 2026, first table, different machine, Mojo installed</h2>
@@ -95,9 +95,9 @@
 <tr><td>sieve</td><td>0.114</td><td>0.112</td></tr>
 </tbody>
 </table>
-<p>Every number in the first table is the file <a href="/download/bench-results-1.3.51.md">bench-results-1.3.51.md</a>, written by the release's own runner on the 1.3.51 tree. All of them are reproduced by running the programs in <code>bench/</code> in the published archive: the Avelrik sources are in <code>bench/q</code>, and the C, JavaScript, Python and Mojo ones beside them.</p>
+<p>Every number in the first table is the file <a href="/download/bench-results-1.3.54.md">bench-results-1.3.54.md</a>, written by the release's own runner inside the 1.3.54 tree. All of them are reproduced by running the programs in <code>bench/</code> in the published archive: the Avelrik sources are in <code>bench/q</code>, and the C, JavaScript, Python and Mojo ones beside them.</p>
 </main>
 
-<footer><div class="bar"><p>Avelrik 1.3.51. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.54. This site is maintained by hand and served as plain files. Every version, size and hash on it is written in by a script from the build, not typed. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>

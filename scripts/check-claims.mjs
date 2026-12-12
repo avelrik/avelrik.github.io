@@ -98,6 +98,7 @@ const ALLOWED = {
   "benchmarks.html": {
     "1.3.49": "the release whose tarball the fib comparison is measured on: the depth guard's clamp test was deleted after it, and the pair is quoted as two releases rather than one",
     "1.3.50": "the release that deleted the depth guard's clamp test, named as the change rather than as a version anyone downloaded",
+    "1.3.51": "the second tarball in the fib comparison, and the tree the 11 December table was measured on",
     "1.3.44": "the release the table's numbers were measured on, named as the measurement it is; the page's rows are that run's and stay that run's until a run of a later release replaces them",
     "11.4.0": "the gcc version the C column was compiled with, named as the tool it is",
     "22.04.3": "the Ubuntu release inside the gcc version string, part of the tool's own name rather than a release of this language",
@@ -261,8 +262,6 @@ const SOURCE_ARCHIVE = /^\/download\/(avelrik-\d+\.\d+\.\d+\.tar\.gz)$/;
 // 404, and the setup published beside it was proved by extraction against it - so it is
 // named here with the reason, rather than deleted from the repo to quiet the check.
 const SERVED_UNLINKED_ARCHIVES = {
-  "avelrik-1.3.54.tar.gz":
-    "served ahead of the release it belongs to: the pages link it once the setup built from it has been verified, and until then nothing points at it",
   "avelrik-1.3.51.tar.gz":
     "served at its stable URL and no longer linked: 1.3.54 is the current archive, and this is the tree the 1.3.51 setup was built from",
   "avelrik-1.3.47.tar.gz":
