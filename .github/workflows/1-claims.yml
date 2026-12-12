@@ -12,6 +12,12 @@ jobs:
         with:
           node-version: 20
       - name: version guard
+        # The archive these checks read is committed encrypted at .github/private/,
+        # because the site stopped serving it on 12 December 2026 and this repo is
+        # public. Without the secret the tree checks cannot run and the guard exits 2,
+        # which is not a pass.
+        env:
+          AVELRIK_ARCHIVE_KEY: ${{ secrets.AVELRIK_ARCHIVE_KEY }}
         run: sh check-version.sh
       - name: claims guard
         run: node scripts/check-claims.mjs
