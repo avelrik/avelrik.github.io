@@ -1,0 +1,107 @@
+# The parts of the rig, drawn pixel by pixel and written as PNGs, so the whole
+# asset pipeline is in the language: no image editor, no borrowed sprite.
+#
+#   avelrik build media/rig/parts.avk --target c -o /tmp/parts
+#   cd media/rig && /tmp/parts      # writes parts/*.png
+#
+# Every part is a capsule shaded as a cylinder lit from the upper left: the
+# perpendicular distance from the axis gives the shade, and a narrow band above
+# the axis takes a highlight. Limbs are horizontal (the rig rotates them), the
+# torso and head are upright.
+
+fn clamp255(v: int) -> int {
+  if v < 0 { return 0 }
+  if v > 255 { return 255 }
+  return v
+}
+
+fn shade(base: int, d: float, r: float) -> int {
+  # d is the distance from the axis, r the radius: 0 on the axis, 1 at the edge
+  let k: float = d / r
+  var lit: float = 1.0 - 0.55 * k * k
+  # a highlight just above the axis, on the side the light comes from
+  if d < r * 0.35 { lit = lit + 0.28 * (1.0 - d / (r * 0.35)) }
+  return clamp255(int(float(base) * lit))
+}
+
+# one capsule, written as a PNG. horizontal: axis along x. vertical: along y.
+fn capsule(path: str, w: int, h: int, base: int, vertical: bool) {
+  var px: [int] = []
+  var r: float = float(h) / 2.0
+  if vertical { r = float(w) / 2.0 }
+  var y = 0
+  while y < h {
+    var x = 0
+    while x < w {
+      # distance from the axis, with the ends rounded
+      var d: float = 0.0
+      if vertical {
+        let cx: float = float(w) / 2.0
+        d = absf(float(x) - cx + 0.5)
+        let cap: float = r - float(w) / 2.0
+        if float(y) < cap { d = d + 0.0 }
+      } else {
+        let cy: float = float(h) / 2.0
+        d = absf(float(y) - cy + 0.5)
+      }
+      # rounded ends: outside the flat run, measure from the end centre instead
+      var inside: bool = true
+      if vertical {
+        let cap: float = r
+        var dy: float = 0.0
+        if float(y) < cap { dy = cap - float(y) }
+        if float(y) > float(h) - cap { dy = float(y) - (float(h) - cap) }
+        if dy > 0.0 {
+          let cx: float = float(w) / 2.0
+          let dx: float = absf(float(x) - cx + 0.5)
+          let dist: float = sqrt(dx * dx + dy * dy)
+          inside = dist <= r
+          d = dx
+        }
+      } else {
+        let cap: float = r
+        var dx: float = 0.0
+        if float(x) < cap { dx = cap - float(x) }
+        if float(x) > float(w) - cap { dx = float(x) - (float(w) - cap) }
+        if dx > 0.0 {
+          let cy: float = float(h) / 2.0
+          let dy: float = absf(float(y) - cy + 0.5)
+          let dist: float = sqrt(dx * dx + dy * dy)
+          inside = dist <= r
+          d = dy
+        }
+      }
+      if inside and d <= r {
+        let v: int = shade(base, d, r)
+        push(px, v)
+        push(px, int(float(v) * 0.98))
+        push(px, int(float(v) * 0.94))
+      } else {
+        # outside the capsule: transparent black, so a part can sit over another
+        push(px, 0)
+        push(px, 0)
+        push(px, 0)
+      }
+      x = x + 1
+    }
+    y = y + 1
+  }
+  if !image_write(path, w, h, px) {
+    print("could not write", path)
+  } else {
+    print("wrote", path, w, "x", h)
+  }
+}
+
+fn absf(v: float) -> float {
+  if v < 0.0 { return -v }
+  return v
+}
+
+# cloth and skin
+capsule("parts/torso.png", 64, 96, 96, true)
+capsule("parts/head.png", 44, 50, 214, true)
+capsule("parts/upperarm.png", 56, 20, 178, false)
+capsule("parts/forearm.png", 52, 17, 200, false)
+capsule("parts/thigh.png", 68, 24, 96, false)
+capsule("parts/shin.png", 62, 20, 92, false)

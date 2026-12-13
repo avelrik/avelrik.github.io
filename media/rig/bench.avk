@@ -1,0 +1,121 @@
+# The same scene at 1280x720, to measure what pixel work costs:
+#   avelrik run media/rig/bench.avk
+# A scene drawn pixel by pixel: every pixel is computed in the language and the
+# frame is written as a PNG. No drawing calls, no window: this is the bottom of
+# the media pipeline, and it is what "pixel-level detail" has to stand on.
+#
+#   avelrik build media/rig/pixels.avk --target c -o /tmp/pixels
+#   mkdir -p media/rig/frames && cd media/rig && /tmp/pixels
+#   # 30 PNGs land in frames/, then ffmpeg joins them:
+#   #   ffmpeg -framerate 30 -i frames/f%d.png -pix_fmt yuv420p out/light.mp4
+#
+# The scene: a dusk sky gradient, a low sun moving across, a shaded sphere
+# lit from the sun's side, and two parallax ridges in front.
+
+let W = 1280
+let H = 720
+let FRAMES = 4
+
+fn clamp255(v: int) -> int {
+  if v < 0 { return 0 }
+  if v > 255 { return 255 }
+  return v
+}
+
+fn absf(v: float) -> float {
+  if v < 0.0 { return -v }
+  return v
+}
+
+# a ridge line: the top of a hill at this x, for a given horizontal offset and
+# height. Two sines, so the silhouette is not a single smooth arc.
+fn ridge(x: int, off: float, base: int, amp: float) -> int {
+  let fx = float(x) + off
+  let a = sin(fx * 0.021) * amp
+  let b = sin(fx * 0.057 + 1.7) * amp * 0.45
+  return base - int(a + b)
+}
+
+fn frame(n: int) {
+  let t = float(n) / float(FRAMES)
+  # the sun crosses the sky in this clip
+  let sx = 40.0 + 240.0 * t
+  let sy = 60.0 - 18.0 * sin(t * 3.14159)
+  var px: [int] = []
+  var y = 0
+  while y < H {
+    var x = 0
+    while x < W {
+      # ---- sky: a vertical gradient that warms towards the horizon
+      var r = 18 + y / 3
+      var g = 26 + y / 5
+      var b = 62 + y / 9
+      # ---- the sun's glow, falling off with distance
+      let dx = float(x) - sx
+      let dy = float(y) - sy
+      let d2 = dx * dx + dy * dy
+      let glow = 900.0 / (900.0 + d2)
+      r = clamp255(r + int(glow * 220.0))
+      g = clamp255(g + int(glow * 150.0))
+      b = clamp255(b + int(glow * 70.0))
+      # ---- the sun itself
+      if d2 < 90.0 {
+        r = 255
+        g = 246
+        b = 214
+      }
+      # ---- the sphere: a lit ball with a rim that picks up the sky
+      let bx = float(x) - 160.0
+      let by = float(y) - 104.0
+      let bd = sqrt(bx * bx + by * by)
+      if bd < 44.0 {
+        # light from the sun: the dot of the surface normal and the light vector
+        let nx = bx / 44.0
+        let ny = by / 44.0
+        let lx = (sx - 160.0) / 180.0
+        let ly = (sy - 104.0) / 180.0
+        var lit = 0.35 - (nx * lx + ny * ly)
+        if lit < 0.0 { lit = 0.0 }
+        if lit > 1.0 { lit = 1.0 }
+        # the edge of the ball falls away: a rim term keeps it from going flat
+        let rim = bd / 44.0
+        let edge = 1.0 - rim * rim * rim
+        r = clamp255(int((60.0 + 195.0 * lit) * edge + 40.0 * rim * glow))
+        g = clamp255(int((40.0 + 150.0 * lit) * edge + 30.0 * rim * glow))
+        b = clamp255(int((35.0 + 90.0 * lit) * edge + 55.0 * rim * glow))
+      }
+      # ---- two ridges, the far one slow and hazy, the near one fast and dark
+      let far = ridge(x, t * 30.0, 132, 7.0)
+      let near = ridge(x, t * 90.0 + 200.0, 150, 5.0)
+      if y > far {
+        r = clamp255(r / 2 + 12)
+        g = clamp255(g / 2 + 14)
+        b = clamp255(b / 2 + 26)
+      }
+      if y > near {
+        r = 14
+        g = 16
+        b = 26
+      }
+      push(px, r)
+      push(px, g)
+      push(px, b)
+      x = x + 1
+    }
+    y = y + 1
+  }
+  let name = "frames/b{n}.png"
+  if !image_write(name, W, H, px) {
+    print("could not write", name)
+  }
+}
+
+var n = 0
+let t0 = clock()
+while n < FRAMES {
+  frame(n)
+  n = n + 1
+}
+let secs = clock() - t0
+print("wrote", FRAMES, "frames of", W, "x", H, "in", secs, "s")
+print("ms per frame:", secs * 1000.0 / float(FRAMES))

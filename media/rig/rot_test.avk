@@ -1,0 +1,18 @@
+# Which way does image_draw_rot turn? One capsule at 0, 45 and 90 degrees,
+# with a dot at each rotation centre, rendered offscreen so the pixels say it.
+canvas(300, 200)
+
+fn draw(dt: float) {
+  fill(rgb(10, 10, 14))
+  rect(0.0, 0.0, 300.0, 200.0)
+  let arm: int = image_load("parts/upperarm.png")
+  fill(rgb(240, 240, 240))
+  image_draw_rot(arm, 80.0, 60.0, 56.0, 20.0, 0.0, false, false)
+  circle(80.0, 60.0, 2.0)
+  image_draw_rot(arm, 160.0, 60.0, 56.0, 20.0, 45.0, false, false)
+  circle(160.0, 60.0, 2.0)
+  image_draw_rot(arm, 240.0, 60.0, 56.0, 20.0, 90.0, false, false)
+  circle(240.0, 60.0, 2.0)
+}
+
+frame(draw)

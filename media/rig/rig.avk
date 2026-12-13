@@ -1,0 +1,152 @@
+# S2/S3: a part-based rig with keyframed motion.
+#
+# Limbs are PNGs drawn by parts.avk, each one hanging off a joint; forward
+# kinematics in the language turns joint angles into positions. The motion is
+# keyframes: a table of poses, eased between with smoothstep, so a walk cycle is
+# four poses and a phase that wraps.
+#
+# The style and the motion are separate on purpose. Everything that decides how
+# the body looks is in draw_body() plus the PNGs in parts/: swap those for pixel
+# art and the joints, the kinematics and the walk cycle stay as they are.
+#
+#   node ../../bin/avelrik.js run parts.avk          # writes parts/*.png
+#   node ../../bin/avelrik.js build rig.avk --target c --gui -o /tmp/rig.c
+#   gcc -DQ_GUI_OFFSCREEN -O2 -o /tmp/rig /tmp/rig.c ../../runtime/windows/gui.c -lm
+#   cd media/rig && AVELRIK_FRAMES=30 AVELRIK_OUT=frames/walk /tmp/rig
+#   ffmpeg -framerate 30 -i frames/walk-%03d.ppm -pix_fmt yuv420p out/walk.mp4
+#
+# Angles are degrees: 0 points right, 90 points down (screen y grows downward),
+# and a positive angle turns clockwise, which is what image_draw_rot does
+# (rot_test.avk proves that with pixels).
+#
+# Still not a finished character: capsules with flat shading, joints visible as
+# discs, no hands, feet, cloth or skin detail, 480x400 rather than 1080p.
+
+canvas(480, 400)
+
+let D2R: float = 0.017453292519943295
+
+# A joint: where it hangs (parent, or a fixed origin at the root), how long its
+# limb is, and which part draws it. The angle is not here: the pose supplies it,
+# so one skeleton can play any animation.
+struct Joint { parent: int, len: float, w: float, h: float, img: int, ox: float, oy: float, tone: int }
+
+let torso: int = image_load("parts/torso.png")
+let head: int = image_load("parts/head.png")
+let upperarm: int = image_load("parts/upperarm.png")
+let forearm: int = image_load("parts/forearm.png")
+let thigh: int = image_load("parts/thigh.png")
+let shin: int = image_load("parts/shin.png")
+
+# eight joints, in a fixed order: left arm, right arm, left leg, right leg,
+# each with its own two segments
+var js: [Joint] = [
+  Joint { parent: -1, len: 56.0, w: 56.0, h: 20.0, img: upperarm, ox: 216.0, oy: 136.0, tone: 142 },
+  Joint { parent: 0, len: 52.0, w: 52.0, h: 17.0, img: forearm, ox: 0.0, oy: 0.0, tone: 158 },
+  Joint { parent: -1, len: 56.0, w: 56.0, h: 20.0, img: upperarm, ox: 264.0, oy: 136.0, tone: 142 },
+  Joint { parent: 2, len: 52.0, w: 52.0, h: 17.0, img: forearm, ox: 0.0, oy: 0.0, tone: 158 },
+  Joint { parent: -1, len: 68.0, w: 68.0, h: 24.0, img: thigh, ox: 226.0, oy: 206.0, tone: 78 },
+  Joint { parent: 4, len: 62.0, w: 62.0, h: 20.0, img: shin, ox: 0.0, oy: 0.0, tone: 74 },
+  Joint { parent: -1, len: 68.0, w: 68.0, h: 24.0, img: thigh, ox: 254.0, oy: 206.0, tone: 78 },
+  Joint { parent: 6, len: 62.0, w: 62.0, h: 20.0, img: shin, ox: 0.0, oy: 0.0, tone: 74 },
+]
+
+# ---- the walk cycle: four poses, one second, looped
+# contact (left heel down), passing, contact (right heel down), passing
+var keys: [[float]] = [
+  [104.0, -14.0, 66.0, 16.0, 112.0, 4.0, 68.0, -12.0],
+  [88.0, -6.0, 82.0, 6.0, 92.0, 2.0, 88.0, -2.0],
+  [66.0, 16.0, 104.0, -14.0, 68.0, -12.0, 112.0, 4.0],
+  [82.0, 6.0, 88.0, -6.0, 88.0, -2.0, 92.0, 2.0],
+]
+var key_t: [float] = [0.0, 0.25, 0.5, 0.75, 1.0]
+
+# smoothstep: eases in and out, so a pose change does not start or stop abruptly
+fn ease(u: float) -> float {
+  return u * u * (3.0 - 2.0 * u)
+}
+
+# the pose at a phase in [0, 1): find the two keys either side and ease between
+fn pose_at(p: float) -> [float] {
+  var out: [float] = []
+  var seg: int = 0
+  var i: int = 0
+  while i < 4 {
+    if p >= key_t[i] and p < key_t[i + 1] { seg = i }
+    i = i + 1
+  }
+  let span: float = key_t[seg + 1] - key_t[seg]
+  var u: float = 0.0
+  if span > 0.0 { u = (p - key_t[seg]) / span }
+  let e: float = ease(u)
+  var j: int = 0
+  while j < 8 {
+    let a: float = keys[seg][j]
+    let b: float = keys[(seg + 1) % 4][j]
+    push(out, a + (b - a) * e)
+    j = j + 1
+  }
+  return out
+}
+
+# ---- forward kinematics over the sampled pose
+fn world(pose: [float], i: int) -> float {
+  let p: int = js[i].parent
+  if p < 0 { return pose[i] }
+  return pose[i] + world(pose, p)
+}
+
+fn origin_x(pose: [float], i: int) -> float {
+  let p: int = js[i].parent
+  if p < 0 { return js[i].ox }
+  let a: float = world(pose, p) * D2R
+  return origin_x(pose, p) + js[p].len * cos(a)
+}
+
+fn origin_y(pose: [float], i: int) -> float {
+  let p: int = js[i].parent
+  if p < 0 { return js[i].oy }
+  let a: float = world(pose, p) * D2R
+  return origin_y(pose, p) + js[p].len * sin(a)
+}
+
+# ---- the look: everything style-specific lives here
+fn draw_body(pose: [float]) {
+  # the trunk and the head are single parts drawn upright
+  image_draw_rot(torso, 240.0, 162.0, 64.0, 96.0, 0.0, false, false)
+  image_draw_rot(head, 240.0, 96.0, 44.0, 50.0, 0.0, false, false)
+  var i: int = 0
+  while i < 8 {
+    let a: float = world(pose, i) * D2R
+    let cx: float = origin_x(pose, i) + js[i].len * 0.5 * cos(a)
+    let cy: float = origin_y(pose, i) + js[i].len * 0.5 * sin(a)
+    image_draw_rot(js[i].img, cx, cy, js[i].w, js[i].h, world(pose, i), false, false)
+    i = i + 1
+  }
+  # a disc at each joint, in that limb's own mid tone, so the parts read as one
+  # body instead of a capsule tapering away from its joint
+  i = 0
+  while i < 8 {
+    fill(rgb(js[i].tone, int(float(js[i].tone) * 0.98), int(float(js[i].tone) * 0.94)))
+    circle(origin_x(pose, i), origin_y(pose, i), js[i].h * 0.42)
+    i = i + 1
+  }
+}
+
+var t: float = 0.0
+
+fn draw(dt: float) {
+  t = t + dt
+  # one walk cycle a second, looping
+  let phase: float = t - float(int(t))
+  let pose: [float] = pose_at(phase)
+  fill(rgb(16, 18, 28))
+  rect(0.0, 0.0, 480.0, 400.0)
+  draw_body(pose)
+  fill(rgb(230, 236, 250))
+  text_size(14)
+  let msg: str = "walk cycle: 4 keys, eased, phase " + fmt(phase, 2)
+  text(msg, 12.0, 388.0)
+}
+
+frame(draw)

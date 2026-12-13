@@ -1,0 +1,346 @@
+# film.avk - a 15 second animated short, every pixel and every audio sample made by Avelrik.
+# 1280x720, 30 fps, 450 frames, H.264 via ffmpeg (encoding only).
+#   mkdir -p /tmp/qfilm
+#   node bin/avelrik.js build examples/film.avk --target native -o /tmp/film && /tmp/film
+# Two characters: A (coral) walks in and says "ezzayak ya sa7bi"; B (teal) answers
+# "wana kaman, yalla nemشي"; A waves. Voices land at 3.0 s and 7.0 s.
+
+fn clampf(v: float, lo: float, hi: float) -> float {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  return v
+}
+fn mixf(a: float, b: float, t: float) -> float { return a + (b - a) * t }
+fn sstep(e0: float, e1: float, x: float) -> float {
+  let t = clampf((x - e0) / (e1 - e0), 0.0, 1.0)
+  return t * t * (3.0 - 2.0 * t)
+}
+fn ease_out(x: float) -> float { let u = clampf(x, 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u) }
+fn ease_in(x: float) -> float { let u = clampf(x, 0.0, 1.0); return u * u }
+fn hash2(x: float, y: float) -> float {
+  let s = sin(x * 12.9898 + y * 78.233) * 43758.5453
+  return s - floor(s)
+}
+fn sd_circle(px: float, py: float, cx: float, cy: float, r: float) -> float {
+  let dx = px - cx
+  let dy = py - cy
+  return sqrt(dx * dx + dy * dy) - r
+}
+fn sd_ellipse(px: float, py: float, cx: float, cy: float, rx: float, ry: float) -> float {
+  let dx = (px - cx) / rx
+  let dy = (py - cy) / ry
+  return (sqrt(dx * dx + dy * dy) - 1.0) * min(rx, ry)
+}
+fn sd_seg(px: float, py: float, ax: float, ay: float, bx: float, by: float, r: float) -> float {
+  let pax = px - ax
+  let pay = py - ay
+  let bax = bx - ax
+  let bay = by - ay
+  let h = clampf((pax * bax + pay * bay) / (bax * bax + bay * bay + 0.0001), 0.0, 1.0)
+  let dx = pax - bax * h
+  let dy = pay - bay * h
+  return sqrt(dx * dx + dy * dy) - r
+}
+fn cov(d: float) -> float { return clampf(0.5 - d, 0.0, 1.0) }
+
+struct Actor {
+  x: float, y: float, dir: float, bob: float, step: float, speed: float,
+  mouth: float, blink: float, brow: float, wave: float, wave_ph: float, nod: float,
+  squash: float, lean: float, look: float,
+  cr: int, cg: int, cb: int, lr: int, lg: int, lb: int
+}
+
+fn draw_actor(px: [int], W: int, H: int, a: Actor) {
+  var x0 = int(a.x - 190.0)
+  var x1 = int(a.x + 190.0)
+  var y0 = int(a.y - 430.0)
+  var y1 = int(a.y + 40.0)
+  if x0 < 0 { x0 = 0 }
+  if y0 < 0 { y0 = 0 }
+  if x1 > W { x1 = W }
+  if y1 > H { y1 = H }
+  let sq = a.squash
+  let hy = a.y + a.bob
+  # limbs
+  let swing = sin(a.step) * 30.0 * a.speed
+  let liftA = max(0.0, sin(a.step)) * 20.0 * a.speed
+  let liftB = max(0.0, sin(a.step + 3.14159)) * 20.0 * a.speed
+  let armSwing = sin(a.step + 3.14159) * 26.0 * a.speed
+  let headY = -306.0 * sq + a.nod * 7.0
+  var hx = 56.0
+  var hyy = -152.0
+  if a.wave > 0.01 {
+    let ang = -1.05 + 0.55 * sin(a.wave_ph)
+    hx = 44.0 + 92.0 * cos(ang)
+    hyy = -238.0 + 92.0 * sin(ang)
+  }
+  for yy in y0..y1 {
+    for xx in x0..x1 {
+      let fx = float(xx) + 0.5
+      let fy = float(yy) + 0.5
+      let lx = (fx - a.x) * a.dir
+      let ly = fy - hy
+      let i = (yy * W + xx) * 3
+      var cr = float(px[i])
+      var cg = float(px[i + 1])
+      var cb = float(px[i + 2])
+      # soft contact shadow on the ground
+      let sd = sd_ellipse(fx, fy, a.x, a.y + 6.0, 88.0, 18.0)
+      let sa = clampf(1.0 - sd / 30.0, 0.0, 1.0) * 0.40
+      if sa > 0.002 { cr = mixf(cr, 18.0, sa); cg = mixf(cg, 12.0, sa); cb = mixf(cb, 24.0, sa) }
+      # back leg
+      let c1 = cov(sd_seg(lx, ly, -14.0, -120.0 * sq, -14.0 - swing, -6.0 - liftB, 13.0))
+      if c1 > 0.002 { cr = mixf(cr, float(a.lr) * 0.82, c1); cg = mixf(cg, float(a.lg) * 0.82, c1); cb = mixf(cb, float(a.lb) * 0.82, c1) }
+      # back arm
+      let c2 = cov(sd_seg(lx, ly, -50.0, -232.0 * sq, -52.0 - armSwing, -152.0, 12.0))
+      if c2 > 0.002 { cr = mixf(cr, float(a.lr) * 0.86, c2); cg = mixf(cg, float(a.lg) * 0.86, c2); cb = mixf(cb, float(a.lb) * 0.86, c2) }
+      # body
+      let c3 = cov(sd_ellipse(lx, ly, a.lean * 6.0, -200.0 * sq, 47.0, 84.0 * sq))
+      if c3 > 0.002 {
+        let shade = clampf(1.0 - (lx + 47.0) / 130.0, 0.55, 1.0)
+        cr = mixf(cr, float(a.cr) * shade, c3)
+        cg = mixf(cg, float(a.cg) * shade, c3)
+        cb = mixf(cb, float(a.cb) * shade, c3)
+      }
+      # head
+      let c4 = cov(sd_circle(lx, ly, 2.0 + a.lean * 10.0, headY, 50.0))
+      if c4 > 0.002 {
+        let shade = clampf(1.0 - (lx - 2.0) / 130.0, 0.6, 1.0)
+        cr = mixf(cr, float(a.cr) * shade, c4)
+        cg = mixf(cg, float(a.cg) * shade, c4)
+        cb = mixf(cb, float(a.cb) * shade, c4)
+      }
+      # front leg
+      let c5 = cov(sd_seg(lx, ly, 14.0, -120.0 * sq, 14.0 + swing, -6.0 - liftA, 13.0))
+      if c5 > 0.002 { cr = mixf(cr, float(a.lr), c5); cg = mixf(cg, float(a.lg), c5); cb = mixf(cb, float(a.lb), c5) }
+      # front arm (the one that waves)
+      let c6 = cov(sd_seg(lx, ly, 50.0, -232.0 * sq, hx, hyy, 13.0))
+      if c6 > 0.002 { cr = mixf(cr, float(a.lr), c6); cg = mixf(cg, float(a.lg), c6); cb = mixf(cb, float(a.lb), c6) }
+      # feet
+      let f1 = cov(sd_ellipse(lx, ly, -14.0 - swing, -8.0 - liftB, 17.0, 9.0))
+      if f1 > 0.002 { cr = mixf(cr, float(a.lr) * 0.9, f1); cg = mixf(cg, float(a.lg) * 0.9, f1); cb = mixf(cb, float(a.lb) * 0.9, f1) }
+      let f2 = cov(sd_ellipse(lx, ly, 14.0 + swing, -8.0 - liftA, 17.0, 9.0))
+      if f2 > 0.002 { cr = mixf(cr, float(a.lr), f2); cg = mixf(cg, float(a.lg), f2); cb = mixf(cb, float(a.lb), f2) }
+      # face
+      if c4 > 0.5 {
+        let ex = 20.0 + a.look * 4.0
+        let ey = headY - 6.0
+        let ery = 12.0 * (1.0 - 0.9 * a.blink)
+        let w1 = cov(sd_ellipse(lx, ly, -ex, ey, 11.0, max(ery, 1.6)))
+        let w2 = cov(sd_ellipse(lx, ly, ex, ey, 11.0, max(ery, 1.6)))
+        let wm = max(w1, w2)
+        if wm > 0.002 { cr = mixf(cr, 250.0, wm); cg = mixf(cg, 246.0, wm); cb = mixf(cb, 238.0, wm) }
+        if a.blink < 0.55 {
+          let p1 = cov(sd_circle(lx, ly, -ex + a.look * 3.0, ey - 1.0, 5.4))
+          let p2 = cov(sd_circle(lx, ly, ex + a.look * 3.0, ey - 1.0, 5.4))
+          let pm = max(p1, p2)
+          if pm > 0.002 { cr = mixf(cr, 26.0, pm); cg = mixf(cg, 22.0, pm); cb = mixf(cb, 34.0, pm) }
+        }
+        let by = headY - 30.0 - a.brow * 8.0
+        let b1 = cov(sd_seg(lx, ly, -30.0, by + 2.0, -8.0, by, 3.4))
+        let b2 = cov(sd_seg(lx, ly, 8.0, by, 30.0, by + 2.0, 3.4))
+        let bm = max(b1, b2)
+        if bm > 0.002 { cr = mixf(cr, float(a.lr) * 0.55, bm); cg = mixf(cg, float(a.lg) * 0.55, bm); cb = mixf(cb, float(a.lb) * 0.55, bm) }
+        let mo = cov(sd_ellipse(lx, ly, 6.0, headY + 24.0, 11.0 + 3.0 * a.mouth, 3.0 + 13.0 * a.mouth))
+        if mo > 0.002 { cr = mixf(cr, 88.0, mo); cg = mixf(cg, 34.0, mo); cb = mixf(cb, 44.0, mo) }
+        # cheek blush
+        let ch = cov(sd_ellipse(lx, ly, -32.0, headY + 12.0, 9.0, 6.0)) * 0.25
+        if ch > 0.002 { cr = mixf(cr, 250.0, ch); cg = mixf(cg, 150.0, ch); cb = mixf(cb, 140.0, ch) }
+      }
+      px[i] = int(clampf(cr, 0.0, 255.0))
+      px[i + 1] = int(clampf(cg, 0.0, 255.0))
+      px[i + 2] = int(clampf(cb, 0.0, 255.0))
+    }
+  }
+}
+
+fn ridge(x: float, base: float, seed: float, amp: float) -> float {
+  return base + amp * (0.55 * sin(x * 0.0021 + seed) + 0.30 * sin(x * 0.0058 + seed * 2.1) + 0.15 * sin(x * 0.0141 + seed * 3.7))
+}
+fn pad4(n: int) -> str {
+  var s = str(n)
+  while len(s) < 4 { s = "0" + s }
+  return s
+}
+# mouth movement while a line is playing
+fn speech(t: float, t0: float, dur: float) -> float {
+  if t < t0 or t > t0 + dur { return 0.0 }
+  let u = (t - t0) / dur
+  let env = sstep(0.0, 0.09, u) * sstep(1.0, 0.80, u)
+  let flutter = 0.25 + 0.75 * abs(sin(t * 19.0 + 0.7) * sin(t * 7.3 + 1.9))
+  return env * flutter
+}
+fn blink_at(t: float, at: float) -> float {
+  let d = abs(t - at)
+  if d > 0.11 { return 0.0 }
+  return 1.0 - d / 0.11
+}
+
+let W = 1280
+let H = 720
+let FPS = 30
+let TOTAL = 450
+let FIRST = 0
+let COUNT = 450
+let GY = 566.0
+let AX = 470.0
+let BX = 812.0
+let TA = 3.0
+let DA = 2.32
+let TB = 7.0
+let DB = 2.48
+
+for k in 0..COUNT {
+  let f = FIRST + k
+  let t = float(f) / float(FPS)
+  # --- A: walks in, stops, talks, waves, walks out
+  var ax = AX
+  var aspeed = 0.0
+  var adir = 1.0
+  var astep = 0.0
+  var abob = 0.0
+  var alean = 0.0
+  if t < 2.8 {
+    let u = clampf(t / 2.8, 0.0, 1.0)
+    ax = mixf(-140.0, AX, ease_out(u))
+    aspeed = 1.0 - sstep(2.2, 2.8, t)
+    astep = t * 12.0
+    abob = -abs(sin(astep)) * 7.0 * aspeed
+    alean = 0.10 * aspeed
+  }
+  if t > 12.2 {
+    let u = clampf((t - 12.2) / 2.4, 0.0, 1.0)
+    ax = mixf(AX, W + 170.0, ease_in(u))
+    aspeed = sstep(12.2, 12.6, t)
+    astep = t * 12.0
+    abob = -abs(sin(astep)) * 7.0 * aspeed
+    alean = 0.10 * aspeed
+    adir = 1.0
+  }
+  # --- B: stands, reacts, talks, waves back, leaves
+  var bx = BX
+  var bspeed = 0.0
+  var bstep = 0.0
+  var bbob = 0.0
+  var bsquash = 1.0
+  var bbrow = 0.0
+  var bnod = 0.0
+  if t > 5.32 and t < 6.6 {
+    let u = clampf((t - 5.32) / 1.28, 0.0, 1.0)
+    let hop = sin(3.14159 * u)
+    bbob = -34.0 * hop
+    bsquash = 1.0 + 0.10 * hop
+    bbrow = 1.0 - sstep(0.55, 1.0, u)
+  }
+  if t > 10.6 and t < 12.2 { bbrow = 0.7 }
+  if t > 12.2 {
+    let u = clampf((t - 12.2) / 2.4, 0.0, 1.0)
+    bx = mixf(BX, W + 150.0, ease_in(u))
+    bspeed = sstep(12.2, 12.6, t)
+    bstep = t * 12.0 + 1.5
+    bbob = -abs(sin(bstep)) * 7.0 * bspeed
+    bbrow = 0.0
+  }
+  # nods while the other one talks
+  var an = 0.0
+  if t > TB and t < TB + DB { an = 0.55 * (0.5 + 0.5 * sin((t - TB) * 6.0)) }
+  if t > 9.6 and t < 10.6 { an = 0.4 * (0.5 + 0.5 * sin((t - 9.6) * 7.0)) }
+  let bnodv = 0.0
+  var bn = 0.0
+  if t > TA and t < TA + DA { bn = 0.45 * (0.5 + 0.5 * sin((t - TA) * 5.0)) }
+  # waves
+  var awave = 0.0
+  if t > 9.55 and t < 10.85 { awave = sstep(9.55, 9.75, t) * sstep(10.85, 10.65, t) }
+  var bwave = 0.0
+  if t > 10.9 and t < 12.2 { bwave = sstep(10.9, 11.1, t) * sstep(12.2, 12.0, t) }
+  # blinks
+  let ablink = max(blink_at(t, 1.4), max(blink_at(t, 5.0), max(blink_at(t, 8.6), blink_at(t, 12.9))))
+  let bblink = max(blink_at(t, 0.9), max(blink_at(t, 4.2), max(blink_at(t, 6.3), max(blink_at(t, 10.2), blink_at(t, 13.2)))))
+
+  let amouth = speech(t, TA, DA)
+  let bmouth = speech(t, TB, DB)
+  var alook = 1.0
+  let blook = -1.0
+  if t < 2.8 { alook = 1.0 }
+  if t > 12.2 { alook = 1.0 }
+
+  var A = Actor { x: ax, y: GY, dir: adir, bob: abob, step: astep, speed: aspeed,
+    mouth: amouth, blink: ablink, brow: 0.15, wave: awave, wave_ph: t * 9.0, nod: an,
+    squash: 1.0, lean: alean, look: alook, cr: 232, cg: 118, cb: 84, lr: 188, lg: 82, lb: 62 }
+  var B = Actor { x: bx, y: GY, dir: -1.0, bob: bbob, step: bstep, speed: bspeed,
+    mouth: bmouth, blink: bblink, brow: bbrow, wave: bwave, wave_ph: t * 9.0 + 1.0, nod: bn,
+    squash: bsquash, lean: 0.0, look: blook, cr: 86, cg: 176, cb: 168, lr: 54, lg: 132, lb: 128 }
+
+  # ---------------- background ----------------
+  var px: [int] = []
+  let hor = 0.615 * float(H)
+  for y in 0..H {
+    for x in 0..W {
+      let fx = float(x) + 0.5
+      let fy = float(y) + 0.5
+      var r = 0.0
+      var g = 0.0
+      var b = 0.0
+      if fy < hor {
+        let k = pow(clampf(fy / hor, 0.0, 1.0), 1.5)
+        r = mixf(34.0, 236.0, k)
+        g = mixf(38.0, 178.0, k)
+        b = mixf(86.0, 148.0, k)
+        # warm sun glow behind B
+        let dx = (fx - 0.72 * float(W)) / float(H)
+        let dy = (fy - 0.44 * float(H)) / float(H)
+        let d = sqrt(dx * dx + dy * dy)
+        let halo = exp(-d * 4.2) * 0.9
+        r += 150.0 * halo
+        g += 95.0 * halo
+        b += 30.0 * halo
+        # far hills
+        let h1 = ridge(fx, 0.585 * float(H), 2.1, 0.045 * float(H))
+        let m1 = sstep(h1 - 1.0, h1 + 1.0, fy)
+        if m1 > 0.0 { r = mixf(r, 96.0, m1); g = mixf(g, 88.0, m1); b = mixf(b, 128.0, m1) }
+        let h2 = ridge(fx, 0.610 * float(H), 5.4, 0.030 * float(H))
+        let m2 = sstep(h2 - 1.2, h2 + 1.2, fy)
+        if m2 > 0.0 { r = mixf(r, 58.0, m2); g = mixf(g, 54.0, m2); b = mixf(b, 92.0, m2) }
+      } else {
+        let d = (fy - hor) / (float(H) - hor)
+        let k = pow(d, 0.6)
+        r = mixf(120.0, 30.0, k)
+        g = mixf(96.0, 26.0, k)
+        b = mixf(104.0, 44.0, k)
+        # soft ground bands for depth
+        let band = sin(1.0 / (d + 0.10) * 1.7)
+        r += 14.0 * band
+        g += 10.0 * band
+        b += 12.0 * band
+        let haze = exp(-d * 22.0) * 0.55
+        r = mixf(r, 246.0, haze)
+        g = mixf(g, 200.0, haze)
+        b = mixf(b, 160.0, haze)
+      }
+      let vx = (fx / float(W) - 0.5) * 2.0
+      let vy = (fy / float(H) - 0.5) * 2.0
+      let vig = 1.0 - 0.32 * clampf(vx * vx * 0.7 + vy * vy * 0.8, 0.0, 1.0)
+      let gr = (hash2(fx, fy + float(f) * 1.7) - 0.5) * 4.0
+      push(px, int(clampf(r * vig + gr, 0.0, 255.0)))
+      push(px, int(clampf(g * vig + gr, 0.0, 255.0)))
+      push(px, int(clampf(b * vig + gr, 0.0, 255.0)))
+    }
+  }
+
+  draw_actor(px, W, H, A)
+  draw_actor(px, W, H, B)
+
+  # fade in and out
+  var fade = 1.0
+  if t < 0.5 { fade = sstep(0.0, 0.5, t) }
+  if t > 14.2 { fade = 1.0 - sstep(14.2, 15.0, t) }
+  if fade < 0.999 {
+    for i in 0..len(px) { px[i] = int(float(px[i]) * fade) }
+  }
+
+  let path = "/tmp/qfilm/f_" + pad4(f) + ".ppm"
+  let ok = image_write(path, W, H, px)
+  if not ok { print("frame failed", f) }
+  if f % 30 == 0 { print("frame", f, "of", TOTAL) }
+}
+print("frames done")
