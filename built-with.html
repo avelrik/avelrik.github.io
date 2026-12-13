@@ -36,7 +36,7 @@
 <p class="lede">Programs that exist in the language, and the file behind every claim. Nothing on this page is a plan.</p>
 <h2>This site</h2>
 <p>The pages here are maintained by hand. The version, the file names, the byte counts and the hashes are not typed into them: <code>scripts/stamp-pages.mjs</code> writes them from <code>site-version.txt</code> and <code>release-assets.txt</code>, and a check fails the build if a page and the record disagree. The built-ins page is generated from the compiler's own tables by another script, which is in the repo.</p>
-<p>Source: <a href="/built-with/site-generator.txt">/built-with/site-generator.txt</a> is a program in Avelrik that renders this site's plain-text prose form to HTML. It is published as a working example of the language writing a file, not as the thing that produces the live pages.</p>
+<p>Source: <a href="/built-with/site-generator.txt">/built-with/site-generator.txt</a> is a program in Avelrik that renders a plain-text prose form to HTML, published as a working example of the language writing a file. It is not the program that produced these pages: they are maintained by hand, and the file says so at its head.</p>
 <h2>The one page that ships a script</h2>
 <p><a href="/playground.html">/playground.html</a> runs a program without installing anything: the page sends the source to the run service at avelrik-run.vercel.app and shows what comes back, so nothing compiles in the visitor's browser and no page here loads a compiler. Every other page here has no script tag at all, and nothing on this site loads anything from another host.</p>
 <h2>A pixel scene renderer</h2>
