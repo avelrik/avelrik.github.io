@@ -135,7 +135,11 @@ jobs:
           set -euo pipefail
           # bytes on disk are not a program: take the artifact back from the
           # public host, which is what a visitor gets, and run that copy
-          sudo apt-get install -y -qq wine64 >/dev/null 2>&1 || sudo apt-get install -y -qq wine >/dev/null 2>&1
+          # say what happened rather than hiding it: a silent install that fails
+          # turns "wine could not run it" into a mystery
+          sudo apt-get update -qq
+          sudo apt-get install -y wine64 wine || sudo apt-get install -y wine || true
+          echo "wine version: $(wine --version 2>&1 || wine64 --version 2>&1 || echo none)" 
           base=${UPLOAD_URL%/upload}
           curl -sS -o downloaded.exe "$base/artifact"
           sha256sum downloaded.exe "out/$FILE"
