@@ -51,6 +51,19 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
+      - name: what the android app template looks like
+        if: inputs.target == 'android'
+        run: |
+          set -euo pipefail
+          echo "--- android-ish files in the release"
+          find src \( -iname '*android*' -o -name 'AndroidManifest.xml' -o -name '*.java' -o -name '*.kt' \) | head -40
+          echo "--- manifests"
+          for f in $(find src -name AndroidManifest.xml | head -3); do echo "== $f"; cat "$f"; done
+          echo "--- any theme or inset handling in the sources"
+          grep -rIl "setDecorFitsSystemWindows\|fitsSystemWindows\|AWINDOW_FLAG_FULLSCREEN\|setWindowFlags\|WindowInsets\|Theme\." src 2>/dev/null | head -20 || true
+          echo "--- build help"
+          node src/bin/avelrik.js build --help 2>&1 | head -40 || true
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
