@@ -51,18 +51,22 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
-      - name: what the native glue gives the app
+      - name: where the ndk and the glue header are
         if: inputs.target == 'android'
         run: |
-          H=$(find ~/.avelrik -name android_native_app_glue.h 2>/dev/null | head -1)
+          echo "=== ndk locations ==="
+          ls -d ~/.avelrik/toolchains/* 2>/dev/null | head
+          echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-unset} ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT:-unset}"
+          echo "=== glue header ==="
+          H=$(find / -name android_native_app_glue.h -not -path "*/proc/*" 2>/dev/null | head -1)
           echo "header=$H"
           if [ -n "$H" ]; then
-            grep -n "contentRect\|APP_CMD_CONTENT_RECT\|APP_CMD_WINDOW_REDRAW_NEEDED\|APP_CMD_INIT_WINDOW" "$H" | head -20
+            grep -n "contentRect\|APP_CMD_CONTENT_RECT\|APP_CMD_WINDOW_REDRAW_NEEDED\|APP_CMD_INIT_WINDOW\|struct android_app" "$H" | head -20
+            echo "=== the struct ==="
+            sed -n "/struct android_app {/,/};/p" "$H" | head -40
           fi
-          echo "=== render.h signature ==="
-          grep -n "q_render_text" src/runtime/android/render.h | head -5
-          echo "=== manifest the build writes ==="
-          grep -n -B3 -A12 "AndroidManifest" src/bin/avelrik.js | head -60
+          echo "=== how the activity is compiled ==="
+          grep -n -i "ndk\|clang\|activity.c\|aarch64\|x86_64-linux-android" src/bin/avelrik.js | head -25
 
       - uses: actions/setup-node@v4
         with:
