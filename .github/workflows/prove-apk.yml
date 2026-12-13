@@ -14,6 +14,10 @@ on:
         description: what this apk is, for the artifact name
         required: false
         default: apk
+      package:
+        description: the package to launch after installing
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -53,9 +57,14 @@ jobs:
             adb shell getprop ro.build.version.release
             adb install -r served.apk
             adb shell pm list packages | grep -iE 'avelrik|studio' || true
-            pkg=$(adb shell pm list packages | grep -iE 'avelrik|studio' | head -1 | sed 's/package://' | tr -d '\r')
-            echo "launching package: $pkg"
-            adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+            # a shell variable does not survive between lines of this script: each
+            # line is its own sh -c, so the package has to be resolved inside the
+            # command that uses it, and a missing one made monkey print its usage
+            # and fail the step with an empty -p
+            PKG="${{ inputs.package }}"
+            if [ -z "$PKG" ]; then PKG=$(adb shell pm list packages | grep -iE 'avelrik|studio' | head -1 | sed 's/package://' | tr -d '\r'); fi
+            echo "launching package: $PKG"
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || adb shell am start -n "$PKG/.MainActivity"
             sleep 30
             adb shell dumpsys window | grep -E 'mCurrentFocus' || true
             adb exec-out screencap -p > apk-running.png
