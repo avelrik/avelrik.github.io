@@ -224,3 +224,41 @@ serves. Then `esbuild worker.mjs` -> `worker-src.txt` and `esbuild run.mjs --loa
 The setup ships `lib/` without `lib/models`, so a bundle built this way answers `use models(...)`
 from the runner's own `vfs.mjs` rather than from the compiler bundle. If the model catalog ever
 needs to be in the bundle itself, build from the release tarball, which has it.
+
+
+## What the analytics fields mean (13 December 2026)
+
+The store moved to Neon on 13 December 2026 and the earlier rows did not come with
+it. Counters begin that day: `per_day` on both endpoints starts at 2026-12-13, and
+an empty earlier day means the rows are not in this store, not that nobody came.
+
+Two different facts, kept apart on purpose: a browser loaded a page, and a browser
+ran something. A page view needs no compiler; a run needs no page.
+
+`/stats?format=json`
+
+- `page_visitors {today, week, all_time}`: distinct visitor ids that loaded a page.
+- `visitors_who_ran {today, week, all_time, runs_today}`: distinct visitor ids whose
+  program ran and came back ok, test traffic excluded. The same number is served as
+  `real_users`, the name this endpoint used before 13 December. "Real" here means
+  "a person whose program ran", nothing more.
+- `today.visitors`, `week.visitors`, `all_time.visitors`: the same page-visitor
+  counts as `page_visitors`.
+- `history_note`: the sentence above, in the payload, so a reader does not need
+  this file to know it.
+
+`/users?format=json`
+
+- `all_runs_today`: every run recorded today, ours included.
+- `test_runs_today`: the subset that were ours.
+- `runs_by_visitors_today`: today's runs that were not ours and not from a labelled
+  browser.
+- `page_visitors_today`: distinct visitor ids that loaded a page today.
+- `visitors_who_ran_today`: distinct visitor ids whose program ran ok today. Same
+  number as `real_users_today`.
+- `unidentified_visitors_today`: distinct ids active today with no live label.
+- `history_note`: the same note as above.
+
+`all_runs_today`, `test_runs_today`, `runs_by_visitors_today` and
+`page_visitors_today` only rise during a day. If one falls, rows went missing: that
+day is unreadable, not quiet.
