@@ -57,16 +57,12 @@ jobs:
             adb shell getprop ro.build.version.release
             adb install -r served.apk
             adb shell pm list packages | grep -iE 'avelrik|studio' || true
-            # a shell variable does not survive between lines of this script: each
-            # line is its own sh -c, so the package has to be resolved inside the
-            # command that uses it, and a missing one made monkey print its usage
-            # and fail the step with an empty -p
-            PKG="${{ inputs.package }}"
-            if [ -z "$PKG" ]; then PKG=$(adb shell pm list packages | grep -iE 'avelrik|studio' | head -1 | sed 's/package://' | tr -d '\r'); fi
-            echo "launching package: $PKG"
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || adb shell am start -n "$PKG/.MainActivity"
+            # one line on purpose: this action runs each line as its own sh -c, so a
+            # variable set on one line is gone by the next. And the proof fails if the
+            # app is not the window in front, so a home screen cannot pass as a launch.
+            PKG="${{ inputs.package }}"; [ -n "$PKG" ] || PKG=$(adb shell pm list packages | grep -iE 'avelrik|studio' | head -1 | sed 's/package://' | tr -d '\r'); echo "launching package: $PKG"; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || adb shell am start -n "$PKG/.MainActivity"
             sleep 30
-            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            FOCUS=$(adb shell dumpsys window | grep -E 'mCurrentFocus' | head -1 | tr -d '\r'); echo "focus: $FOCUS"; case "$FOCUS" in *avelrik*|*studio*) echo "the app is in front";; *) echo "the app is not in front"; exit 1;; esac
             adb exec-out screencap -p > apk-running.png
             ls -l apk-running.png
 
