@@ -1,0 +1,69 @@
+name: prove-apk
+
+# One question, one answer: take an apk from a public address, install that exact
+# copy on an android device, launch it, and keep the frame. Nothing is built here
+# and nothing else runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: the public address of the apk to prove
+        required: true
+      label:
+        description: what this apk is, for the artifact name
+        required: false
+        default: apk
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: open /dev/kvm to this user
+        run: |
+          ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || true
+          id
+          nproc
+
+      - name: fetch the apk from its public address
+        run: |
+          set -euo pipefail
+          curl -sSL -o served.apk "${{ inputs.apk_url }}"
+          ls -l served.apk
+          sha256sum served.apk
+
+      - name: prove the apk installs and launches
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            adb shell getprop ro.build.version.release
+            adb install -r served.apk
+            adb shell pm list packages | grep -iE 'avelrik|studio' || true
+            pkg=$(adb shell pm list packages | grep -iE 'avelrik|studio' | head -1 | sed 's/package://' | tr -d '\r')
+            echo "launching package: $pkg"
+            adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            adb exec-out screencap -p > apk-running.png
+            ls -l apk-running.png
+
+      - name: keep the frame as evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-running-${{ inputs.label }}
+          path: apk-running.png
+          retention-days: 7
