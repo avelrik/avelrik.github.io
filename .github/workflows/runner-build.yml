@@ -51,15 +51,18 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
-      - name: print the android activity source
+      - name: what the native glue gives the app
         if: inputs.target == 'android'
         run: |
-          echo "=== activity.c ==="
-          cat src/runtime/android/activity.c
-          echo "=== render.h ==="
-          cat src/runtime/android/render.h
-          echo "=== manifest writing in avelrik.js ==="
-          grep -n -A20 -B4 "AndroidManifest" src/bin/avelrik.js | head -80
+          H=$(find ~/.avelrik -name android_native_app_glue.h 2>/dev/null | head -1)
+          echo "header=$H"
+          if [ -n "$H" ]; then
+            grep -n "contentRect\|APP_CMD_CONTENT_RECT\|APP_CMD_WINDOW_REDRAW_NEEDED\|APP_CMD_INIT_WINDOW" "$H" | head -20
+          fi
+          echo "=== render.h signature ==="
+          grep -n "q_render_text" src/runtime/android/render.h | head -5
+          echo "=== manifest the build writes ==="
+          grep -n -B3 -A12 "AndroidManifest" src/bin/avelrik.js | head -60
 
       - uses: actions/setup-node@v4
         with:
