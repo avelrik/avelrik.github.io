@@ -102,6 +102,7 @@ if [ ! -f "$ARCHIVE" ]; then
   echo "prepublish:   neither was usable: the archive is not on this machine and the key is a vault tap that has not landed."
   echo 'prepublish:   SKIPPED, each of these needs the tree:'
   echo 'prepublish:     gen-builtins --verify-source'
+  echo 'prepublish:     check-tree-version'
   echo 'prepublish:     check-launcher-patch'
   echo 'prepublish:     check-3d-methods'
   echo 'prepublish:     check-targets'
@@ -113,7 +114,7 @@ if [ ! -f "$ARCHIVE" ]; then
     echo 'prepublish: AVELRIK_REQUIRE_ARCHIVE is set, so a release push will not proceed without the tree. NOT PASSED.'
     exit 2
   fi
-  echo 'prepublish: PASSED WITHOUT THE RELEASE TREE - seven checks did not run, and a release must not be pushed this way.'
+  echo 'prepublish: PASSED WITHOUT THE RELEASE TREE - eight checks did not run, and a release must not be pushed this way.'
   exit 0
 fi
 
@@ -123,6 +124,14 @@ cp "$ARCHIVE" "$TMP/avelrik-$V.tar.gz"
 tar -xzf "$TMP/avelrik-$V.tar.gz" -C "$TMP"
 DIR=$(dirname "$(find "$TMP" -maxdepth 2 -name package.json | head -1)")
 node scripts/gen-builtins.mjs --verify-source "$DIR"
+
+echo '== the release states one version everywhere it states one'
+# 1.3.61 was cut with package.json and --version saying 1.3.61 while the library,
+# the README, the limits document and the expected output all still said 1.3.58, and
+# the suite stayed green because the row that checks that output compares it with a
+# file carrying the same stale string. A tree whose own strings disagree is not a
+# release, so this runs against the unpacked tree before anything is built from it.
+node scripts/check-tree-version.mjs "$DIR"
 
 echo '== the launcher patch against the release the site publishes'
 # The patch lives here and edits a file inside the language release, so nothing in
