@@ -51,20 +51,21 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
-      - name: what is in the release tree
+      - name: where the android packaging lives
         if: inputs.target == 'android'
         run: |
-          echo "--- top level of src"
-          ls -la src | head -40
-          echo "--- gradle projects"
-          find src -maxdepth 3 -name "build.gradle*" -o -maxdepth 3 -name "settings.gradle*" -o -maxdepth 3 -name "AndroidManifest.xml" | head -20
-          echo "--- layouts and activities"
-          find src -name "*.xml" -path "*layout*" | head -20
-          find src -name "MainActivity*" -o -name "*.java" -o -name "*.kt" | head -20
-          echo "--- anything that mentions the studio app"
-          grep -rIl "com.avelrik.studio" src 2>/dev/null | head -10
-          echo "--- android template dir"
-          find src/runtime/android -maxdepth 2 2>/dev/null | head -30
+          echo "--- scripts that mention apk or aapt"
+          grep -rIl -i "apk\|aapt\|zipalign\|apksigner" src/scripts src/runtime src/lib src/bin 2>/dev/null | head -20
+          echo "--- runtime tree"
+          ls -la src/runtime 2>/dev/null | head -20
+          echo "--- android dir under runtime"
+          ls -la src/runtime/android 2>/dev/null | head -30
+          echo "--- the file that writes the manifest, printed"
+          f=$(grep -rIl "AndroidManifest" src/runtime src/lib src/bin src/scripts 2>/dev/null | head -1)
+          echo "file=$f"
+          if [ -n "$f" ]; then wc -l "$f"; sed -n '1,80p' "$f"; fi
+          echo "--- how the studio apk is built, if it is in this tree"
+          grep -rIl -i "studio" src/scripts src/runtime src/bin 2>/dev/null | head -10
 
       - uses: actions/setup-node@v4
         with:
