@@ -42,6 +42,8 @@
 <label><input type="radio" name="build-target" value="js" checked> JavaScript <small>.js, runs under node, and in a page with a script tag</small></label>
 <label><input type="radio" name="build-target" value="c"> C source <small>.c, needs a C compiler</small></label>
 <label><input type="radio" name="build-target" value="wasm"> WebAssembly text <small>.wat, needs an assembler</small></label>
+<label><input type="radio" name="build-target" value="windows"> Windows app <small>.exe, built on a build machine, about a minute</small></label>
+<label><input type="radio" name="build-target" value="android"> Android app <small>.apk, built on a build machine, a few minutes</small></label>
 <label><input type="radio" name="build-target" value="png"> The picture it drew <small>.png, the frame the program drew on the runner</small></label>
 </fieldset>
 <p class="play-row"><label for="build-code">Program</label></p>
@@ -65,7 +67,7 @@
 <h2>The same source, the same bytes</h2>
 <p>The compiler is deterministic: the same source and the same target give the same file, byte for byte. Press Build twice and the SHA-256 is identical, so you can compare the hash here with one someone else reports for the same source and know whether you hold the same file. The runner computes the hash from the same bytes it hands over, not from a second build of them.</p>
 <h2>What this page cannot build</h2>
-<p>A Windows .exe, an Android APK and a native binary need a toolchain on a machine you control, so a tab cannot produce them. That is what <a href="/install.html">the Windows setup</a> is: the same compiler, on your disk, with a C compiler beside it. This page builds what the compiler emits by itself.</p>
+<p>A Windows .exe and an Android .apk need a toolchain a browser tab cannot run. They are built for you on a build machine: your program is handed to one build, this page shows where that build is in the queue while you wait, and the file you download is the file that machine produced - the runner fetches it back from its own public address and checks its SHA-256 against the file that was built before it offers it. A native binary still needs a machine you control, which is what <a href="/install.html">the Windows setup</a> is.</p>
 <h2>What leaves this page</h2>
 <p>One request: your program, the target you chose, and one random id this page keeps in your browser so the runner can count a build once. No account, no cookie, and the starting program is in the page itself. This page has one script of its own and nothing else on the site has any.</p>
 <h2>Just want to run it?</h2>
@@ -167,7 +169,7 @@ while i < len(parts) {
     say("drew " + (d.width || "?") + " by " + (d.height || "?") + " in " + (typeof d.total_ms === "number" ? d.total_ms + " ms" : "one pass"), "");
   }
 
-  var EXT = { js: "js", c: "c", wasm: "wat" };
+  var EXT = { js: "js", c: "c", wasm: "wat", windows: "exe", android: "apk" };
 
   function visitor() {
     var v = null;
@@ -215,6 +217,67 @@ while i < len(parts) {
     if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
   }
 
+  function elapsed(t0) { return Math.max(1, Math.round((Date.now() - t0) / 1000)); }
+
+  function jobLine(s, t0) {
+    if (s.state === "queued") {
+      var ahead = (typeof s.ahead === "number") ? s.ahead : 0;
+      if (ahead > 0) { return "queued: " + (ahead + 1) + " in the queue, " + ahead + " ahead of you, " + elapsed(t0) + " s so far"; }
+      return "queued: you are next, waiting for a build machine, " + elapsed(t0) + " s so far";
+    }
+    if (s.state === "building") { return "building on the machine, " + elapsed(t0) + " s so far"; }
+    if (s.state === "uploaded") { return "checking the bytes the server serves, " + elapsed(t0) + " s so far"; }
+    return "working, " + elapsed(t0) + " s so far";
+  }
+
+  function failJob(d) {
+    say("the build failed", "bad");
+    errBox.hidden = false;
+    errBox.textContent = (d && d.error) || "the build machine did not say what went wrong";
+    busy = false; goBtn.disabled = false; goBtn.textContent = "Build";
+  }
+
+  function showJob(s, t) {
+    link.href = RUNNER + s.download_url;
+    link.download = s.filename || (baseName() + "." + (EXT[t] || "bin"));
+    fileEl.textContent = link.download;
+    sizeEl.textContent = (s.bytes || 0) + " bytes";
+    hashEl.textContent = "the runner fetched this file back from its public address and its SHA-256 matched the file the build machine produced";
+    media.hidden = true;
+    card.hidden = false;
+    say("built in " + Math.max(1, Math.round((s.waited_ms || 0) / 1000)) + " s", "");
+    busy = false; goBtn.disabled = false; goBtn.textContent = "Build";
+  }
+
+  function buildJob(t) {
+    var t0 = Date.now();
+    say("asking for a build machine\u2026", "busy");
+    fetch(RUNNER + "/build", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ target: t, code: box.value, v: visitor(), client: "build" })
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        var d = null; try { d = JSON.parse(text); } catch (e) {}
+        return { status: r.status, d: d };
+      });
+    }).then(function (res) {
+      var d = res.d;
+      if (!d || !d.ok) { failJob(d || { error: "the runner answered " + res.status + " and not with a job" }); return; }
+      say(jobLine(d, t0), "busy");
+      var tick = setInterval(function () {
+        fetch(RUNNER + "/build/" + d.id).then(function (r) { return r.json(); }).then(function (s) {
+          if (!s || !s.ok) { return; }
+          if (s.state === "done") { clearInterval(tick); showJob(s, t); }
+          else if (s.state === "failed") { clearInterval(tick); failJob(s); }
+          else { say(jobLine(s, t0), "busy"); }
+        }).catch(function () {});
+      }, 2500);
+    }).catch(function (e) {
+      failJob({ error: "the runner could not be reached: " + e.message });
+    });
+  }
+
   function build() {
     if (busy) { return; }
     busy = true;
@@ -223,6 +286,7 @@ while i < len(parts) {
     say("building\u2026", "busy");
     reset();
     var t = target();
+    if (t === "windows" || t === "android") { buildJob(t); return; }
     var where = (t === "png") ? RUNNER + "/run" : RUNNER + "/compile";
     var payload = (t === "png")
       ? { code: box.value, v: visitor(), client: "build" }
