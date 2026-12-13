@@ -13,7 +13,7 @@ on:
         description: job id from the run service
         required: true
       target:
-        description: windows or android
+        description: stub, windows or android
         required: true
         default: windows
       code_b64:
@@ -34,7 +34,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -63,7 +63,6 @@ jobs:
 
       - name: tell the job it has started
         env:
-          JOB: ${{ inputs.job }}
           UPLOAD_URL: ${{ inputs.upload_url }}
           UPLOAD_TOKEN: ${{ inputs.upload_token }}
         run: |
@@ -92,10 +91,9 @@ jobs:
           case "$TARGET" in
             stub)
               # the pipe proof: no toolchain, no compiler, just an artifact that
-              # says which job produced it. This separates "the plumbing works"
-              # from "the compiler works", so a later failure is one or the other.
+              # says which job produced it
               sha=$(sha256sum prog.avk | cut -d' ' -f1)
-              printf 'avelrik build stub\njob $JOB\nprogram sha256 %s\nbuilt by %s at %s\n' "$sha" "$GITHUB_WORKFLOW" "$(date -u +%FT%TZ)" > out/stub.txt
+              printf 'avelrik build stub\njob %s\nprogram sha256 %s\nbuilt at %s\n' "$JOB" "$sha" "$(date -u +%FT%TZ)" > out/stub.txt
               ;;
             windows)
               node src/bin/avelrik.js build prog.avk --target windows -o out/app.exe
@@ -124,6 +122,23 @@ jobs:
             -H "x-upload-token: $UPLOAD_TOKEN" \
             -H "x-job: $JOB" \
             -H "content-type: application/octet-stream" \
-            --data-binary "out/$FILE")
+            --data-binary "@out/$FILE")
           echo "upload answered $code: $(head -c 300 /tmp/up.txt)"
           [ "$code" = "200" ] || exit 1
+
+      - name: prove the served bytes run
+        if: inputs.target == 'windows' && inputs.upload_url != ''
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
+          FILE: ${{ steps.build.outputs.file }}
+        run: |
+          set -euo pipefail
+          # bytes on disk are not a program: take the artifact back from the
+          # public host, which is what a visitor gets, and run that copy
+          sudo apt-get install -y -qq wine64 >/dev/null 2>&1 || sudo apt-get install -y -qq wine >/dev/null 2>&1
+          base=${UPLOAD_URL%/upload}
+          curl -sS -o downloaded.exe "$base/artifact"
+          sha256sum downloaded.exe "out/$FILE"
+          export WINEDEBUG=-all
+          echo "--- what the downloaded exe prints"
+          wine downloaded.exe || wine64 downloaded.exe || { echo "wine could not run it"; exit 1; }
