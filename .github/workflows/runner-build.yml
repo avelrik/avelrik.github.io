@@ -55,14 +55,16 @@ jobs:
         if: inputs.target == 'android'
         run: |
           set -euo pipefail
-          echo "--- android-ish files in the release"
-          find src \( -iname '*android*' -o -name 'AndroidManifest.xml' -o -name '*.java' -o -name '*.kt' \) | head -40
-          echo "--- manifests"
-          for f in $(find src -name AndroidManifest.xml | head -3); do echo "== $f"; cat "$f"; done
-          echo "--- any theme or inset handling in the sources"
-          grep -rIl "setDecorFitsSystemWindows\|fitsSystemWindows\|AWINDOW_FLAG_FULLSCREEN\|setWindowFlags\|WindowInsets\|Theme\." src 2>/dev/null | head -20 || true
-          echo "--- build help"
-          node src/bin/avelrik.js build --help 2>&1 | head -40 || true
+          echo "--- src/runtime/android"
+          find src/runtime/android -maxdepth 2 | head -40
+          echo "--- files that mention the status bar, insets or fullscreen"
+          grep -rIl -i "inset\|statusbar\|status bar\|fullscreen\|SYSTEM_UI\|setDecorFits" src/runtime/android 2>/dev/null | head -20 || true
+          echo "--- manifest generation"
+          grep -rn "AndroidManifest\|targetSdkVersion\|android:theme\|theme=" src/runtime/android 2>/dev/null | head -30 || true
+          echo "--- the android packaging source, first 120 lines of the file that writes the manifest"
+          f=$(grep -rIl "AndroidManifest" src/runtime/android 2>/dev/null | head -1)
+          echo "file: $f"
+          [ -n "$f" ] && sed -n '1,120p' "$f"
 
       - uses: actions/setup-node@v4
         with:
