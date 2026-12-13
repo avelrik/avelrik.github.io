@@ -640,3 +640,27 @@ Three things changed, and each is the reason the other two matter:
   `event=schedule` is seen in the runs list.** A dispatch run on 13 December (run 49078689564) and the
   commit that made these changes (run 49078924578) both went green, so the job itself works; it is the
   schedule that is unproven.
+
+## The gate degrades honestly instead of becoming a wall (13 December 2026)
+
+prepublish checks two kinds of thing: what this repo says about itself (the stamp, the built-ins
+table, the claims, the numbers audit, the sitemap, the news line, duplicate keys, the Android
+channel) and what it says against the language release's tree (built-in names, the launcher patch,
+3D method names, targets, SPEC agreement, the model pack, the setup payload). The second kind needs
+the archive, and the archive's key is a vault tap that can be outstanding for a day.
+
+On 13 December it was outstanding, prepublish exited 2 on every push, and a documentation-only
+commit was pushed around the gate rather than through it. A gate that can never pass is not a gate,
+it is a wall, and walls get climbed. So:
+
+- With no archive, prepublish runs every check that does not need it, prints **NO RELEASE TREE**
+  with the two paths it looked in, names all seven checks it skipped, and exits 0 with the line
+  `PASSED WITHOUT THE RELEASE TREE - seven checks did not run, and a release must not be pushed this
+  way`. The skip is visible in the push output, not inferred from a missing line.
+- A key that is handed in and does not decrypt is **not** an absence: it is exit 2, because the
+  copy is there and the key is wrong, and a broken key must not read as "the tree is simply missing".
+- `AVELRIK_REQUIRE_ARCHIVE=1` makes a missing tree exit 2. A release push sets it, so the publish
+  path cannot degrade silently.
+
+Proved in all three directions on 13 December: absent and not required, exit 0 with the skip block;
+absent and required, exit 2; key present and wrong, exit 2.
