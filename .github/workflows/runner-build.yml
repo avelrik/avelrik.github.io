@@ -80,6 +80,16 @@ jobs:
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64
           x86_64-w64-mingw32-gcc --version | head -1
 
+      - name: android toolchain
+        if: inputs.target == 'android'
+        run: |
+          set -euo pipefail
+          # the release ships the fetcher, pinned to hashes, no root and no Studio
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jdk-headless
+          sh src/scripts/fetch-android-sdk.sh
+          ls -d ~/.avelrik/toolchains/* | head
+
       - name: build the artifact
         id: build
         env:
@@ -97,6 +107,9 @@ jobs:
               ;;
             windows)
               node src/bin/avelrik.js build prog.avk --target windows -o out/app.exe
+              ;;
+            android)
+              node src/bin/avelrik.js build prog.avk --target android -o out/app.apk
               ;;
             *)
               echo "target $TARGET is not wired yet"; exit 1
@@ -178,3 +191,43 @@ jobs:
           export WINEDEBUG=-all
           echo "--- what the downloaded exe prints"
           wine downloaded.exe || wine64 downloaded.exe || { echo "wine could not run it"; exit 1; }
+
+      - name: fetch the served apk for the emulator
+        if: inputs.target == 'android' && inputs.upload_url != ''
+        run: |
+          set -euo pipefail
+          base=${UPLOAD_URL%/upload}
+          curl -sS -o served.apk "$base/artifact"
+          ls -l served.apk
+          sha256sum served.apk
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
+
+      - name: prove the served apk installs and launches
+        if: inputs.target == 'android' && inputs.upload_url != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            adb shell getprop ro.build.version.release
+            adb install -r served.apk
+            adb shell pm list packages | grep -i avelrik || true
+            adb shell monkey -p com.avelrik.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            adb exec-out screencap -p > apk-running.png
+            ls -l apk-running.png
+
+      - name: keep the frame as evidence
+        if: inputs.target == 'android' && inputs.upload_url != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-running
+          path: apk-running.png
+          retention-days: 7
