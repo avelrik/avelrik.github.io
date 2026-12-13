@@ -208,9 +208,15 @@ jobs:
           # it: the first attempt tested -w on ubuntu-latest and got "no /dev/kvm
           # here" while the same image family reports kvm: yes in the probe.
           ls -l /dev/kvm || true
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo "usable=yes" >> "$GITHUB_OUTPUT"; else echo "usable=no" >> "$GITHUB_OUTPUT"; fi
+          # the runner user is not in the kvm group (id showed groups without it),
+          # but these images give passwordless sudo, so open the device to this
+          # user rather than declaring the machine incapable
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo "usable=yes" >> "$GITHUB_OUTPUT"; else
+            sudo chmod 666 /dev/kvm 2>/dev/null || true
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo "usable=yes" >> "$GITHUB_OUTPUT"; else echo "usable=no" >> "$GITHUB_OUTPUT"; fi
+          fi
+          ls -l /dev/kvm || true
           id
-          groups
           nproc
       - name: fetch the served apk
         env:
@@ -227,7 +233,7 @@ jobs:
         with:
           api-level: 30
           target: google_apis
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_5
           disable-animations: true
           emulator-boot-timeout: 1200
