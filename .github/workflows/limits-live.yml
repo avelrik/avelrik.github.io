@@ -14,13 +14,22 @@ name: limits-live
 
 on:
   schedule:
-    - cron: '17 5 * * *'
+    # :17 past the hour is a minute GitHub's scheduler is busiest on. The check had
+    # not fired once by 13 December 2026, so the minute moved off the crowd.
+    - cron: '41 4 * * *'
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/limits-live.yml'
       - 'scripts/check-limits-live.mjs'
       - 'limits.json'
+      # The pages the check reads. Without these, a commit that puts a lost sentence
+      # back does not run the check, and a red run stays the most recent run forever:
+      # a red run nobody can clear stops being information and becomes furniture.
+      - 'index.html'
+      - 'examples.html'
+      - 'api.html'
+      - 'for-ai.txt'
 
 permissions:
   contents: read
@@ -36,15 +45,43 @@ jobs:
         with:
           node-version: '22'
       - name: compare the live runner with limits.json
-        run: node scripts/check-limits-live.mjs
-      - name: open an issue when a limit moved, or the runner did not answer
+        id: compare
+        # The exit code is the outcome, and it has three values, not two: 0 matched,
+        # 1 a limit moved, 2 the check could not run. The issue step below needs to
+        # tell 1 from 2, so the code is captured here rather than inferred later.
+        run: |
+          set +e
+          node scripts/check-limits-live.mjs 2>&1 | tee "$RUNNER_TEMP/limits-live.log"
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+      - name: say what the comparison found, in its own terms
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          title="A limit on the runner no longer matches limits.json"
-          body="$(date -u +%Y-%m-%dT%H:%M:%SZ) the daily comparison failed. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          body="$body
-          Every line of the log says which limit differs and both numbers, or that the runner could not be reached. Do not edit limits.json to match the runner until someone decides whether the service really moved."
+          set -eu
+          rc="${{ steps.compare.outputs.rc }}"
+          log="$RUNNER_TEMP/limits-live.log"
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "$rc" = "2" ]; then
+            # A check that could not run must not say a limit moved: the one place the
+            # problem is not is limits.json. A page that lost the sentence the check
+            # reads is a page defect and opens nothing at all; anything else is named
+            # for what it is, and says plainly that nothing was measured.
+            if grep -q 'no longer says' "$log"; then
+              echo "the check could not run because a page lost the sentence it reads. That is a page defect, not a moved limit, and this step opens no issue for it. Failing run: $url"
+              exit 0
+            fi
+            title="limits-live could not run"
+            body="$(date -u +%Y-%m-%dT%H:%M:%SZ) the daily comparison could not run, so no limit was compared and nothing was measured. Run: $url"
+            body="$body
+          The runner or a page the check reads was not available. This is not a moved limit: fix the availability first, and do not edit limits.json."
+          else
+            title="A limit on the runner no longer matches limits.json"
+            body="$(date -u +%Y-%m-%dT%H:%M:%SZ) the daily comparison failed. Run: $url"
+            body="$body
+          Every line of the log says which limit differs and both numbers. Do not edit limits.json to match the runner until someone decides whether the service really moved."
+          fi
           n=$(gh issue list --search "$title in:title" --json number --jq '.[0].number' || true)
           if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
