@@ -1,0 +1,115 @@
+name: runner-build
+
+# One artifact, one job. The run service on Vercel cannot cross-compile a .exe or
+# an .apk, so it hands that single job here: this workflow builds the program it
+# is given, for the target it is given, and posts the bytes back to the job's own
+# upload URL with the job's own one-time token. It builds nothing else and keeps
+# nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: job id from the run service
+        required: true
+      target:
+        description: windows or android
+        required: true
+        default: windows
+      code_b64:
+        description: the program, base64
+        required: true
+      upload_url:
+        description: where to post the artifact (empty means build only)
+        required: false
+        default: ""
+      upload_token:
+        description: this job's one-time upload token
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: decrypt the release archive
+        env:
+          AVELRIK_ARCHIVE_KEY: ${{ secrets.AVELRIK_ARCHIVE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AVELRIK_ARCHIVE_KEY:-}" ]; then echo "no archive key"; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in .github/private/avelrik-1.3.54.tar.gz.enc -out app.tar.gz \
+            -pass env:AVELRIK_ARCHIVE_KEY
+          sha256sum app.tar.gz
+          mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
+          ls src | head
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: the program
+        run: |
+          set -euo pipefail
+          printf '%s' '${{ inputs.code_b64 }}' | base64 -d > prog.avk
+          echo "--- program"; cat prog.avk
+
+      - name: windows toolchain
+        if: inputs.target == 'windows'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64
+          x86_64-w64-mingw32-gcc --version | head -1
+
+      - name: build the artifact
+        id: build
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          case "$TARGET" in
+            stub)
+              # the pipe proof: no toolchain, no compiler, just an artifact that
+              # says which job produced it. This separates "the plumbing works"
+              # from "the compiler works", so a later failure is one or the other.
+              sha=$(sha256sum prog.avk | cut -d' ' -f1)
+              printf 'avelrik build stub\njob $JOB\nprogram sha256 %s\nbuilt by %s at %s\n' "$sha" "$GITHUB_WORKFLOW" "$(date -u +%FT%TZ)" > out/stub.txt
+              ;;
+            windows)
+              node src/bin/avelrik.js build prog.avk --target windows -o out/app.exe
+              ;;
+            *)
+              echo "target $TARGET is not wired yet"; exit 1
+              ;;
+          esac
+          ls -l out
+          f=$(ls out | head -1)
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "bytes=$(stat -c %s out/$f)" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum out/$f | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: hand it back to the job
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
+          UPLOAD_TOKEN: ${{ inputs.upload_token }}
+          JOB: ${{ inputs.job }}
+          FILE: ${{ steps.build.outputs.file }}
+        run: |
+          set -euo pipefail
+          echo "built $FILE, ${{ steps.build.outputs.bytes }} bytes, sha256 ${{ steps.build.outputs.sha256 }}"
+          if [ -z "$UPLOAD_URL" ]; then echo "no upload url: build only"; exit 0; fi
+          code=$(curl -sS -o /tmp/up.txt -w '%{http_code}' -X POST "$UPLOAD_URL" \
+            -H "x-upload-token: $UPLOAD_TOKEN" \
+            -H "x-job: $JOB" \
+            -H "content-type: application/octet-stream" \
+            --data-binary "out/$FILE")
+          echo "upload answered $code: $(head -c 300 /tmp/up.txt)"
+          [ "$code" = "200" ] || exit 1
