@@ -51,23 +51,6 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
-      - name: where the ndk and the glue header are
-        if: inputs.target == 'android'
-        run: |
-          echo "=== ndk locations ==="
-          ls -d ~/.avelrik/toolchains/* 2>/dev/null | head
-          echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-unset} ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT:-unset}"
-          echo "=== glue header ==="
-          H=$(find / -name android_native_app_glue.h -not -path "*/proc/*" 2>/dev/null | head -1)
-          echo "header=$H"
-          if [ -n "$H" ]; then
-            grep -n "contentRect\|APP_CMD_CONTENT_RECT\|APP_CMD_WINDOW_REDRAW_NEEDED\|APP_CMD_INIT_WINDOW\|struct android_app" "$H" | head -20
-            echo "=== the struct ==="
-            sed -n "/struct android_app {/,/};/p" "$H" | head -40
-          fi
-          echo "=== how the activity is compiled ==="
-          grep -n -i "ndk\|clang\|activity.c\|aarch64\|x86_64-linux-android" src/bin/avelrik.js | head -25
-
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -106,6 +89,42 @@ jobs:
           sudo apt-get install -y -qq openjdk-17-jdk-headless
           sh src/scripts/fetch-android-sdk.sh
           ls -d ~/.avelrik/toolchains/* | head
+
+      - name: keep the program's text out of the status bar
+        if: inputs.target == 'android'
+        run: |
+          set -euo pipefail
+          # STOPGAP, until the release tree carries this itself: activity.c draws the
+          # program's output from the top-left of a window that reaches under the
+          # status bar, so the system clock lands on the first line. NDK 27's
+          # android_native_app_glue gives the app a contentRect and tells it when that
+          # rect changes, so the draw starts at contentRect.top instead of 0. The
+          # patch refuses to pass if a line it expects is missing, so it cannot
+          # silently do nothing.
+          python3 - <<'PYEOF'
+          import sys
+          p = "src/runtime/android/activity.c"
+          s = open(p).read()
+          def sub(old, new):
+              global s
+              if old not in s:
+                  print("PATCH FAILED, missing: " + old[:60])
+                  sys.exit(1)
+              s = s.replace(old, new, 1)
+          sub("static ANativeWindow *g_win = NULL;",
+              "static ANativeWindow *g_win = NULL;\nstatic int g_top = 0;   /* contentRect.top: the first row the status bar does not cover */")
+          sub("  q_render_text((uint32_t *)buf.bits, buf.stride, buf.width, buf.height, g_text, g_len);",
+              "  int top = g_top;\n"
+              "  if (top < 0 || top >= buf.height) top = 0;\n"
+              "  __android_log_print(ANDROID_LOG_INFO, \"avelrik\", \"content rect top=%d height=%d\", top, buf.height);\n"
+              "  q_render_text((uint32_t *)buf.bits + (size_t)buf.stride * top, buf.stride, buf.width, buf.height - top, g_text, g_len);")
+          sub("    case APP_CMD_INIT_WINDOW: g_win = app->window; g_dirty = 1; break;",
+              "    case APP_CMD_INIT_WINDOW: g_win = app->window; g_top = app->contentRect.top; g_dirty = 1; break;\n"
+              "    case APP_CMD_CONTENT_RECT_CHANGED: g_top = app->contentRect.top; g_dirty = 1; break;")
+          open(p, "w").write(s)
+          print("patched activity.c")
+          PYEOF
+          grep -n "g_top\|content rect top" src/runtime/android/activity.c
 
       - name: build the artifact
         id: build
@@ -264,6 +283,7 @@ jobs:
             adb shell monkey -p com.avelrik.app -c android.intent.category.LAUNCHER 1
             sleep 30
             adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+            adb logcat -d -s avelrik | tail -20
             adb exec-out screencap -p > apk-running.png
             ls -l apk-running.png
 
