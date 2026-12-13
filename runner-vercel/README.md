@@ -23,6 +23,28 @@ existed nowhere else.
 deployed, and that file is the bundle. Keeping a copy in git would put a stale binary
 next to a version number and invite the two to drift.
 
+## The limits guard
+
+`limits-guard.mjs` is the only thing that goes red the day someone removes a limit. It sends
+thirteen probes to the live service and asserts the exact refusal each one must get — a request
+body over 262144 bytes, a program over 65536 bytes, a canvas over 1600x1600, more than 8 files, a
+program that never ends, a file read, an AI host call, and the kill switch refusing a caller with
+no token. A generic error does not pass: a 500, a timeout or a different message fails the line
+and prints what actually came back, because a guard that accepts any error cannot tell a removed
+limit from a broken service.
+
+    node runner-vercel/limits-guard.mjs
+    node runner-vercel/limits-guard.mjs --base https://avelrik-run.vercel.app
+
+Node 18 or newer, no dependencies, no secrets, nothing written anywhere. It takes about 35
+seconds, because the wall-clock probe waits out the 30 seconds instead of trusting a number.
+Exit 0 when every limit refuses what it should; exit 1 naming the lines that did not.
+
+Two things it deliberately does not claim. There is no CPU cap: the wall clock stops a program at
+30 seconds, which bounds a program on a 2 GB function but is a different guarantee. And memory is
+declared at 1 GB and enforced in the runtime's accounting, but not proved from outside. Do not
+upgrade either sentence into a cap that was never measured.
+
 ## Where these files came from
 
 Written by the task agent that built the run API, in a sandbox under `/tmp`, and
