@@ -203,23 +203,40 @@ jobs:
         env:
           UPLOAD_URL: ${{ inputs.upload_url }}
 
+      - name: can this machine accelerate an emulator
+        if: inputs.target == 'android' && inputs.upload_url != ''
+        id: kvm
+        run: |
+          # the first attempt died at "Timeout waiting for emulator to boot"
+          # because the action found no hardware acceleration and fell back to
+          # pure software. Say which machine this is before blaming the apk.
+          if [ -w /dev/kvm ]; then echo "kvm=yes" >> "$GITHUB_OUTPUT"; ls -l /dev/kvm; else echo "kvm=no" >> "$GITHUB_OUTPUT"; echo "no /dev/kvm here"; fi
+          nproc
+          free -m | head -2
+
       - name: prove the served apk installs and launches
         if: inputs.target == 'android' && inputs.upload_url != ''
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: google_apis_playstore
+          # api 28 default is the lightest image that can still run an x86_64
+          # apk: the playstore image carries apps we never use and costs boot
+          # time we do not have on a machine with no acceleration
+          api-level: 28
+          target: default
           arch: x86_64
-          profile: pixel_5
+          profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 1800
+          disable-linux-hw-accel: ${{ steps.kvm.outputs.kvm == 'yes' && 'false' || 'true' }}
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -x
             adb shell getprop ro.build.version.release
+            adb shell getprop ro.product.cpu.abi
             adb install -r served.apk
             adb shell pm list packages | grep -i avelrik || true
             adb shell monkey -p com.avelrik.app -c android.intent.category.LAUNCHER 1
-            sleep 25
+            sleep 30
             adb shell dumpsys window | grep -E 'mCurrentFocus' || true
             adb exec-out screencap -p > apk-running.png
             ls -l apk-running.png
