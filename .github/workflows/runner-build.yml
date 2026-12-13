@@ -199,8 +199,19 @@ jobs:
   prove-android:
     needs: build
     if: inputs.target == 'android' && inputs.upload_url != ''
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
+      - name: can this runner use the kvm device
+        id: kvm
+        run: |
+          # /dev/kvm existing is not the same as this user being allowed to use
+          # it: the first attempt tested -w on ubuntu-latest and got "no /dev/kvm
+          # here" while the same image family reports kvm: yes in the probe.
+          ls -l /dev/kvm || true
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo "usable=yes" >> "$GITHUB_OUTPUT"; else echo "usable=no" >> "$GITHUB_OUTPUT"; fi
+          id
+          groups
+          nproc
       - name: fetch the served apk
         env:
           UPLOAD_URL: ${{ inputs.upload_url }}
@@ -220,6 +231,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-boot-timeout: 1200
+          disable-linux-hw-accel: ${{ steps.kvm.outputs.usable == 'yes' && 'false' || 'true' }}
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -x
