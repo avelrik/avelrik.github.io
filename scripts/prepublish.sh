@@ -31,6 +31,13 @@ node scripts/gen-builtins.mjs --check
 echo '== the claims'
 node scripts/check-claims.mjs
 
+echo '== the targets the build page offers against the targets the service builds'
+# The quoted-control rule that used to live in check-claims compared build.html with a
+# generator that was never written; CHECKS.md records its retirement on 13 December 2026.
+# This asks the service the page posts to instead, and exits 2 rather than passing when
+# the service cannot be asked.
+node scripts/check-build-targets.mjs
+
 echo '== the numbers audit, including the behaviour sentences'
 node scripts/audit-numbers.mjs > /tmp/audit-numbers.txt || { cat /tmp/audit-numbers.txt; exit 1; }
 tail -4 /tmp/audit-numbers.txt
@@ -50,11 +57,11 @@ echo '== no object literal in scripts/ sets the same key twice'
 # Nothing in the world would have reported it.
 node scripts/check-dup-keys.mjs
 
-echo '== the Android update channel against the bundle it serves'
-# The app installs a bundle only when the manifest's version is newer than the one it carries, and
-# refuses a bundle whose inner version differs from the manifest's. Both numbers are read out of the
-# served file here, with the app's own envelope, instead of being trusted from two hand-written places.
-node scripts/check-lang-manifest.mjs
+echo '== the compiler bundle stays withdrawn'
+# On 9 December 2026 the owner withdrew the source tarball and the compiler bundle. The checks that
+# enforced it read pages and the record, and every one passed while download/lang.enc sat in the
+# directory none of them looked at. This one looks at the files and at the pages that would link them.
+node scripts/check-withdrawn-bundle.mjs
 
 # ---- the checks that need the release tree ----------------------------------------
 # The facts describe the language release this site publishes, so they are checked

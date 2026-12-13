@@ -664,3 +664,68 @@ it is a wall, and walls get climbed. So:
 
 Proved in all three directions on 13 December: absent and not required, exit 0 with the skip block;
 absent and required, exit 2; key present and wrong, exit 2.
+
+## A control whose source was never written (13 December 2026)
+
+`check-claims` compared build.html's `build-target` values with the `page_build()` quoted in
+`built-with/site-generator.txt`, on the belief that the quote was the generator that produced
+the page. No such generator was ever written: `site/build.avk`, which the transcript's own
+header and the roadmap name, has never existed in this repo or in its history - `git log --all
+-- site/` is empty, and build.html has always been hand-written, most recently at 12:07 on 13
+December (fee39ee).
+
+The rule therefore compared the page with a program that does not exist. It passed for months
+because the quote and the page happened to carry the same six values, and it went red the
+moment the page gained `windows` and `android`. That is the shape to remember: **a control can
+pass for a long time on a coincidence, and a coincidence is not evidence.** Refreshing the quote
+by copying the page's values into it would have made the rule compare the page with itself,
+which is worse than deleting it.
+
+**This is a weakening, and it is written down as one.** The rule is retired. The quoted source
+is no longer a source of anything, and the transcript now says so at its head rather than
+inviting somebody to refresh it.
+
+What replaces it: `scripts/check-build-targets.mjs`, which asks the run service - the thing the
+page actually posts to - which targets it will build. Two lists, both read live and neither
+typed into the check: `/health` `limits.targets` for `/compile` and `/run`, and the build
+queue's own refusal (`target must be one of ...`), which is the only place the queue states what
+it builds; the probe is a request it rejects, so nothing is enqueued. Every target the page
+offers must be in one of the two, and the one name that differs, `png`, is mapped to `page`
+with its reason written in the check. Exit 1 names the target the service refuses; exit 2 means
+the service could not be asked, which is not a pass. Proved both ways on 13 December: green on
+the page as it stands, red on a copy with a seventh target `ios` added.
+
+The old rule could only ever catch the page drifting from a quote. The new one catches the page
+promising a build the service will refuse, which is the direction that costs a stranger time.
+## A control whose source was never written (13 December 2026)
+
+`check-claims` compared build.html's `build-target` values with the `page_build()` quoted in
+`built-with/site-generator.txt`, on the belief that the quote was the generator that produced
+the page. No such generator was ever written: `site/build.avk`, which the transcript's own
+header and the roadmap name, has never existed in this repo or in its history - `git log --all
+-- site/` is empty, and build.html has always been hand-written, most recently at 12:07 on 13
+December (fee39ee).
+
+The rule therefore compared the page with a program that does not exist. It passed for months
+because the quote and the page happened to carry the same six values, and it went red the
+moment the page gained `windows` and `android`. That is the shape to remember: **a control can
+pass for a long time on a coincidence, and a coincidence is not evidence.** Refreshing the quote
+by copying the page's values into it would have made the rule compare the page with itself,
+which is worse than deleting it.
+
+**This is a weakening, and it is written down as one.** The rule is retired. The quoted source
+is no longer a source of anything, and the transcript now says so at its head rather than
+inviting somebody to refresh it.
+
+What replaces it: `scripts/check-build-targets.mjs`, which asks the run service - the thing the
+page actually posts to - which targets it will build. Two lists, both read live and neither
+typed into the check: `/health` `limits.targets` for `/compile` and `/run`, and the build
+queue's own refusal (`target must be one of ...`), which is the only place the queue states what
+it builds; the probe is a request it rejects, so nothing is enqueued. Every target the page
+offers must be in one of the two, and the one name that differs, `png`, is mapped to `page`
+with its reason written in the check. Exit 1 names the target the service refuses; exit 2 means
+the service could not be asked, which is not a pass. Proved both ways on 13 December: green on
+the page as it stands, red on a copy with a seventh target `ios` added.
+
+The old rule could only ever catch the page drifting from a quote. The new one catches the page
+promising a build the service will refuse, which is the direction that costs a stranger time.

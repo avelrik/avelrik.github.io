@@ -4,6 +4,21 @@
 # written. This file is excluded from the live-number check for that reason - see
 # scripts/audit-numbers.mjs, where the exclusion and this reason are written beside each
 # other. To make it current, take a new snapshot and change the date and version above.
+#
+# 13 December 2026: there is no program to snapshot. site/build.avk, which the header
+# above and the roadmap below name as the generator, has never existed in this repo or
+# in its history: `git log --all -- site/` is empty and build.html has always been
+# hand-written. The snapshot is kept because it is a transcript of real work, but it is
+# not the source of any page here, and it must not be treated as one.
+#
+# What this costs: check-claims used to compare build.html's build-target values with
+# the page_build() quoted below, which is a comparison against a program that does not
+# exist. It passed only because the two lists happened to agree, and it went red when the
+# page gained windows and android on 13 December. That rule is retired, and this is a
+# weakening: the quoted source is no longer a source. What replaces it is a check against
+# the run service, which is the thing build.html posts to and which does state its
+# targets - scripts/check-build-targets.mjs, wired into prepublish and CI, recorded in
+# CHECKS.md under "A control whose source was never written".
 # Avelrik's plain-text prose form, rendered to HTML. This program reads the form this
 # site's prose is written in and writes HTML from it. It is compiled by Avelrik and
 # run natively, which is the only backend with file_write:

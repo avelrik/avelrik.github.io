@@ -12,11 +12,11 @@ const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))
     ? fs.readdirSync(path.join(ROOT, "docs")).filter((f) => f.endsWith(".html")).map((f) => "docs/" + f) : []);
 
 const siteVersion = read("site-version.txt").trim();
-// versions that are honestly different from the site's own: the language file's
-// and the Android app's, each read from the manifest that describes it rather
-// than typed here
+// versions that are honestly different from the site's own: the Android app's, read
+// from the manifest that describes it rather than typed here. The language bundle's
+// manifest was withdrawn on 9 December 2026 and is not on the site; check-withdrawn-bundle
+// fails if it or the bundle comes back.
 const manifestVersions = new Set();
-try { manifestVersions.add(JSON.parse(read("download/lang-manifest.json")).version); } catch {}
 try { manifestVersions.add(JSON.parse(read("download/app-manifest.json")).versionName); } catch {}
 const record = read("release-assets.txt").split("\n").filter((l) => l && !l.startsWith("#")).pop().split(/\s+/);
 const recordVersion = record[0];
@@ -254,17 +254,26 @@ for (const page of SIZE_PAGES) {
   }
 }
 
-// ---- 3. a quoted description of a control must name the controls the page has
-const controlValues = (html, name) => new Set([...html.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, "g"))].map((m) => m[1]));
-const pageBuild = read("build.html");
-const quote = read("built-with/site-generator.txt");
-const qStart = quote.indexOf("fn page_build()");
-const qEnd = quote.indexOf("\n}\n", qStart);
-const quotedBuild = quote.slice(qStart, qEnd);
-const realTargets = controlValues(pageBuild, "build-target");
-const quotedTargets = new Set([...quotedBuild.matchAll(/name=\\"build-target\\" value=\\"([^"\\]+)\\"/g)].map((m) => m[1]));
-for (const t of realTargets) if (!quotedTargets.has(t)) fail("control", "built-with/site-generator.txt", `the build page offers "${t}" and the quoted page_build() does not`);
-for (const t of quotedTargets) if (!realTargets.has(t)) fail("control", "built-with/site-generator.txt", `the quoted page_build() offers "${t}" and the page does not`);
+// ---- 3. RETIRED 13 December 2026: a quoted description of a control had to
+// name the controls the page has.
+//
+// What it was: build.html's radio values were compared with the page_build()
+// quoted in built-with/site-generator.txt, on the belief that the quote was the
+// generator that produced the page, so a page that gained a target without the
+// generator gaining it was a fault.
+//
+// Why it went: no site generator was ever written. site/build.avk has never
+// existed in this repo or in its history (`git log --all -- site/` is empty), and
+// build.html has always been hand-written. The rule passed for months because the
+// quote and the page happened to carry the same six values, and it went red on 13
+// December when the page gained "windows" and "android" at 12:07 (fee39ee). A
+// control whose source does not exist is not a control, and copying the new values
+// into the quote would have made it compare the page with itself.
+//
+// What replaced it: scripts/check-build-targets.mjs, which asks the run service -
+// the thing the page actually posts to - which targets it accepts, and fails when
+// the page offers one the service refuses. It runs from prepublish and from CI.
+// The retirement is recorded in CHECKS.md and at the head of the transcript.
 
 // ---- 3b. the archived catalogue pictures stay unindexed and unlinked
 {
