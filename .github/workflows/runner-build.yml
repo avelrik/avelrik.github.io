@@ -118,11 +118,15 @@ jobs:
           set -euo pipefail
           echo "built $FILE, ${{ steps.build.outputs.bytes }} bytes, sha256 ${{ steps.build.outputs.sha256 }}"
           if [ -z "$UPLOAD_URL" ]; then echo "no upload url: build only"; exit 0; fi
+          base64 -w0 "out/$FILE" > /tmp/artifact.b64
+          B64=/tmp/artifact.b64
+          echo "sending $(stat -c %s /tmp/artifact.b64) base64 chars for $FILE"
           code=$(curl -sS -o /tmp/up.txt -w '%{http_code}' -X POST "$UPLOAD_URL" \
             -H "x-upload-token: $UPLOAD_TOKEN" \
             -H "x-job: $JOB" \
             -H "content-type: application/octet-stream" \
-            --data-binary "@out/$FILE")
+            -H "x-encoding: base64" \
+            --data-binary "@$B64")
           echo "upload answered $code: $(head -c 300 /tmp/up.txt)"
           [ "$code" = "200" ] || exit 1
 
