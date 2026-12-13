@@ -199,7 +199,7 @@ jobs:
   prove-android:
     needs: build
     if: inputs.target == 'android' && inputs.upload_url != ''
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: fetch the served apk
         env:
@@ -238,3 +238,21 @@ jobs:
           name: apk-running
           path: apk-running.png
           retention-days: 7
+
+  # a diagnostic, not a proof: which of GitHub's free linux images can accelerate
+  # an emulator at all. Two attempts on ubuntu-latest answered "no /dev/kvm".
+  probe:
+    if: inputs.target == 'android'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    steps:
+      - name: does this image expose /dev/kvm
+        run: |
+          echo "image: ${{ matrix.os }}"
+          if [ -e /dev/kvm ]; then ls -l /dev/kvm; echo "kvm: yes"; else echo "kvm: no"; fi
+          grep -cE 'vmx|svm' /proc/cpuinfo || true
+          nproc
+          free -m | head -2
