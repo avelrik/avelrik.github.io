@@ -174,3 +174,53 @@ frames correctly, while the factory's CLI wasm path was reported to die three qu
 through eight frames, so the fault is more likely in the CLI's wasm host than in the
 compiler's wasm output. Four small frames is not eight heavy ones, so this narrows the
 search without clearing the compiler at the horse's size.
+
+## The store moved on 13 December 2026, and the counters started again
+
+The deployment that had been live since 10 December wrote its counters, saved programs and
+visitor labels to the project's Vercel Blob store. That store is **suspended**: a write answers
+`Vercel Blob: This store has been suspended`, because the free plan's advanced-operation quota
+(2,000) is over at 2,600. It was found the first time a preview deployment tried to write, not by
+reading the dashboard.
+
+The service therefore writes to the database named by `AVELRIK_NEON_URL`, which the project
+already had set for production, through a backend in `svc2/store.mjs` that keeps the same
+`putText` / `getText` / `putBytes` / `getBytes` / `listText` interface as the Blob one. Its table
+is `runner_kv (key text primary key, value text, updated_at timestamptz)`, created on first use,
+and binary values are stored as `b64:` plus base64.
+
+**What that means for anyone reading a counter:** `/stats`, `/users` and `/errors` start at zero
+from 13 December 2026. Nothing was migrated. An empty `/stats` on this service does not mean the
+service was just deployed - it means the store moved. There was no traffic to lose and no public
+share link existed yet, so the reset cost nothing, but it is a reset and not a migration, and it
+is written here so the next person does not read a zero as a fresh start.
+
+## The kill switch, added 13 December 2026
+
+`POST /control` with the header `x-control-token` and a body `{"off":true,"reason":"..."}` stops
+the service; `{"off":false}` starts it again. The flag is a row in the same store
+(`control/service-off`), read on every request with a five-second per-instance cache, so stopping
+the service is one HTTP call and **not** a deploy. While it is thrown, `/run`, `/compile`, `/save`,
+`/files`, `/run/<id>` and `/download/setup` answer `503` with `x-service-off: yes` before any
+compile starts, and the worker that is running is terminated, so a job already in flight stops with
+"the runner stopped". `/health`, `/stats`, `/users` and `/errors` keep answering, and `/health`
+carries `off: {on, reason, since}` so a monitor can see the switch rather than an outage.
+
+The token is the project environment variable `AVELRIK_CONTROL_TOKEN`, and its value is in the
+vault, not in this repository.
+
+`GET /dbschema` (same token) lists the tables and columns of the database the service writes to,
+with row counts. It exists because the store's shape was not in the repository and had to be seen
+rather than guessed.
+
+## How the bundle that is live now was built, 13 December 2026
+
+`runner-vercel/svc2` plus a compiler core built from the **published 1.3.54 Windows setup**:
+`7z x AvelrikSetup-1.3.54-c70987f2.exe` gives the release tree (`src/`, `lib/`, `scripts/`), and
+`svc2/make-compiler.sh <tree> compiler-core-1.3.54.js` turns it into the compiler bundle the runner
+serves. Then `esbuild worker.mjs` -> `worker-src.txt` and `esbuild run.mjs --loader:.txt=text` ->
+`dist/run.cjs`, which is copied to `api/run.cjs` and deployed with `vercel deploy --prod`.
+
+The setup ships `lib/` without `lib/models`, so a bundle built this way answers `use models(...)`
+from the runner's own `vfs.mjs` rather than from the compiler bundle. If the model catalog ever
+needs to be in the bundle itself, build from the release tarball, which has it.
