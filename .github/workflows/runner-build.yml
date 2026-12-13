@@ -192,46 +192,37 @@ jobs:
           echo "--- what the downloaded exe prints"
           wine downloaded.exe || wine64 downloaded.exe || { echo "wine could not run it"; exit 1; }
 
-      - name: fetch the served apk for the emulator
-        if: inputs.target == 'android' && inputs.upload_url != ''
+  # The linux runner GitHub gives us has no /dev/kvm (proved: "no /dev/kvm here",
+  # 4 cores), so an emulator there runs in pure software and never registers with
+  # adb. Apple Silicon runners accelerate an arm64 guest through HVF, and the apk
+  # already carries lib/arm64-v8a/libavelrik.so, so the same proof runs there.
+  prove-android:
+    needs: build
+    if: inputs.target == 'android' && inputs.upload_url != ''
+    runs-on: macos-14
+    steps:
+      - name: fetch the served apk
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
         run: |
           set -euo pipefail
           base=${UPLOAD_URL%/upload}
           curl -sS -o served.apk "$base/artifact"
           ls -l served.apk
-          sha256sum served.apk
-        env:
-          UPLOAD_URL: ${{ inputs.upload_url }}
-
-      - name: can this machine accelerate an emulator
-        if: inputs.target == 'android' && inputs.upload_url != ''
-        id: kvm
-        run: |
-          # the first attempt died at "Timeout waiting for emulator to boot"
-          # because the action found no hardware acceleration and fell back to
-          # pure software. Say which machine this is before blaming the apk.
-          if [ -w /dev/kvm ]; then echo "kvm=yes" >> "$GITHUB_OUTPUT"; ls -l /dev/kvm; else echo "kvm=no" >> "$GITHUB_OUTPUT"; echo "no /dev/kvm here"; fi
-          nproc
-          free -m | head -2
+          shasum -a 256 served.apk
 
       - name: prove the served apk installs and launches
-        if: inputs.target == 'android' && inputs.upload_url != ''
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          # api 28 default is the lightest image that can still run an x86_64
-          # apk: the playstore image carries apps we never use and costs boot
-          # time we do not have on a machine with no acceleration
-          api-level: 28
-          target: default
-          arch: x86_64
-          profile: pixel_2
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_5
           disable-animations: true
-          emulator-boot-timeout: 1800
-          disable-linux-hw-accel: ${{ steps.kvm.outputs.kvm == 'yes' && 'false' || 'true' }}
+          emulator-boot-timeout: 1200
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -x
-            adb shell getprop ro.build.version.release
             adb shell getprop ro.product.cpu.abi
             adb install -r served.apk
             adb shell pm list packages | grep -i avelrik || true
@@ -242,7 +233,6 @@ jobs:
             ls -l apk-running.png
 
       - name: keep the frame as evidence
-        if: inputs.target == 'android' && inputs.upload_url != ''
         uses: actions/upload-artifact@v4
         with:
           name: apk-running
