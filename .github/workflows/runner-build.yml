@@ -130,6 +130,34 @@ jobs:
           echo "upload answered $code: $(head -c 300 /tmp/up.txt)"
           [ "$code" = "200" ] || exit 1
 
+      - name: verify the served bytes are the built bytes
+        if: inputs.upload_url != ''
+        env:
+          UPLOAD_URL: ${{ inputs.upload_url }}
+          UPLOAD_TOKEN: ${{ inputs.upload_token }}
+          FILE: ${{ steps.build.outputs.file }}
+        run: |
+          set -euo pipefail
+          # the gate: fetch the artifact back from the public host, hash what a
+          # visitor would actually receive, and let the job be marked done only
+          # if that hash is the hash of the file that was built
+          base=${UPLOAD_URL%/upload}
+          curl -sS -o served.bin "$base/artifact"
+          built=$(sha256sum "out/$FILE" | cut -d' ' -f1)
+          served=$(sha256sum served.bin | cut -d' ' -f1)
+          echo "built  $built"
+          echo "served $served"
+          if [ "$built" != "$served" ]; then
+            curl -sS -X POST "$base/verify" -H "x-upload-token: $UPLOAD_TOKEN" -H "content-type: application/json" \
+              -d "{\"sha256\":\"$served\"}" >/dev/null || true
+            echo "the served bytes differ from the built bytes"; exit 1
+          fi
+          code=$(curl -sS -o /tmp/vf.txt -w '%{http_code}' -X POST "$base/verify" \
+            -H "x-upload-token: $UPLOAD_TOKEN" -H "content-type: application/json" \
+            -d "{\"sha256\":\"$served\"}")
+          echo "verify answered $code: $(head -c 200 /tmp/vf.txt)"
+          [ "$code" = "200" ] || exit 1
+
       - name: prove the served bytes run
         if: inputs.target == 'windows' && inputs.upload_url != ''
         env:
