@@ -612,3 +612,31 @@ sentence was a claim about the service in the page's own words, and nothing comp
 service could reword its message and the page would go on quoting the old one. The daily comparison now
 reads the quoted message out of the page and posts `record(4)` to the runner, and fails when the two
 differ. Proved by editing the page's quote and watching it fail.
+
+## The daily limits check says what actually happened (13 December 2026)
+
+The limits-live workflow ran red for a day on a failure it had mislabelled. The check exited 2 - it
+could not run, because `examples.html` had lost the sentence naming the browser runner's version - and
+the issue step, which only knew about failure, opened **"A limit on the runner no longer matches
+limits.json"**. Nothing had been compared. Anyone reading that issue would have gone to `limits.json`,
+which is the one place the problem was not.
+
+Three things changed, and each is the reason the other two matter:
+
+- **A third outcome.** The compare step captures its exit code (0 matched, 1 a limit moved, 2 could not
+  run) into a step output, and the issue step reads it. Exit 1 opens the issue it always opened. Exit 2
+  opens **"limits-live could not run"**, whose body says in as many words that no limit was compared and
+  that this is not a moved limit - unless the log says a page lost the sentence the check reads, which
+  is a page defect and opens no issue at all.
+- **A repair re-runs the check.** The push paths now include the pages the check reads - `index.html`,
+  `examples.html`, `api.html`, `for-ai.txt` - beside the workflow, the script and `limits.json`. Before
+  this, a commit that put the lost sentence back did not trigger the workflow, so the red run stayed the
+  most recent run forever. A red run nobody can clear stops being information and becomes furniture.
+- **The schedule.** The workflow has carried `cron: '17 5 * * *'` since it was added on 12 December, and
+  the API reports **zero runs with `event=schedule`**, ever: the 13 December 05:17Z slot passed without a
+  run. The cron moved to `41 4 * * *`, off the minute GitHub's scheduler is busiest on. That is a
+  mitigation, not a diagnosis: GitHub does not expose whether a schedule is registered, so this note is
+  the honest state - **the daily run has never fired once, and must not be counted on until a run with
+  `event=schedule` is seen in the runs list.** A dispatch run on 13 December (run 49078689564) and the
+  commit that made these changes (run 49078924578) both went green, so the job itself works; it is the
+  schedule that is unproven.
