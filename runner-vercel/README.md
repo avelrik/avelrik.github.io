@@ -262,3 +262,35 @@ ran something. A page view needs no compiler; a run needs no page.
 `all_runs_today`, `test_runs_today`, `runs_by_visitors_today` and
 `page_visitors_today` only rise during a day. If one falls, rows went missing: that
 day is unreadable, not quiet.
+
+
+## Proving an Android APK installs and launches (13 December 2026)
+
+Four attempts died before the fifth worked, and each failure was a fact about the
+runner rather than the apk. In order:
+
+1. ubuntu-latest, api 30 playstore x86_64: the emulator action found no usable
+   acceleration, fell back to software, adb never saw a device, and the step ended
+   at "Timeout waiting for emulator to boot".
+2. ubuntu-latest, api 28 default x86_64 with 1800 s: the same, and the step was
+   cancelled at 24 minutes.
+3. macos-latest (macos-26-arm64), api 30 arm64-v8a: "QEMU main loop exits
+   abnormally with code 1"; the guest never started.
+4. ubuntu-24.04, still arm64-v8a: "Avd's CPU Architecture 'arm64' is not supported
+   by the QEMU2 emulator on x86_64 host". That one was a mistake in the workflow,
+   not the machine.
+5. ubuntu-24.04, api 30 google_apis x86_64, with /dev/kvm opened: works.
+
+What made it work: /dev/kvm exists on ubuntu-24.04, but it is root:kvm 660 and the
+runner user is not in the kvm group, so the job runs `sudo chmod 666 /dev/kvm`
+(these images allow passwordless sudo) before letting the emulator use
+acceleration. The guest architecture has to match the host: x86_64 on these
+runners, arm64-v8a only on Apple Silicon.
+
+The proof that counts: the job fetches the apk from the public host, hashes it,
+installs that copy, launches it, and keeps a screenshot as the `apk-running`
+artifact. On 13 December the frame showed the program's own output ("hello from
+avelrik android"), mCurrentFocus was com.avelrik.app/android.app.NativeActivity,
+and the served apk's sha256
+7cb881ec83e0634a004d191446420bb473dd0fc354e25829a7ddfe810965cbee matched the copy
+fetched from the public host by hand.
