@@ -61,6 +61,19 @@ jobs:
           printf '%s' '${{ inputs.code_b64 }}' | base64 -d > prog.avk
           echo "--- program"; cat prog.avk
 
+      - name: tell the job it has started
+        env:
+          JOB: ${{ inputs.job }}
+          UPLOAD_URL: ${{ inputs.upload_url }}
+          UPLOAD_TOKEN: ${{ inputs.upload_token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPLOAD_URL" ]; then echo "no upload url: build only"; exit 0; fi
+          base=${UPLOAD_URL%/upload}
+          code=$(curl -sS -o /tmp/st.txt -w '%{http_code}' -X POST "$base/start" -H "x-upload-token: $UPLOAD_TOKEN")
+          echo "start answered $code: $(head -c 200 /tmp/st.txt)"
+          [ "$code" = "200" ] || exit 1
+
       - name: windows toolchain
         if: inputs.target == 'windows'
         run: |
@@ -72,6 +85,7 @@ jobs:
         id: build
         env:
           TARGET: ${{ inputs.target }}
+          JOB: ${{ inputs.job }}
         run: |
           set -euo pipefail
           mkdir -p out
