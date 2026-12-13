@@ -51,20 +51,20 @@ jobs:
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
           ls src | head
 
-      - name: what the android app template looks like
+      - name: what is in the release tree
         if: inputs.target == 'android'
         run: |
-          set -euo pipefail
-          echo "--- src/runtime/android"
-          find src/runtime/android -maxdepth 2 | head -40
-          echo "--- files that mention the status bar, insets or fullscreen"
-          grep -rIl -i "inset\|statusbar\|status bar\|fullscreen\|SYSTEM_UI\|setDecorFits" src/runtime/android 2>/dev/null | head -20 || true
-          echo "--- manifest generation"
-          grep -rn "AndroidManifest\|targetSdkVersion\|android:theme\|theme=" src/runtime/android 2>/dev/null | head -30 || true
-          echo "--- the android packaging source, first 120 lines of the file that writes the manifest"
-          f=$(grep -rIl "AndroidManifest" src/runtime/android 2>/dev/null | head -1)
-          echo "file: $f"
-          [ -n "$f" ] && sed -n '1,120p' "$f"
+          echo "--- top level of src"
+          ls -la src | head -40
+          echo "--- gradle projects"
+          find src -maxdepth 3 -name "build.gradle*" -o -maxdepth 3 -name "settings.gradle*" -o -maxdepth 3 -name "AndroidManifest.xml" | head -20
+          echo "--- layouts and activities"
+          find src -name "*.xml" -path "*layout*" | head -20
+          find src -name "MainActivity*" -o -name "*.java" -o -name "*.kt" | head -20
+          echo "--- anything that mentions the studio app"
+          grep -rIl "com.avelrik.studio" src 2>/dev/null | head -10
+          echo "--- android template dir"
+          find src/runtime/android -maxdepth 2 2>/dev/null | head -30
 
       - uses: actions/setup-node@v4
         with:
