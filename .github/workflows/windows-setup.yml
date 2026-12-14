@@ -143,13 +143,13 @@ jobs:
             exit 1
           fi
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
-            -in .github/private/avelrik-1.3.54.tar.gz.enc -out app.tar.gz \
+            -in .github/private/avelrik-1.3.64.tar.gz.enc -out app.tar.gz \
             -pass env:AVELRIK_ARCHIVE_KEY
           got=$(sha256sum app.tar.gz | cut -d' ' -f1)
-          want=a526538aa25a68ff57958365eee4789184f231f7633dcdacf9472b4dc5e7c3ba
+          want=01320191a46080f2f74cd7858ba6046709fc29cf1f4ca7a7200122b7727833dc
           echo "app.tar.gz $(stat -c %s app.tar.gz) bytes, sha256 $got"
           if [ "$got" != "$want" ]; then
-            echo "the decrypted archive is not the 1.3.54 archive: $got"
+            echo "the decrypted archive is not the 1.3.64 archive: $got"
             exit 1
           fi
 
@@ -205,14 +205,14 @@ jobs:
           # built beside the payload rather than from inside windows/.
           Copy-Item windows\setup.nsi setup.nsi
           & $mk -V2 setup.nsi
-          if (-not (Test-Path 'AvelrikSetup-1.3.54-toolchain.exe')) { throw "no setup was produced" }
-          $s = Get-Item 'AvelrikSetup-1.3.54-toolchain.exe'
+          if (-not (Test-Path 'AvelrikSetup-1.3.64-toolchain.exe')) { throw "no setup was produced" }
+          $s = Get-Item 'AvelrikSetup-1.3.64-toolchain.exe'
           Write-Host "setup: $($s.Name) $($s.Length) bytes, sha256 $((Get-FileHash $s.Name -Algorithm SHA256).Hash.ToLower())"
 
       - name: install silently
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.54-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
+          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.64-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
           Write-Host "installer exit code: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
 
@@ -291,5 +291,5 @@ jobs:
           path: |
             hello.exe
             starcatch.exe
-            AvelrikSetup-1.3.54-toolchain.exe
+            AvelrikSetup-1.3.64-toolchain.exe
           if-no-files-found: warn
