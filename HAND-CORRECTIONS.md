@@ -794,3 +794,19 @@ from text, which is exactly what docs/features.html says. check-targets.mjs now 
 the assemble step present the row must say "emits WebAssembly text" and "assembled"; with no such step
 it must not. Proved by changing the row to "binary" (caught) and by pointing at a tree with the
 assemble step removed (caught).
+
+The browser runner caught up with the setup, and two pages still said it had not. On 13 December the run
+API was redeployed and its /health began reporting `"avelrik":"1.3.54"`, read from the compiler bundle's
+own LIB_VERSION, where it had been 1.3.37. `index.html` and `examples.html` both still carried "That
+runner is on 1.3.37, not the 1.3.54 the setup carries" - a sentence written on 9 December when the gap
+was real. Nobody would have noticed: `limits-live.yml` compares those two numbers, but its daily cron has
+never fired once (0 scheduled runs in the repository's history; every limits-live run is a push or a
+manual dispatch). Running the same comparison by hand on 14 December found both pages.
+
+Both pages now say "That runner is on 1.3.54, the same release the setup carries", and
+`scripts/check-limits-live.mjs` now checks the second half of that sentence too: it reads
+`site-version.txt` and fails when the setup's release and the runner's /health disagree, naming the page
+to rewrite. Before this, only the number was compared, so "the same release the setup carries" could go
+false on any release with nothing noticing. Proved able to fail: a copy of the tree with
+`site-version.txt` set to 1.3.63 exits 1 naming both pages, a copy with the sentence deleted exits 2
+(cannot run), and the tree as committed exits 0.

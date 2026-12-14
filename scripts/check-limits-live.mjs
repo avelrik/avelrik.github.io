@@ -69,6 +69,7 @@ ok("the runner answers /health", `${health.service} ${health.service_version}, e
 // words, compared against /health on each page that carries it, so the day the runner moves every
 // page that has to change is named in one line.
 const live = String(health.avelrik || "").split("+")[0];
+const sameRelease = new Set();
 for (const page of ["/", "/examples.html"]) {
   let text = "";
   try {
@@ -85,6 +86,34 @@ for (const page of ["/", "/examples.html"]) {
   named === live
     ? ok(`${page} names the runner's version`, `the page says ${named}, /health says ${live}`)
     : bad(`${page} names the runner's version`, `the page says ${named}, /health says ${live}: update ${page}, or the runner if it is the one behind`);
+  const claimsSame = /That runner is on 1\.\d+\.\d+, the same release the setup carries/.test(text);
+  if (claimsSame) sameRelease.add(page);
+}
+
+// The sentence on those pages also says the runner and the setup are the same release. That half is a
+// claim about site-version.txt, not about /health, so it needs its own comparison: on 14 December the
+// runner was moved to 1.3.54 and both pages still called it 1.3.37, and nothing compared the setup's
+// release with the runner's. When this fails, the words on the page are the thing to change: name the
+// gap, do not delete it.
+let setupVersion = "";
+try {
+  setupVersion = (await (await fetch(`${site}/site-version.txt`, { signal: AbortSignal.timeout(20000) })).text()).trim();
+} catch (e) {
+  console.error(`check-limits-live: cannot read ${site}/site-version.txt to compare the setup with the runner: ${e.message}`);
+  process.exit(2);
+}
+if (!setupVersion) {
+  console.error(`check-limits-live: ${site}/site-version.txt is empty, so the setup-versus-runner sentence cannot be checked`);
+  process.exit(2);
+}
+for (const page of sameRelease) {
+  setupVersion === live
+    ? ok(`${page} says the runner and the setup are the same release`, `setup ${setupVersion}, /health ${live}`)
+    : bad(`${page} says the runner and the setup are the same release`, `the setup carries ${setupVersion}, the runner is on ${live}: rewrite that sentence on ${page} to name the gap`);
+}
+if (sameRelease.size === 0) {
+  console.error("check-limits-live: no page says the runner and the setup are the same release, so that comparison cannot run");
+  process.exit(2);
 }
 
 const declared = health.limits || {};
