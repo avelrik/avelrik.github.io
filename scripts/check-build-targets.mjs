@@ -43,6 +43,10 @@ try {
   die(`cannot read ${page}: ${e.message}`);
 }
 const offered = [...html.matchAll(/name="build-target" value="([^"]+)"/g)].map((m) => m[1]);
+// A target can be on the page and not offered: the two that need a build machine are disabled while
+// that machine cannot be reached (14 December). Disabled is not absent, so it is printed: a target that
+// comes back to life, or one that goes quiet without anyone deciding, shows up in this line either way.
+const disabled = [...html.matchAll(/name="build-target" value="([^"]+)"[^>]*\bdisabled\b/g)].map((m) => m[1]);
 if (!offered.length) die(`${page} offers no name="build-target" values, so there is nothing to compare`);
 
 async function getJson(url, init) {
@@ -99,6 +103,7 @@ for (const t of offered) {
   console.log(`  ${ok ? "ok      " : "REFUSED "} ${t.padEnd(8)} -> ${name.padEnd(6)} ${where}${mapped ? ` (${mapped.why})` : ""}`);
   if (!ok) refused.push(t);
 }
+console.log(`check-build-targets: ${disabled.length ? `${disabled.join(", ")} on the page but disabled (not offered)` : "every target on the page is offered"}`);
 console.log(`check-build-targets: the page offers ${offered.length}; the service builds ${compileTargets.join(", ")} on /compile and /run, and ${buildTargets.join(", ")} on the build queue`);
 if (refused.length) {
   console.error(`check-build-targets: the page offers ${refused.join(", ")}, which the service will not build. Fix the page or the service, not this check.`);

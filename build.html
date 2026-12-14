@@ -33,7 +33,7 @@
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details class="here"><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html" aria-current="page">Build a file</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-film.html">Films and cameras</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/compatibility.html">Compatibility</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Build a file</h1>
-<div class="note"><b>Build works.</b> The compiler runs on a server: press Build and the file it produced is offered for download, with its size and the SHA-256 the runner computed. Nothing of the language is downloaded to your device. <noscript>Build needs JavaScript: the page has to send the program to the runner and hand you the bytes that come back.</noscript></div>
+<div class="note"><b>Build works for JavaScript, C, WebAssembly text and a PNG.</b> Windows and Android builds are paused: the build machine behind them cannot be reached right now, so those two choices are off until it can. The compiler still runs on a server: press Build and the file it produced is offered for download, with its size and the SHA-256 the runner computed. Nothing of the language is downloaded to your device. <noscript>Build needs JavaScript: the page has to send the program to the runner and hand you the bytes that come back.</noscript></div>
 <p class="play-hint" id="runner-version" hidden></p>
 <p class="lede">Write a program, choose what you want out of the compiler, and download it. The compiler runs on a server: your program is sent to it once, and the file you download is the bytes it sent back.</p>
 <div class="play">
@@ -42,8 +42,8 @@
 <label><input type="radio" name="build-target" value="js" checked> JavaScript <small>.js, runs under node, and in a page with a script tag</small></label>
 <label><input type="radio" name="build-target" value="c"> C source <small>.c, needs a C compiler</small></label>
 <label><input type="radio" name="build-target" value="wasm"> WebAssembly text <small>.wat, needs an assembler</small></label>
-<label><input type="radio" name="build-target" value="windows"> Windows app <small>.exe, built on a build machine, about a minute</small></label>
-<label><input type="radio" name="build-target" value="android"> Android app <small>.apk, built on a build machine, a few minutes</small></label>
+<label><input type="radio" name="build-target" value="windows" disabled> Windows app <small>.exe, paused: no build machine</small></label>
+<label><input type="radio" name="build-target" value="android" disabled> Android app <small>.apk, paused: no build machine</small></label>
 <label><input type="radio" name="build-target" value="png"> The picture it drew <small>.png, the frame the program drew on the runner</small></label>
 </fieldset>
 <p class="play-row"><label for="build-code">Program</label></p>
@@ -66,8 +66,8 @@
 </div>
 <h2>The same source, the same bytes</h2>
 <p>The compiler is deterministic: the same source and the same target give the same file, byte for byte. Press Build twice and the SHA-256 is identical, so you can compare the hash here with one someone else reports for the same source and know whether you hold the same file. The runner computes the hash from the same bytes it hands over, not from a second build of them.</p>
-<h2>What this page cannot build</h2>
-<p>A Windows .exe and an Android .apk need a toolchain a browser tab cannot run. They are built for you on a build machine: your program is handed to one build, this page shows where that build is in the queue while you wait, and the file you download is the file that machine produced - the runner fetches it back from its own public address and checks its SHA-256 against the file that was built before it offers it. A native binary still needs a machine you control, which is what <a href="/install.html">the Windows setup</a> is.</p>
+<h2>Windows and Android builds are paused</h2>
+<p>A Windows .exe and an Android .apk need a toolchain a browser tab cannot run, so they are built on a build machine. The service cannot reach that machine right now: a build is accepted into the queue and nothing picks it up. So both choices are off on this page, and it gives no estimate of how long either would take, because a number nothing can check is worse than no number. The two installers on <a href="/download.html">the download page</a> are static files that already exist and are not produced by this service, so they still download. A native binary from your own source still needs a machine you control, which is what <a href="/install.html">the Windows setup</a> is.</p>
 <h2>What leaves this page</h2>
 <p>One request: your program, the target you chose, and one random id this page keeps in your browser so the runner can count a build once. No account, no cookie, and the starting program is in the page itself. This page has one script of its own and nothing else on the site has any.</p>
 <h2>Just want to run it?</h2>
