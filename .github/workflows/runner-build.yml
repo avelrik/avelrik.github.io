@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           if [ -z "${AVELRIK_ARCHIVE_KEY:-}" ]; then echo "no archive key"; exit 1; fi
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
-            -in .github/private/avelrik-1.3.64.tar.gz.enc -out app.tar.gz \
+            -in .github/private/avelrik-1.3.71.tar.gz.enc -out app.tar.gz \
             -pass env:AVELRIK_ARCHIVE_KEY
           sha256sum app.tar.gz
           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
