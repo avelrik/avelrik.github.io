@@ -29,15 +29,22 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
    uninstaller has not been exercised anywhere. Both sentences stay on install.html until
    one has. See CHECKS.md for why the CI runner closes the install question and not the
    desktop one.
-7. **No number in a changelog entry without a source.** An entry may state a measurement only
+7. **The changelog entry is generated, not written.** `node scripts/gen-changelog-entry.mjs
+   <tree>/CHANGELOG.md` reads the sections out of the tarball's own changelog for every cut newer
+   than `site-version.txt`, emits the newest as the release's `<h2>` and each cut that ships inside
+   it as an `<h3>`, and appends `scripts/changelog-caveat.html` and the line saying those cuts were
+   never published on their own. Insert its output directly above the previous release's `<h2>` in
+   `changelog.html`. Hand-writing the entry is what makes a release depend on the version not
+   moving; generating it makes a pin change cost nothing.
+8. **No number in a changelog entry without a source.** An entry may state a measurement only
    if it names the file it was read from, the way benchmarks.html names its results file. If it
    cannot name one, the number comes out. Nothing checks this and nothing can: a changelog number
    is prose about a measurement nobody kept. Old entries stand as they are; the rule is for the
    next one.
-8. **Gate, then push.** `sh scripts/prepublish.sh`. It runs the stamp check, the built-ins
+9. **Gate, then push.** `sh scripts/prepublish.sh`. It runs the stamp check, the built-ins
    table check, the claims check, the numbers audit and the setup-payload check. A push
    that fails any of them is a release that would have shipped a disagreement.
-9. **Verify the served bytes.** After Pages builds, fetch the setup back off the site and
+10. **Verify the served bytes.** After Pages builds, fetch the setup back off the site and
    compare its sha256 with the record. Leave the previous setup in place: a link in
    someone's hand must not 404.
 
