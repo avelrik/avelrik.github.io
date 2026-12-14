@@ -70,7 +70,7 @@ ok("the runner answers /health", `${health.service} ${health.service_version}, e
 // turns the wait off, for a site that is not built from this checkout.
 const pagesWait = Number(process.env.PAGES_WAIT_SECONDS ?? 300);
 const sha = (text) => crypto.createHash("sha256").update(text, "utf8").digest("hex");
-for (const file of ["index.html", "examples.html", "site-version.txt"]) {
+for (const file of ["index.html", "examples.html", "download.html", "site-version.txt"]) {
   let local = null;
   try {
     local = fs.readFileSync(path.join(root, file), "utf8");
@@ -109,7 +109,7 @@ ok("the pages served are the pages in this checkout", `${site} matches index.htm
 // page that has to change is named in one line.
 const live = String(health.avelrik || "").split("+")[0];
 const sameRelease = new Set();
-for (const page of ["/", "/examples.html"]) {
+for (const page of ["/", "/examples.html", "/download.html"]) {
   let text = "";
   try {
     text = await (await fetch(`${site}${page}`, { signal: AbortSignal.timeout(20000) })).text();
