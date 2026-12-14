@@ -17,6 +17,7 @@
 // exit 0  every declared limit and every measured bracket matches limits.json
 // exit 1  something differs, and the difference is printed
 // exit 2  the runner could not be reached, or /health did not answer ok - not a pass
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +61,44 @@ if (health.status !== "ok") {
   process.exit(2);
 }
 ok("the runner answers /health", `${health.service} ${health.service_version}, engine ${health.avelrik}`);
+
+// The pages are read as they are served, and Pages takes a minute or two to serve a push. Without this
+// wait the check compares the runner against the PREVIOUS deploy: on 14 December a push that corrected
+// two pages went red at 06:51:40Z while this same check run by hand passed at 06:52:37Z against the same
+// URL, and the run's issue said it could not run because the served pages still carried the old
+// sentence. So: wait until what is served is what is checked out, then compare. PAGES_WAIT_SECONDS=0
+// turns the wait off, for a site that is not built from this checkout.
+const pagesWait = Number(process.env.PAGES_WAIT_SECONDS ?? 300);
+const sha = (text) => crypto.createHash("sha256").update(text, "utf8").digest("hex");
+for (const file of ["index.html", "examples.html", "site-version.txt"]) {
+  let local = null;
+  try {
+    local = fs.readFileSync(path.join(root, file), "utf8");
+  } catch {
+    console.error(`check-limits-live: ${file} is not in this checkout, so the served copy cannot be compared with it`);
+    process.exit(2);
+  }
+  const deadline = Date.now() + pagesWait * 1000;
+  let served = null;
+  for (;;) {
+    try {
+      const res = await fetch(`${site}/${file}`, { signal: AbortSignal.timeout(20000) });
+      served = res.ok ? await res.text() : null;
+    } catch {
+      served = null;
+    }
+    if (served !== null && sha(served) === sha(local)) break;
+    if (Date.now() >= deadline) {
+      console.error(
+        `check-limits-live: ${site}/${file} still does not serve this checkout's copy after ${pagesWait}s, ` +
+          `so the comparison would read the previous deploy and is not run`
+      );
+      process.exit(2);
+    }
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
+ok("the pages served are the pages in this checkout", `${site} matches index.html, examples.html and site-version.txt`);
 
 // The front page tells a visitor which version the browser runner is on, so nobody believes he is
 // running the release the setup carries when he is not. That number is a live fact about a separate

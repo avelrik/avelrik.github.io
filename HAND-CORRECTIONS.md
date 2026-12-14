@@ -810,3 +810,21 @@ to rewrite. Before this, only the number was compared, so "the same release the 
 false on any release with nothing noticing. Proved able to fail: a copy of the tree with
 `site-version.txt` set to 1.3.63 exits 1 naming both pages, a copy with the sentence deleted exits 2
 (cannot run), and the tree as committed exits 0.
+
+The push that corrected those pages went red for the wrong reason, which is worth writing down. Run
+49230400682 (14 December 06:51:40Z) failed at "compare the live runner with limits.json"; the same check
+run by hand against the same URL passed at 06:52:37Z. Pages had not finished serving the pushed bytes
+when the workflow read them, so it compared the runner against the previous deploy. The log is not
+readable without a token, but the run's own issue says which exit it took: it opened issue 2, "limits-live
+could not run", which is the 2 branch, and the only 2 that run can reach is the new one - the served pages
+still carried the old sentence, so no page said the runner and the setup were the same release and the
+comparison refused to run. That is the Pages race, seen from the run's own side.
+
+`scripts/check-limits-live.mjs` now waits for Pages itself, before it compares anything: it hashes
+index.html, examples.html and site-version.txt in the checkout, polls the served copies until all three
+match, and exits 2 without comparing if they never do (five minutes by default, `PAGES_WAIT_SECONDS=0`
+turns it off). The wait went in the script rather than in the workflow because the site's push token
+cannot update a workflow file - GitHub refuses it for missing `workflow` scope - and the check that reads
+the served bytes is the right place for a wait on the served bytes anyway. Proved able to fail: a
+checkout whose index.html differs from the served page exits 2 naming the file, and the tree as committed
+passes and prints "the pages served are the pages in this checkout".
