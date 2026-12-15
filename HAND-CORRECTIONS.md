@@ -935,8 +935,17 @@ What changed on the pages, all of it stamped:
   counts and table were measured on, ahead of the installer this site serves) and index.html 1.3.7 (the
   snapshot the link names).
 
+- The gap between the two releases is stated where a visitor meets it, on download.html and at the top
+  of docs/builtins.html, in one generated sentence: "These docs describe 1.3.83. The installer this site
+  serves is 1.3.54." The docs version comes from the measurement, the installer version from
+  site-version.txt, and the paragraph empties and hides itself the day the two agree, because it is a note
+  about a blocked release and not a fact about the site. It says "the installer this site serves" rather
+  than "on this page" because docs/builtins.html has no installer on it.
+
 Proved: `gen-builtins.mjs --check` exits 0 on the tree and 1 on a copy that had 144 changed to 133 on
 index.html, "seven targets" changed back to "five" on docs/cli.html, and the first three words of
-for-ai.txt's keyword list replaced; it named all three. check-claims PASS over 34 pages, stamp-pages
+for-ai.txt's keyword list replaced; it named all three. The gap sentence was proved in three states:
+present now, hidden when site-version.txt is set to the measured release (exit 0, paragraph hidden on
+both pages), and failing the check when the version inside it is hand-edited. check-claims PASS over 34 pages, stamp-pages
 --check PASS over 38, check-dup-keys PASS. The served pages were read after the push, not the working
 copy.
