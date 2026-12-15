@@ -34,6 +34,7 @@
 <main>
 <h1>Download Avelrik 1.3.54</h1>
 <p class="lede">One way in: the Windows setup, which brings its own runtime and needs nothing installed beside it.</p>
+<p class="note version-gap">These docs describe 1.3.83. The installer this site serves is 1.3.54.</p>
 <div class="note"><b>The Windows GUI target is fixed in 1.3.8.</b> Earlier versions cannot build it: on 1.3.7, <code>--target windows --gui</code> failed in the C compiler ("too many arguments to function call, expected 1, have 2") and produced no <code>.exe</code>. The setup on this page carries the 1.3.54 compiler, so it can build the GUI target itself. Console programs are unaffected either way.</div>
 <h2>The Windows setup</h2>
 <p>The setup is one file, needs no administrator rights, and puts <code>avelrik</code> on your PATH: <a href="/install.html">what it does and what it needs</a>. It carries the 1.3.54 compiler. It is 40.2 MB, because it brings its own Node runtime and its own C compiler instead of asking you to install either: <a href="/download/AvelrikSetup-1.3.54-c70987f2.exe">AvelrikSetup-1.3.54-c70987f2.exe</a>, 40176689 bytes, SHA-256 <code>c70987f28610868d45d552349fe4683d2bebbe205fd3d6cbcfd2f371df96a538</code>. On Windows Server 2025 x64 in CI the installer has been verified end to end: it installed silently, put <code>avelrik</code> on PATH, ran a program natively with the compiler inside the install, and built a standalone <code>.exe</code> that ran. It has not been tried on a Windows 10 or 11 desktop.</p>

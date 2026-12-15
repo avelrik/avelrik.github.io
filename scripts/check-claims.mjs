@@ -131,6 +131,7 @@ const ALLOWED = {
     "1.3.35": "the release the silent cut was rendered on; the rebuild script checks that tree's compiler and model library by hash, so the page has to name it",
   },
   "download.html": {
+    "1.3.83": "the release these docs describe, named in the generated sentence that says the installer this site serves is older; the setup's own version is the site version beside it",
     "1.3.37": "the runner's version, named to say the playground runs on a separate deploy behind the site's language version",
     "1.3.34": "the source archive this page published while it was ahead of the installer, if a page sentence still names it",
     "1.3.33": "the withdrawn archive this page described before 1.3.34",

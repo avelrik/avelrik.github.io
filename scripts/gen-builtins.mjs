@@ -418,7 +418,38 @@ for (const [file, re, build, what] of PAGES) {
   }
 }
 
-// 3. the numbers must be on the pages when this finishes: a regex that stopped
+// 3. The gap between what these docs describe and what the installer is.
+// The counts above are measured from a named release; the setup this site serves
+// can be an older one while a build is blocked. A visitor should meet that fact
+// rather than work it out from two numbers on different pages, so the sentence is
+// generated - both versions, no counts - and it empties itself the day the two
+// agree, because it is a note about a blocked release, not a fact about the site.
+const siteVersion = fs.readFileSync(path.join(root, 'site-version.txt'), 'utf8').trim();
+const GAP_FILES = ['download.html', 'docs/builtins.html'];
+const gapHTML = facts.release === siteVersion
+  ? '<p class="note version-gap" hidden></p>'
+  : '<p class="note version-gap">These docs describe ' + facts.release + '. The installer this site serves is ' + siteVersion + '.</p>';
+const GAP_RE = /<p class="note version-gap"(?: hidden)?>[^<]*<\/p>/;
+for (const file of GAP_FILES) {
+  const p = path.join(root, file);
+  const before = fs.readFileSync(p, 'utf8');
+  if (!GAP_RE.test(before)) {
+    console.error('gen-builtins: ' + file + ' has no version-gap paragraph to fill');
+    bad++;
+    continue;
+  }
+  const after = before.replace(GAP_RE, gapHTML);
+  if (after === before) continue;
+  if (checkOnly) {
+    console.error('gen-builtins: ' + file + ' does not carry the version-gap sentence (' + gapHTML.replace(/<[^>]+>/g, '') + ')');
+    bad++;
+    continue;
+  }
+  fs.writeFileSync(p, after);
+  console.log('  ' + file + ': the version-gap sentence -> ' + gapHTML.replace(/<[^>]+>/g, ''));
+}
+
+// 4. the numbers must be on the pages when this finishes: a regex that stopped
 // matching leaves the page untouched and the diff empty, so assert the result
 const MUST = [
   ['index.html', String(facts.names) + ' built-in names'],
