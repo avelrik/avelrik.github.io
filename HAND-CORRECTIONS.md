@@ -828,3 +828,65 @@ cannot update a workflow file - GitHub refuses it for missing `workflow` scope -
 the served bytes is the right place for a wait on the served bytes anyway. Proved able to fail: a
 checkout whose index.html differs from the served page exits 2 naming the file, and the tree as committed
 passes and prints "the pages served are the pages in this checkout".
+
+## 15 December 2026: the picture path handed out a file that was not one, and two /compile targets nobody uses
+
+build.html's Build button was pressed on the live page at 07:32 EET with the page's own starting
+program, one target at a time. JavaScript, C and WebAssembly text each came back as a file:
+program.js 21,086 bytes sha256 d801250b..., program.c 34,976 bytes, program.wat 7,479 bytes, each with
+the hash the page computed in the browser. The picture target came back as program.png, 3 bytes, first
+bytes 9e e9 65, the status "drew ? by ?", a blank image area, and no message at all.
+
+The runner was right and the page was wrong. That starting program prints three lines and draws
+nothing, and the runner answers it `{"ok":true,"image":null,"width":0,"height":0,"stdout":"hello from
+no server\n..."}`; api.html documents `image` as "base64 PNG or null". `showPicture()` ran
+`atob(d.image)` with no guard, and `atob(null)` decodes the four characters of the string "null" into
+three bytes, which the page named program.png and offered as a download. A visitor pressing Build on
+the default program got a corrupt file and no explanation, which reads as the whole page being broken
+rather than as the program drawing nothing. playground.html has guarded the same answer with
+`if (d.image)` since it was written, so this was one page, not the service.
+
+`showPicture()` now branches on a missing image: it says the program drew no frame and that there is
+no picture to download, shows what the program printed, lists any files the program wrote (a program
+can draw no frame and still write one with `render_ref`), and offers nothing. The picture sentence on
+the page says the same. `reset()` now also clears the link's href and download name, the file name, the
+size and the hash when a build starts, so a failed build leaves nothing behind from the previous one;
+before that a failed build hid the card but left the old href and name attached to it.
+
+Proved on the live page against the served bytes (build.html sha256 `551eb2e2...`, served about 60 s
+after the push), not against the working copy:
+
+- The starting program, picture target: status "ran in 7 ms; the program drew no frame, so there is no
+  picture to download", card hidden, no href, no download name, no image, the three printed lines
+  shown. The same click before the push produced a 3-byte program.png.
+- A program that draws (`canvas(640, 360)`, a rect, a circle, a line of text): program.png 5,091 bytes,
+  first bytes `89 50 4e 47 0d 0a 1a 0a`, image 640 by 360, SHA-256 `177e9be5...` computed in the
+  browser, status "drew 640 by 360 in 26 ms".
+- A 200 from /compile carrying `{"ok":true,"output":null}`, with fetch overridden in the page: status
+  "the runner sent no file", the error box says the runner answered ok but sent no file for js and
+  nothing was saved, no card, no href. Defensive: the live service does not send a null output for js,
+  c or wasm today.
+- A 200 from /download/apk carrying HTML, with fetch overridden: "the runner did not send an APK, so
+  nothing was saved", and the page did not navigate. With the real endpoint: "939593 bytes, saving
+  now", so the guard does not block the real APK (939,593 bytes, first bytes `50 4b 03 04`).
+
+The sweep for the same pattern found one more download offered on a value that might not be a file:
+download.html saved the runner's /download/apk body under the name AvelrikStudio.apk on any 200.
+Nothing was broken, since the endpoint answers a real APK today, but a 200 carrying an error page would
+have been saved as an APK. It now checks the first four bytes are a zip and refuses to save anything
+else. No other page decodes a field the service can return null: the only other `atob()` calls are on
+constants inside the runner's own rasteriser, and playground.html guards `image`.
+
+/compile on the live runner has two targets that no page uses. Measured 15 December 2026, recorded here
+rather than fixed, because the redeploy that would carry a service fix is waiting on a deploy token:
+
+- `target=page` returns 200 with the JavaScript bytes, 20,828, byte-identical to `target=js` for the
+  same program. The endpoint cannot produce the standalone page its target name promises.
+- `target=web` returns 400 with
+  `{"ok":false,"output":"","sha256":null,"stdout":"","error":"target must be one of page, js, c, wasm; got \"web\"","compile_ms":0}`.
+- `target=js` 20,828 bytes, `target=c` 32,437 bytes starting `#include <stdint.h>`, `target=wasm`
+  5,622 bytes starting `(module`. Those three are what the page asks for and they work.
+
+No visitor path reaches page or web: api.html documents /run only and no compile targets, no page offers
+either, and Build calls /run for the picture and /compile only for js, c and wasm. So no sentence on the
+site claims them and the Build button is not affected.
