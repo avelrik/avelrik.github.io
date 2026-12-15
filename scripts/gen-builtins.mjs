@@ -146,6 +146,15 @@ function measure(dir) {
   const targets = tm[1].split(/, | or /).filter(Boolean);
   if (targets.length < 2) throw new Error('the target list parsed as ' + JSON.stringify(targets));
 
+  // The standard modules are the .avk files in lib/ that a program can `use`:
+  // the compiler resolves `use X` to lib/X.avk, so the directory is the list and
+  // a module added tomorrow appears here without anyone remembering to say so.
+  const modules = fs.readdirSync(path.join(dir, 'lib'))
+    .filter((f) => f.endsWith('.avk'))
+    .map((f) => f.slice(0, -4))
+    .sort();
+  if (modules.length < 2) throw new Error('lib/ parsed as ' + JSON.stringify(modules));
+
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   return {
     source: 'avelrik-' + pkg.version + ' src/compiler.js',
@@ -164,6 +173,8 @@ function measure(dir) {
     keywords: p.keywords,
     targets,
     target_count: targets.length,
+    modules,
+    module_count: modules.length,
     arity: Object.fromEntries(p.builtins),
     sections: { core, canvas: tables.WEB, window: tables.GUI_ONLY, files: [...tables.DOWNLOAD, ...tables.NATIVE_FS], media: tables.MEDIA, ai: tables.AI },
     reserved: res,
@@ -259,6 +270,8 @@ const wrap = (text, width) => {
 const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const numWord = (n) => NUM_WORDS[n] || String(n);
 const listTargets = (t) => t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1];
+const listBackticked = (m) => m.slice(0, -1).map((x) => '`' + x + '`').join(', ') + ' and `' + m[m.length - 1] + '`';
+const listUse = (m) => m.slice(0, -1).map((x) => '`use ' + x + '`').join(', ') + ' and `use ' + m[m.length - 1] + '`';
 
 // The version llms-full.txt says it is a snapshot of, read from its own first line.
 const snapshotVersion = (() => {
@@ -323,6 +336,17 @@ const PAGES = [
     (f) => 'Targets: ' + listTargets(f.targets) + '.', 'the llms.txt target list'],
   ['index.html', /is (?:this|a [\d.]+ snapshot of the) whole reference as plain text\./,
     () => 'is a ' + snapshotVersion + ' snapshot of the whole reference as plain text.', 'the llms-full link text'],
+  // The standard modules, counted from lib/ rather than typed. palette landed and
+  // the three sentences that said six kept saying six.
+  ['for-ai.txt', /the \w+ standard modules a program splices in with `use`/,
+    (f) => 'the ' + numWord(f.module_count) + ' standard modules a program splices in with `use`', 'the for-ai.txt module count (intro)'],
+  ['for-ai.txt', /The \w+ that ship:/,
+    (f) => 'The ' + numWord(f.module_count) + ' that ship:', 'the for-ai.txt module count (list)'],
+  ['for-ai.txt', /`str` \(find, split, join, trim, case, pad, replace\)(?: and `palette` \([^)]*\))?\./,
+    () => '`str` (find, split, join, trim, case, pad, replace) and `palette` (the colours a scanned mesh already carries, turned into a part).',
+    'the for-ai.txt module list'],
+  ['for-ai.txt', /the \w+ standard modules \(`use [^)]*\)/,
+    (f) => 'the ' + numWord(f.module_count) + ' standard modules (' + listUse(f.modules) + ')', 'the for-ai.txt module count (names)'],
 ];
 
 let facts;
@@ -465,6 +489,9 @@ const MUST = [
   ['index.html', 'the five commands and the ' + numWord(facts.target_count) + ' targets.'],
   ['llms.txt', 'Targets: ' + listTargets(facts.targets) + '.'],
   ['index.html', 'a ' + snapshotVersion + ' snapshot of the whole reference'],
+  ['for-ai.txt', 'the ' + numWord(facts.module_count) + ' standard modules a program splices in with `use`'],
+  ['for-ai.txt', 'The ' + numWord(facts.module_count) + ' that ship:'],
+  ['for-ai.txt', listUse(facts.modules)],
 ];
 for (const [file, needle] of MUST) {
   // Whitespace is normalised on both sides: a generated sentence in for-ai.txt is

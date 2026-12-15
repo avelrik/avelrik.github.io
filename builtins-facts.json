@@ -51,6 +51,16 @@
     "android"
   ],
   "target_count": 7,
+  "modules": [
+    "film",
+    "model",
+    "nativefile",
+    "palette",
+    "shape",
+    "sky",
+    "str"
+  ],
+  "module_count": 7,
   "arity": {
     "abs": 1,
     "acos": 1,

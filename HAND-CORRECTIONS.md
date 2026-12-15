@@ -935,6 +935,10 @@ What changed on the pages, all of it stamped:
   counts and table were measured on, ahead of the installer this site serves) and index.html 1.3.7 (the
   snapshot the link names).
 
+- The standard modules are counted from `lib/*.avk` in the same facts file: 1.3.83 ships seven, and the
+  three sentences in for-ai.txt that said six now say seven and name `palette`, which is reachable through
+  `use palette` because the compiler resolves `use X` to `lib/X.avk`. A module added tomorrow appears in
+  those sentences without anyone remembering to say so.
 - The gap between the two releases is stated where a visitor meets it, on download.html and at the top
   of docs/builtins.html, in one generated sentence: "These docs describe 1.3.83. The installer this site
   serves is 1.3.54." The docs version comes from the measurement, the installer version from
