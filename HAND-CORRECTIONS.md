@@ -1091,3 +1091,47 @@ setup carries", and that sentence is stamped from site-version.txt, not from
 runner-version.txt. It is true today only because the two are the same number. The deploy
 that moves the runner has to move that sentence to read runner-version.txt in the same
 pass, or it will state a version the service is not.
+
+## Deploying 1.3.87 to avelrik-run is a host update, not a bundle swap
+
+Read tonight, without a token and without touching the service, by rebuilding the
+bundle locally from runner-vercel/svc2 and the 1.3.87 tree and running it under
+test.mjs on port 8788. Three findings, in the order they bite.
+
+**A swap is impossible.** api/index.js requires `{ handler }` from ./run.cjs, and the
+release tarball's runner/avelrik-runner-server.cjs exports `{version, compileToWasm,
+runAvelrik}` and no handler. Dropping that file in fails at require: every request
+answers 500.
+
+**A rebuild works in two parts and fails in the third.** make-compiler.sh on the 1.3.87
+tree builds compiler-core-1.3.87.js, 852,445 bytes, LIB_VERSION 1.3.87. Rebuilding
+worker.mjs and then run.mjs with esbuild gives 3,226,436 bytes that export handler, and
+that bundle answers /health with version 1.3.87 and runs `print(6*7)` to 42. But every
+program for the page target then fails to instantiate: "WebAssembly.instantiate():
+Import #74 module="env" function="triangle": function import requires a callable", and it
+fails for a program that never calls triangle, because the compiler emits the whole
+canvas surface as imports. The runner's wasm host has none of the eleven canvas
+operations 1.3.83 added - gui.mjs and raster.mjs carry canvas, fill, rect, circle, line
+and rect_outline, and there is no triangle, ellipse, arc, pixel, polygon, translate,
+rotate, scale, xform_push, xform_pop or gradient anywhere in svc2. /health's own draw
+probe goes red and the endpoint answers 500, which is the bundle failing its own
+self-check.
+
+So a 1.3.87 deploy without host work would take the playground from "eleven names are
+missing" to "nothing draws". The deploy is: extend the wasm host in the run API line's
+tree first, then rebuild and deploy. That is why the sentence on the site is the honest
+fix tonight rather than a stopgap for a deploy that was one command away.
+
+**Two traps for whoever builds it.** /health's version comes from version.txt, which
+build.sh writes out of the core's LIB_VERSION; a manual esbuild leaves it stale and the
+bundle then answers 1.3.34 while carrying a newer compiler, which is exactly the failure
+build.sh was written to prevent. And run.mjs imports the worker as text from
+worker-src.txt, so rebuilding run.cjs alone ships a new compiler inside an old worker:
+/health said 1.3.87 and `gradient` was still "unknown function" until worker.mjs was
+rebuilt and copied over worker-src.txt first.
+
+Also worth knowing before the token is spent: runner-vercel/svc2 in git is a
+1.3.34-generation tree (compiler.js requires compiler-core-1.3.34.js, version.txt says
+1.3.34) while production answers 1.3.54, and runner-versions.log stops at 1.3.37+svc1. So
+the deployed bundle has to be read from the Vercel API before anything is built from git,
+both as the rollback and to see how far production's HTTP layer has moved past this tree.
