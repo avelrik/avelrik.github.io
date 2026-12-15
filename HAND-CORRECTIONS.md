@@ -1039,3 +1039,55 @@ The two failures in those runs that are not about this change are the substitute
 fails because a 1.3.83 or 1.3.86 tree carries lib/models and the page quotes no current count, and the
 wasm check does not run because this machine has no wabt. Neither state exists in CI, where the artifact
 is 1.3.54.
+
+## The playground says which core it is running
+
+The built-ins reference is measured on 1.3.83 and the runner behind the playground is
+1.3.54, so eleven rows on docs/builtins.html offered names the runner rejects: triangle,
+ellipse, arc, pixel, polygon, translate, rotate, scale, xform_push, xform_pop and
+gradient. Every one of them answers "unknown function ... nothing in this program or in
+the modules it uses is called that" on the live core, and index.html says "These pages
+document its syntax and its built-in names", so the page that promised them was the page
+a visitor trusted. Nothing on either page said the runner was older than the table.
+
+Two generated sentences now say it, and both empty themselves the day the runner catches
+up:
+
+- docs/builtins.html, above the table: "The playground runs 1.3.54. The 11 rows below
+  marked Added in 1.3.83, all in the Canvas and browser section, are not there yet: a
+  program that uses one is told unknown function."
+- playground.html, under the lede: "This page runs 1.3.54. The built-ins reference
+  describes 1.3.83, and the 11 names it marks Added in 1.3.83 are not there yet, so a
+  program that uses one is told unknown function."
+
+The runner's version has its own source, runner-version.txt, because it is not the
+installer's version: a deploy moves the runner, a setup moves the installer, and neither
+moves the other. check-version.sh reads the number back off the runner's own /health, so
+the file cannot drift from the service: "runner check passed: the playground answers
+1.3.54, and runner-version.txt says 1.3.54", or a FAILED line naming both when they
+disagree, or exit 2 when /health cannot be reached.
+
+The count of rows comes from the page itself. gen-builtins.mjs writes "Added in <release>"
+into the description cell of every row it creates, so addedInRelease() reads those rows
+back rather than keeping a second list that would go stale; a new release moves the
+sentence with the table. check-claims.mjs allows a page to name the release the reference
+was measured on only when it carries one of those generated sentences, read at check time,
+so there is no per-release entry to remember.
+
+Proved today, four ways:
+
+- the sentences are written on both pages and gen-builtins --check passes over them;
+- a hand-edited sentence (1.3.83 changed to 1.3.84 on playground.html) fails the check and
+  names the page and the sentence it expected;
+- with runner-version.txt set to the measured release the paragraphs empty and hide on
+  both pages and --check still passes, which is the state the deploy will produce;
+- with runner-version.txt set to 1.3.87 while the service answers 1.3.54, check-version.sh
+  exits 1 with "runner check FAILED: the playground answers 1.3.54 and runner-version.txt
+  says 1.3.87, so the pages name a version the service is not", and a page that names
+  1.3.83 without carrying the sentence still fails check-claims.
+
+Left for the deploy pass: index.html says "That runner is on 1.3.54, the same release the
+setup carries", and that sentence is stamped from site-version.txt, not from
+runner-version.txt. It is true today only because the two are the same number. The deploy
+that moves the runner has to move that sentence to read runner-version.txt in the same
+pass, or it will state a version the service is not.

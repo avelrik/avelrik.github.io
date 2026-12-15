@@ -53,6 +53,25 @@ for (const page of pages) {
 // other page names an older release only through the per-version list below, so a
 // stale number on a page that is otherwise allowed still fails.
 const HISTORICAL = { "changelog.html": "every version it lists" };
+
+// The built-in reference is measured on a release the site may not be serving yet, and
+// the pages that carry it say so in generated sentences naming both versions: the
+// version-gap paragraph on download.html and docs/builtins.html, and the runner-gap
+// paragraph on docs/builtins.html and playground.html. A page that carries one of
+// those sentences may name the release it names, and no other page may. Both the
+// release and the sentences are read at check time, so this needs no entry per
+// release and cannot go stale: the day the reference moves, the sentence and this
+// allowance move with it.
+const factsRelease = (() => {
+  try { return JSON.parse(read("builtins-facts.json")).release; } catch { return null; }
+})();
+const saysFactsRelease = (page) => {
+  if (!factsRelease) return false;
+  const html = read(page);
+  return html.includes(`These docs describe ${factsRelease}`)
+    || html.includes(`The built-ins reference describes ${factsRelease}`)
+    || html.includes(`marked Added in ${factsRelease}`);
+};
 const ALLOWED = {
   "api.html": {
     "1.3.34": "the runner version, and the bundle whose language-side behaviour this page records: re-measured on it on 10 December 2026",
@@ -179,6 +198,7 @@ for (const page of pages) {
   if (HISTORICAL[page]) continue;
   for (const v of new Set(versionsOn(page))) {
     if (v === siteVersion || v === recordVersion || manifestVersions.has(v)) continue;
+    if (v === factsRelease && saysFactsRelease(page)) continue;
     if (ALLOWED[page] && ALLOWED[page][v]) continue;
     fail("version", page, `${v} is neither the site version (${siteVersion}) nor the release record (${recordVersion}) and is not a declared exception`);
   }

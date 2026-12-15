@@ -89,6 +89,38 @@ get() {
   esac
 }
 
+# ---- the version the playground runs
+#
+# The pages state it, and it is not the installer's version: a deploy moves the runner,
+# a setup moves the installer, and neither moves the other. runner-version.txt names it
+# and the runner's own /health is what proves it, so a page cannot say 1.3.54 while the
+# service answers 1.3.87, and a deploy that forgets the file fails here instead of
+# leaving a sentence on the site that is no longer true.
+runnerfail=0; runnerunrun=0
+runnerfile=$(tr -d '[:space:]' < runner-version.txt 2>/dev/null || true)
+if [ -z "$runnerfile" ]; then
+  echo "runner check NOT run: runner-version.txt is missing or empty"
+  runnerunrun=1
+else
+  grc=0
+  get 'https://avelrik-run.vercel.app/health' "$tmp/health.json" || grc=$?
+  if [ "$grc" != "0" ]; then
+    echo "runner check NOT run: /health did not answer ($grc), so the version the playground runs is unproven"
+    runnerunrun=1
+  else
+    live=$(sed -n 's/.*"version":"\([0-9][0-9.]*\)".*/\1/p' "$tmp/health.json" | head -1)
+    if [ -z "$live" ]; then
+      echo "runner check NOT run: /health carries no version field"
+      runnerunrun=1
+    elif [ "$live" = "$runnerfile" ]; then
+      echo "runner check passed: the playground answers $live, and runner-version.txt says $runnerfile"
+    else
+      echo "runner check FAILED: the playground answers $live and runner-version.txt says $runnerfile, so the pages name a version the service is not"
+      runnerfail=1
+    fi
+  fi
+fi
+
 # ---- the tree the source checks read
 #
 # Given a tree with AVELRIK_TREE, that is the one used. With none, this fetches the
@@ -556,11 +588,13 @@ echo "byte check passed for $v: the setup, the app and the source archive match 
 # Every failure is decided before any "could not run": a failed check that exits 2
 # is a failure a caller can read as inconclusive and wave through.
 if [ "${countfail:-0}" = "1" ]; then exit 1; fi
+if [ "${runnerfail:-0}" = "1" ]; then exit 1; fi
 if [ "${shelffail:-0}" = "1" ]; then exit 1; fi
 if [ "${wasmfail:-0}" = "1" ]; then exit 1; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
 if [ "${exfail:-0}" = "1" ]; then exit 1; fi
 if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
+if [ "${runnerunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${wasmunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${docunrun:-0}" = "1" ]; then exit 2; fi

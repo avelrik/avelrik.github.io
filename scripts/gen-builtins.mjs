@@ -229,6 +229,22 @@ function regenTables(html, f) {
 
 // The numbers a page states, read out of the page's own table: one row per name per
 // target. This is what the check compares, not a sentence.
+// The rows a page itself marks as added in a release. The table generator writes
+// "Added in <release>" into the description cell of every row it had to create, so
+// the page is the list of names a newer compiler has and this one did not; nothing
+// here keeps a second copy of it. Returns [{section, name}] in page order.
+function addedInRelease(html, release) {
+  const out = [];
+  let section = '';
+  const re = /<h2>([^<]+)<\/h2>|<tr><td class="sig">([a-z_][a-z0-9_]*)\([^)]*\)<\/td><td>Added in ([0-9.]+)/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    if (m[1]) { section = m[1].trim(); continue; }
+    if (m[3] === release) out.push({ section, name: m[2] });
+  }
+  return out;
+}
+
 function pageTables(html) {
   const re = /<table><thead><tr><th>Signature<\/th><th>What it does<\/th><\/tr><\/thead><tbody>([\s\S]*?)<\/tbody><\/table>/g;
   const tables = [...html.matchAll(re)];
@@ -471,6 +487,52 @@ for (const file of GAP_FILES) {
   }
   fs.writeFileSync(p, after);
   console.log('  ' + file + ': the version-gap sentence -> ' + gapHTML.replace(/<[^>]+>/g, ''));
+}
+
+// 3b. The gap between what these docs describe and what the playground runs.
+// That is a different fact from the installer's version, and it moves separately:
+// a deploy can put a newer core behind the playground while the setup stays where
+// it is, and the other way round. So the runner's version has its own source,
+// runner-version.txt, which check-version.sh reads back off the runner's own
+// /health rather than trusting this file. The sentence names the rows the page
+// itself marks as added in the measured release, so it keeps no list of its own,
+// and it empties itself the day the runner catches up.
+const runnerVersion = fs.readFileSync(path.join(root, 'runner-version.txt'), 'utf8').trim();
+const RUNNER_GAP_RE = /<p class="note runner-gap"(?: hidden)?>[^<]*<\/p>/;
+const addedRows = addedInRelease(fs.readFileSync(builtinsPage, 'utf8'), facts.release);
+const addedSections = [...new Set(addedRows.map((r) => r.section))];
+const sectionPhrase = addedSections.length === 0 ? ''
+  : addedSections.length === 1 ? ', all in the ' + addedSections[0] + ' section,'
+  : ', across the ' + addedSections.join(', ') + ' sections,';
+const runnerGap = {
+  'docs/builtins.html': runnerVersion === facts.release
+    ? '<p class="note runner-gap" hidden></p>'
+    : '<p class="note runner-gap">The playground runs ' + runnerVersion + '. The ' + addedRows.length
+      + ' rows below marked Added in ' + facts.release + sectionPhrase
+      + ' are not there yet: a program that uses one is told unknown function.</p>',
+  'playground.html': runnerVersion === facts.release
+    ? '<p class="note runner-gap" hidden></p>'
+    : '<p class="note runner-gap">This page runs ' + runnerVersion + '. The built-ins reference describes '
+      + facts.release + ', and the ' + addedRows.length + ' names it marks Added in ' + facts.release
+      + ' are not there yet, so a program that uses one is told unknown function.</p>',
+};
+for (const file of Object.keys(runnerGap)) {
+  const p = path.join(root, file);
+  const before = fs.readFileSync(p, 'utf8');
+  if (!RUNNER_GAP_RE.test(before)) {
+    console.error('gen-builtins: ' + file + ' has no runner-gap paragraph to fill');
+    bad++;
+    continue;
+  }
+  const after = before.replace(RUNNER_GAP_RE, runnerGap[file]);
+  if (after === before) continue;
+  if (checkOnly) {
+    console.error('gen-builtins: ' + file + ' does not carry the runner-gap sentence (' + runnerGap[file].replace(/<[^>]+>/g, '') + ')');
+    bad++;
+    continue;
+  }
+  fs.writeFileSync(p, after);
+  console.log('  ' + file + ': the runner-gap sentence -> ' + runnerGap[file].replace(/<[^>]+>/g, ''));
 }
 
 // 4. the numbers must be on the pages when this finishes: a regex that stopped
