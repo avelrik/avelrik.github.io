@@ -90,6 +90,16 @@
         if (!r.ok) { throw new Error("the runner answered " + r.status); }
         return r.blob();
       })
+      // A 200 is not proof of a file: check it is a zip (an APK is one) before
+      // offering it under a .apk name, so an error page is never saved as one.
+      .then(function (blob) {
+        return blob.slice(0, 4).arrayBuffer().then(function (head) {
+          var h = new Uint8Array(head);
+          var zip = h.length === 4 && h[0] === 0x50 && h[1] === 0x4b && h[2] === 0x03 && h[3] === 0x04;
+          if (!blob.size || !zip) { throw new Error("not-an-apk:" + blob.size); }
+          return blob;
+        });
+      })
       .then(function (blob) {
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
@@ -102,7 +112,11 @@
         say(blob.size + " bytes, saving now");
         return fetch(RUNNER + "/download/apk?done=1&v=" + v).catch(function () {});
       })
-      .catch(function () {
+      .catch(function (e) {
+        if (e && /^not-an-apk:/.test(e.message || "")) {
+          say("the runner did not send an APK, so nothing was saved");
+          return;
+        }
         say("the runner did not answer, so the link is doing the download instead");
         window.location.href = link.href;
       })

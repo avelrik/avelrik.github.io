@@ -61,7 +61,7 @@
 </div>
 <p class="build-needs" data-needs="js" hidden>One JavaScript file. Run it with <code>node program.js</code> and it prints to stdout; put it in a page with a script tag and the canvas, window and keyboard built-ins work too.</p>
 <p class="build-needs" data-needs="c" hidden>One C file. Compile it with <code>gcc program.c -lm -o program</code>, then run <code>./program</code>. This is the same C the native target compiles.</p>
-<p class="build-needs" data-needs="png" hidden>One PNG, the frame the program drew. This runs the program on the runner and hands you the picture it produced, at the size it drew it. A file the program writes itself, such as <code>render_ref(k, "human.png", 512)</code>, stays on the runner: the runner reports its name, its size and its kind, and this page cannot hand you its bytes.</p>
+<p class="build-needs" data-needs="png" hidden>One PNG, the frame the program drew. This runs the program on the runner and hands you the picture it produced, at the size it drew it. A file the program writes itself, such as <code>render_ref(k, "human.png", 512)</code>, stays on the runner: the runner reports its name, its size and its kind, and this page cannot hand you its bytes. A program that draws no frame has nothing to hand back, and the page says so instead of offering you a file.</p>
 <p class="build-needs" data-needs="wasm" hidden>WebAssembly text, not a binary. It needs an assembler and a host, which earlier archives carried as <code>runtime/wat2wasm.js</code> and <code>runtime/wasm_host.js</code>. Earlier archives are served at their own URLs and no page links them, and the setup is the way in, so those two scripts are no longer published here.</p>
 </div>
 <h2>The same source, the same bytes</h2>
@@ -117,27 +117,7 @@ while i < len(parts) {
     });
   }
 
-  function showPicture(d) {
-    var bin = atob(d.image);
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
-    var blob = new Blob([bytes], { type: "image/png" });
-    var file = baseName() + ".png";
-    lastUrl = URL.createObjectURL(blob);
-    link.href = lastUrl;
-    link.download = file;
-    shot.src = lastUrl;
-    media.hidden = false;
-    fileEl.textContent = file;
-    sizeEl.textContent = blob.size + " bytes";
-    card.hidden = false;
-    hashEl.textContent = "computing it in your browser";
-    sha256hex(blob).then(function (h) {
-      hashEl.textContent = h;
-    }).catch(function () {
-      hashEl.textContent = "this browser would not compute one; the bytes above are what you downloaded";
-    });
-    if (d.stdout) { outBox.hidden = false; outBox.textContent = d.stdout; } else { outBox.hidden = true; outBox.textContent = ""; }
+  function showFiles(d) {
     if (d.files && d.files.length) {
       filesEl.hidden = false;
       filesEl.textContent = "";
@@ -166,6 +146,47 @@ while i < len(parts) {
       filesEl.hidden = true;
       filesEl.textContent = "";
     }
+  }
+
+  // The runner answers a run with image: null when the program drew no frame
+  // (it may still have printed). /api documents that. atob(null) is not a PNG:
+  // it decodes to three bytes, so an unguarded page hands out a corrupt file
+  // called .png and says nothing. There is no frame to give, so give none.
+  function showPicture(d) {
+    if (d.stdout) { outBox.hidden = false; outBox.textContent = d.stdout; } else { outBox.hidden = true; outBox.textContent = ""; }
+    showFiles(d);
+    if (!d.image) {
+      card.hidden = true;
+      media.hidden = true;
+      shot.removeAttribute("src");
+      fileEl.textContent = "";
+      sizeEl.textContent = "";
+      hashEl.textContent = "";
+      if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+      link.removeAttribute("href");
+      link.removeAttribute("download");
+      say("ran" + (typeof d.total_ms === "number" ? " in " + d.total_ms + " ms" : "") + "; the program drew no frame, so there is no picture to download", "");
+      return;
+    }
+    var bin = atob(d.image);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    var blob = new Blob([bytes], { type: "image/png" });
+    var file = baseName() + ".png";
+    lastUrl = URL.createObjectURL(blob);
+    link.href = lastUrl;
+    link.download = file;
+    shot.src = lastUrl;
+    media.hidden = false;
+    fileEl.textContent = file;
+    sizeEl.textContent = blob.size + " bytes";
+    card.hidden = false;
+    hashEl.textContent = "computing it in your browser";
+    sha256hex(blob).then(function (h) {
+      hashEl.textContent = h;
+    }).catch(function () {
+      hashEl.textContent = "this browser would not compute one; the bytes above are what you downloaded";
+    });
     say("drew " + (d.width || "?") + " by " + (d.height || "?") + " in " + (typeof d.total_ms === "number" ? d.total_ms + " ms" : "one pass"), "");
   }
 
@@ -322,6 +343,12 @@ while i < len(parts) {
         return;
       }
       if (t === "png") { showPicture(d); return; }
+      if (typeof d.output !== "string") {
+        say("the runner sent no file", "bad");
+        errBox.hidden = false;
+        errBox.textContent = "The runner answered ok but sent no file for " + t + ". Nothing was saved.";
+        return;
+      }
       var blob = new Blob([d.output], { type: "text/plain;charset=utf-8" });
       var file = baseName() + "." + (EXT[t] || "txt");
       lastUrl = URL.createObjectURL(blob);
