@@ -1,0 +1,93 @@
+--- a/.github/workflows/windows-setup.yml	2026-12-15 07:29:37.508308266 +0200
++++ b/.github/workflows/windows-setup.yml	2026-12-15 16:38:26.110626843 +0200
+@@ -138,18 +138,28 @@
+           # repository secret: the bytes come from the same commit as the rest of this
+           # run, no public URL is involved, and a missing key fails the run instead of
+           # building something that is not the release.
++          #
++          # The name is pinned here on purpose. A run that decrypts whatever copy happens
++          # to be committed would build a setup whose name says one release and whose
++          # compiler is another; this fails instead, and says which of the two inputs is
++          # missing.
++          enc=.github/private/avelrik-1.3.87.tar.gz.enc
++          if [ ! -f "$enc" ]; then
++            echo "no encrypted copy at $enc: the 1.3.87 archive has not been staged in this repo yet, so nothing can be assembled"
++            exit 1
++          fi
+           if [ -z "${AVELRIK_ARCHIVE_KEY:-}" ]; then
+             echo "AVELRIK_ARCHIVE_KEY is not set, so the archive cannot be decrypted and nothing can be assembled"
+             exit 1
+           fi
+           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+-            -in .github/private/avelrik-1.3.64.tar.gz.enc -out app.tar.gz \
++            -in "$enc" -out app.tar.gz \
+             -pass env:AVELRIK_ARCHIVE_KEY
+           got=$(sha256sum app.tar.gz | cut -d' ' -f1)
+-          want=01320191a46080f2f74cd7858ba6046709fc29cf1f4ca7a7200122b7727833dc
++          want=b90eae4e68cef99affae6bc3167a9ad5f2197e0f61cd14326560a29416b62678
+           echo "app.tar.gz $(stat -c %s app.tar.gz) bytes, sha256 $got"
+           if [ "$got" != "$want" ]; then
+-            echo "the decrypted archive is not the 1.3.64 archive: $got"
++            echo "the decrypted archive is not the 1.3.87 archive: $got"
+             exit 1
+           fi
+ 
+@@ -205,14 +215,14 @@
+           # built beside the payload rather than from inside windows/.
+           Copy-Item windows\setup.nsi setup.nsi
+           & $mk -V2 setup.nsi
+-          if (-not (Test-Path 'AvelrikSetup-1.3.64-toolchain.exe')) { throw "no setup was produced" }
+-          $s = Get-Item 'AvelrikSetup-1.3.64-toolchain.exe'
++          if (-not (Test-Path 'AvelrikSetup-1.3.87-toolchain.exe')) { throw "no setup was produced" }
++          $s = Get-Item 'AvelrikSetup-1.3.87-toolchain.exe'
+           Write-Host "setup: $($s.Name) $($s.Length) bytes, sha256 $((Get-FileHash $s.Name -Algorithm SHA256).Hash.ToLower())"
+ 
+       - name: install silently
+         shell: pwsh
+         run: |
+-          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.64-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
++          $p = Start-Process -FilePath '.\AvelrikSetup-1.3.87-toolchain.exe' -ArgumentList '/S' -Wait -PassThru
+           Write-Host "installer exit code: $($p.ExitCode)"
+           if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+ 
+@@ -291,5 +301,5 @@
+           path: |
+             hello.exe
+             starcatch.exe
+-            AvelrikSetup-1.3.64-toolchain.exe
++            AvelrikSetup-1.3.87-toolchain.exe
+           if-no-files-found: warn
+--- a/.github/workflows/runner-build.yml	2026-12-15 07:29:37.508308266 +0200
++++ b/.github/workflows/runner-build.yml	2026-12-15 16:38:26.110626843 +0200
+@@ -45,9 +45,18 @@
+           set -euo pipefail
+           if [ -z "${AVELRIK_ARCHIVE_KEY:-}" ]; then echo "no archive key"; exit 1; fi
+           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+-            -in .github/private/avelrik-1.3.71.tar.gz.enc -out app.tar.gz \
++            -in .github/private/avelrik-1.3.87.tar.gz.enc -out app.tar.gz \
+             -pass env:AVELRIK_ARCHIVE_KEY
+-          sha256sum app.tar.gz
++          # the same pin the Windows workflow carries: this builds artifacts a person
++          # downloads, so the tree it builds from has to be the release and not whatever
++          # copy happens to be committed
++          got=$(sha256sum app.tar.gz | cut -d' ' -f1)
++          want=b90eae4e68cef99affae6bc3167a9ad5f2197e0f61cd14326560a29416b62678
++          echo "app.tar.gz $(stat -c %s app.tar.gz) bytes, sha256 $got"
++          if [ "$got" != "$want" ]; then
++            echo "the decrypted archive is not the 1.3.87 archive: $got"
++            exit 1
++          fi
+           mkdir -p src && tar -xzf app.tar.gz -C src --strip-components=1
+           ls src | head
+ 
+--- a/windows/setup.nsi	2026-12-15 07:29:37.800373581 +0200
++++ b/windows/setup.nsi	2026-12-15 16:38:26.110626843 +0200
+@@ -13,7 +13,7 @@
+ !include "WinMessages.nsh"
+ 
+ !define APPNAME "Avelrik"
+-!define VERSION "1.3.64"
++!define VERSION "1.3.87"
+ !define PUBLISHER "Avelrik"
+ !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Avelrik"
+ 

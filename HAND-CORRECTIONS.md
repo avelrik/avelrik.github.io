@@ -953,3 +953,47 @@ present now, hidden when site-version.txt is set to the measured release (exit 0
 both pages), and failing the check when the version inside it is hand-edited. check-claims PASS over 34 pages, stamp-pages
 --check PASS over 38, check-dup-keys PASS. The served pages were read after the push, not the working
 copy.
+
+## The 1.3.87 pin, prepared and not yet landed
+
+The Windows line is still pinned to the 1.3.64 archive, and 1.3.87 exists and is verified. Moving the
+pin is repository work, so it was written out rather than described: `scripts/pending-workflow-1.3.87.patch`
+carries three files and nothing else.
+
+- `.github/workflows/windows-setup.yml`: the encrypted copy it decrypts is named once as `enc` and checked
+  for existence before the key is looked at, so a run says which of the two inputs is missing instead of
+  failing inside openssl; the pin moves from `avelrik-1.3.64.tar.gz.enc` to `avelrik-1.3.87.tar.gz.enc`,
+  and the asserted archive sha256 from `01320191...33dc` to `b90eae4e...2678`, the hash 1.3.87 was cut
+  and verified at; and the three references to `AvelrikSetup-1.3.64-toolchain.exe`, plus the artifact path,
+  become 1.3.87, because the setup's name comes from `windows/setup.nsi` and would otherwise disagree with
+  the file the run looks for.
+- `.github/workflows/runner-build.yml`: it decrypted `.github/private/avelrik-1.3.71.tar.gz.enc`, and no
+  such file was ever committed, so every dispatch of it failed at its first step. It now names the 1.3.87
+  copy and asserts the same hash before unpacking, because what it builds is an artifact a person
+  downloads.
+- `windows/setup.nsi`: `!define VERSION "1.3.87"`.
+
+Why it is a patch and not a commit: the push credential is a fine-grained token without the workflow
+permission, so GitHub refuses any push that touches `.github/workflows`, and the pin is worthless without
+those two files. The patch is the change; applying it needs a credential that may write workflows.
+
+What it does not do: it does not stage the archive. The copy the workflow reads is
+`.github/private/avelrik-1.3.87.tar.gz.enc`, and producing it needs the archive key, because the run
+decrypts it with the repository secret `AVELRIK_ARCHIVE_KEY` and a copy made with any other key fails the
+hash assert. The one command, run where the 1.3.87 tarball and the key are:
+
+    openssl enc -aes-256-cbc -pbkdf2 -iter 200000 \
+      -in avelrik-1.3.87.tar.gz -out .github/private/avelrik-1.3.87.tar.gz.enc \
+      -pass env:AVELRIK_ARCHIVE_KEY
+
+then `git apply scripts/pending-workflow-1.3.87.patch`, commit both, push, and dispatch windows-setup.
+The key step is the first line and nothing else.
+
+Proved without the key: `git apply --check` is clean on the patch, and both guards were run against a
+scratch tree and both exited 1 with their own message, first with no encrypted copy present and then with
+a copy present and no key in the environment. The workflow's first hard dependency was re-fetched and
+hashed today: the pinned winlibs zip still serves 276,414,382 bytes at sha256 `3c693050...b6a1`, and
+`windows/make-toolchain.sh` turns it into a tree with gcc 16.2.0, 3,032 files, 194 MB. The header cut
+could not be reproduced here: `cut-headers.sh` runs the tree's own `x86_64-w64-mingw32-gcc.exe -M`, a
+Windows binary, and this machine has no wine, so the 186 headers, 1297 files, 137,117,445 bytes and the
+path-free digest remain runner-only assertions.
