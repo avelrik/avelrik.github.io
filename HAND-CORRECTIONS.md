@@ -997,3 +997,45 @@ hashed today: the pinned winlibs zip still serves 276,414,382 bytes at sha256 `3
 could not be reproduced here: `cut-headers.sh` runs the tree's own `x86_64-w64-mingw32-gcc.exe -M`, a
 Windows binary, and this machine has no wine, so the 186 headers, 1297 files, 137,117,445 bytes and the
 path-free digest remain runner-only assertions.
+
+## The count guard learns the one state the site is actually in
+
+check-version.sh failed on three pushes in a row, 984707c, 263d4c2 and 3984611, and the log of run
+49565474560 says why in one line: "built-in count check FAILED for 1.3.54: builtins-facts.json does
+not match ... src/compiler.js, so the pages' count is of an unknown compiler", with 144 names against
+133, 152 rows against 141, canvas 36 against 25 and reserved 404 against 387. Those are the 1.3.83
+numbers compared with the 1.3.54 compiler inside the artifact the site serves. The guard was written
+when the two could not differ, and the site has been in that state since the docs moved to 1.3.83 and
+the installer stayed at 1.3.54. Locally it never showed, because without a tree the same check reports
+"for the pages only" and exits 2, and CI is the only place that decrypts the artifact.
+
+The count check now asks a second question before it fails. If builtins-facts.json names a release
+newer than the one site-version.txt serves, and download.html and docs/builtins.html both carry the gap
+sentence naming those two versions, the check passes and says so out loud: the pages document 1.3.83,
+the site serves 1.3.54, both pages say so, and the facts were not compared with the 1.3.54 compiler
+because the artifact is not the compiler they describe. It is not muted:
+
+- gen-builtins --check still runs every time and still fails when a page disagrees with the facts, and
+  it is what proves the gap paragraph exists at all.
+- the check reads the sentence back off the two pages itself, so a facts file newer than the artifact
+  with no sentence fails, and names the file that is missing it.
+- a facts file older than the artifact is a stale page and falls through to the old failure unchanged.
+- a facts file whose release matches the artifact but whose counts do not still fails as before.
+
+Proved in four states, all today:
+
+- pass, the state main is in: AVELRIK_TREE at the 1.3.86 tree so the facts cannot match it, facts
+  1.3.83, served 1.3.54. Printed "built-in count check passed for 1.3.54: the pages document 1.3.83
+  and this site serves the 1.3.54 installer, both pages say so in the gap sentence...".
+- control, sentence removed from download.html: exit 1, with the page check failing and with "the gap
+  sentence is not on: download.html" plus the sentence it expected. Restored afterwards.
+- the old pass path still works: AVELRIK_TREE at the 1.3.83 tree prints "those facts match
+  .../src/compiler.js".
+- the comparison itself, four pairs: served 1.3.54 with facts 1.3.83 is newer; served 1.3.87 with facts
+  1.3.83 is not; equal versions are not. The older-facts failure cannot be reached end to end today,
+  because no served version above 1.3.83 exists, so it is proved by the comparison rather than by a run.
+
+The two failures in those runs that are not about this change are the substituted tree: the model count
+fails because a 1.3.83 or 1.3.86 tree carries lib/models and the page quotes no current count, and the
+wasm check does not run because this machine has no wabt. Neither state exists in CI, where the artifact
+is 1.3.54.

@@ -6,6 +6,22 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
 1. **The archive first.** The language line cuts `avelrik-<version>.tar.gz` and reports
    its byte count and sha256. Nothing below starts until that hash exists, because every
    line item names it.
+
+   The archive is never served and never committed in the clear. The copy this repo builds
+   from is encrypted at `.github/private/avelrik-<version>.tar.gz.enc`, made with the key
+   the repository secret `AVELRIK_ARCHIVE_KEY` holds:
+
+       openssl enc -aes-256-cbc -pbkdf2 -iter 200000 \
+         -in avelrik-<version>.tar.gz \
+         -out .github/private/avelrik-<version>.tar.gz.enc \
+         -pass env:AVELRIK_ARCHIVE_KEY
+
+   Then commit the encrypted copy and pin its name and the archive's sha256 in
+   `.github/workflows/windows-setup.yml`. The workflow asserts that hash, so a copy made
+   with a different key fails the run instead of building something that is not the
+   release. Those two workflow files are the one part of a release the site push token
+   cannot move: they need a credential that may write workflows, which is why the pin is
+   prepared as a patch in `scripts/` rather than edited in place.
 2. **The setup from that archive.** Build it with `scripts/windows-setup.nsi` on NSIS
    3.08-3+deb12u1 (the recipe at the top of that file unpacks the tool with no root), from
    the archive's own tree plus `node.exe` and `avelrik.cmd`. The setup's name carries the
