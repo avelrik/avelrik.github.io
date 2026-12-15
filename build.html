@@ -159,12 +159,6 @@ while i < len(parts) {
       card.hidden = true;
       media.hidden = true;
       shot.removeAttribute("src");
-      fileEl.textContent = "";
-      sizeEl.textContent = "";
-      hashEl.textContent = "";
-      if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
-      link.removeAttribute("href");
-      link.removeAttribute("download");
       say("ran" + (typeof d.total_ms === "number" ? " in " + d.total_ms + " ms" : "") + "; the program drew no frame, so there is no picture to download", "");
       return;
     }
@@ -236,6 +230,13 @@ while i < len(parts) {
     errBox.hidden = true;
     errBox.textContent = "";
     if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+    // Nothing from the previous build stays attached: a failed build must not
+    // leave an href, a name or a size on the card that is now hidden.
+    link.removeAttribute("href");
+    link.removeAttribute("download");
+    fileEl.textContent = "";
+    sizeEl.textContent = "";
+    hashEl.textContent = "";
   }
 
   function elapsed(t0) { return Math.max(1, Math.round((Date.now() - t0) / 1000)); }
