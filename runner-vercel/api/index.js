@@ -8,6 +8,14 @@ process.env.AVELRIK_RUN_MS = process.env.AVELRIK_RUN_MS || "30000";
 // stops being useful, not where a rumoured 4.5 MB ceiling used to sit
 process.env.AVELRIK_IMAGE_BYTES = process.env.AVELRIK_IMAGE_BYTES || String(8 * 1024 * 1024);
 
+// The bundle installs a browser Buffer shim on the global as it loads
+// (`global.Buffer = __Buffer`, an object with from and alloc and no concat), so
+// the host's own Buffer is kept here, before the require, and used below. The
+// shim is for the page runtime; the glue that reads a request body and writes a
+// response needs the real one. Found on 15 December 2026 by running the 1.3.86
+// bundle under test.mjs: without this, every request answered
+// "threw: TypeError: Buffer.concat is not a function".
+const NodeBuffer = Buffer;
 const { handler } = require("./run.cjs");
 
 async function sendStreamed(res, payload, onComplete) {
@@ -33,7 +41,7 @@ async function sendStreamed(res, payload, onComplete) {
 module.exports = async function (req, res) {
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  const body = Buffer.concat(chunks).toString("utf8");
+  const body = NodeBuffer.concat(chunks).toString("utf8");
   const event = {
     httpMethod: req.method,
     path: String(req.url || "/").split("?")[0],
@@ -47,7 +55,7 @@ module.exports = async function (req, res) {
   for (const [k, v] of Object.entries(out.headers || {})) {
     try { res.setHeader(k, v); } catch (e) { /* a header the host owns */ }
   }
-  const payload = out.isBase64Encoded ? Buffer.from(out.body || "", "base64") : out.body || "";
+  const payload = out.isBase64Encoded ? NodeBuffer.from(out.body || "", "base64") : out.body || "";
   if (out.streamBody) return sendStreamed(res, payload, out.onComplete);
   const settled = new Promise((resolve) => {
     res.on("finish", resolve);

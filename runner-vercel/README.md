@@ -70,6 +70,27 @@ The bytes here are those bytes, decoded. Nothing was retyped.
     curl -s localhost:8788/health       # expect the new version string
     vercel deploy --prod --yes
 
+**That procedure does not work with a tarball bundle as it stands, and it fails twice.** Found on
+15 December 2026 by running the 1.3.86 bundle through `test.mjs` before deploying it:
+
+1. Every request answers `threw: TypeError: Buffer.concat is not a function`. The bundle installs a
+   browser Buffer shim on the global as it loads (`global.Buffer = __Buffer`, an object with `from`
+   and `alloc` and no `concat`), so the glue that reads a request body breaks. `api/index.js` now
+   keeps the host's own `Buffer` before the require and uses that; without it the deploy answers 500
+   to everything.
+2. With that fixed, every request answers `threw: TypeError: handler is not a function`. The release
+   tree's `runner/avelrik-runner-server.cjs` and `runner/avelrik-runner.mjs` both export exactly
+   `{ version, compileToWasm, runAvelrik }`. Neither has a `handler`, and `api/index.js` does
+   `require("./run.cjs").handler`. The tarball carries the compiler core; the HTTP layer that answers
+   `/run`, `/save`, `/health`, the limits, the store and the kill switch lives only in the deployed
+   `api/run.cjs`, which is what SERVICE-CONTRACT.md means when it says the route layer has no source
+   in the release tree.
+
+So moving the service to a new release is not a copy: the deployed `api/run.cjs` has to be read
+first (through the Vercel API, `GET /v6/deployments/<id>/files`, as was done for the 10 December
+recovery) to see whether its core can be swapped in place or the service has to be rebuilt around
+the new core. Do that before trusting the four lines above.
+
 Then check the served page, not the local server: `/health` version, the compile
 error's program name and line, the runtime error's name and line, and that
 `/users`, `/stats`, `/errors`, `/save` and `/download/setup` still answer.
