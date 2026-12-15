@@ -15,6 +15,16 @@
 //   node scripts/gen-builtins.mjs --check                      change nothing, compare every page with the facts, exit 1 on any disagreement
 //   node scripts/gen-builtins.mjs --verify-source <dir>        change nothing, exit 1 if the facts disagree with that artifact
 //
+// The accepted target list is read from the same tree, from the message the
+// compiler prints when a target is refused, so a page cannot say "five targets"
+// after a sixth one exists.
+//
+// llms-full.txt is NOT stamped. It is a snapshot of an earlier release and its
+// numbers belong to that release; restamping them with this release's counts would
+// make a document that says "snapshot of 1.3.7" describe a release it is not.
+// index.html's link text now names it as the snapshot it is, read from the file's
+// own first line.
+//
 // What it measures, from <dir>:
 //   - src/compiler.js: the switch that types a call (every case label is a
 //     built-in on every target, except 'match', which is the match expression and
@@ -130,6 +140,12 @@ function measure(dir) {
     throw new Error('reserved-names.txt says ' + res.keywords + ' keywords and ' + res.builtins + ' built-ins, the compiler says ' + p.keywords.length + ' and ' + all.size);
   }
 
+  const binSrc = fs.readFileSync(path.join(dir, 'bin', 'avelrik.js'), 'utf8');
+  const tm = binSrc.match(/target must be ([a-z]+(?:, [a-z]+)* or [a-z]+)/);
+  if (!tm) throw new Error('cannot find the accepted target list in bin/avelrik.js');
+  const targets = tm[1].split(/, | or /).filter(Boolean);
+  if (targets.length < 2) throw new Error('the target list parsed as ' + JSON.stringify(targets));
+
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   return {
     source: 'avelrik-' + pkg.version + ' src/compiler.js',
@@ -146,6 +162,8 @@ function measure(dir) {
     ai: per.ai,
     shared,
     keywords: p.keywords,
+    targets,
+    target_count: targets.length,
     arity: Object.fromEntries(p.builtins),
     sections: { core, canvas: tables.WEB, window: tables.GUI_ONLY, files: [...tables.DOWNLOAD, ...tables.NATIVE_FS], media: tables.MEDIA, ai: tables.AI },
     reserved: res,
@@ -223,16 +241,40 @@ const fmtTargets = (f) =>
   'Per target: ' + f.core + ' in the core, on every target, +' + f.canvas + ' for the browser canvas, +' + f.window +
   ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls.';
 
+// The one paragraph in for-ai.txt that carries these counts is hard-wrapped at 95
+// columns like the rest of the file, so the generated sentence is wrapped here
+// rather than left as one long line.
+const wrap = (text, width) => {
+  const out = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    if (!line) { line = w; continue; }
+    if ((line + ' ' + w).length <= width) line += ' ' + w;
+    else { out.push(line); line = w; }
+  }
+  if (line) out.push(line);
+  return out.join('\n');
+};
+
+const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const numWord = (n) => NUM_WORDS[n] || String(n);
+const listTargets = (t) => t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1];
+
+// The version llms-full.txt says it is a snapshot of, read from its own first line.
+const snapshotVersion = (() => {
+  try {
+    const m = fs.readFileSync(path.join(root, 'llms-full.txt'), 'utf8').match(/snapshot of Avelrik (\d+\.\d+\.\d+)/);
+    if (m) return m[1];
+  } catch (e) {}
+  console.error('gen-builtins: llms-full.txt does not say which release it is a snapshot of');
+  process.exit(2);
+})();
+
 // [file, pattern, replacement built from the facts, what it is]
 const PAGES = [
   ['index.html', /(\d+) built-in names, with signatures/,
     (f) => f.names + ' built-in names, with signatures', 'the home page count'],
   ['llms.txt', /all \d+ built-in names/, (f) => 'all ' + f.names + ' built-in names', 'the llms.txt count'],
-  ['llms-full.txt', /\d+ built-in names, \d+ rows/,
-    (f) => f.names + ' built-in names, ' + f.rows + ' rows', 'the llms-full count'],
-  ['llms-full.txt',
-    /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
-    fmtTargets, 'the llms-full per-target breakdown'],
   ['docs/builtins.html',
     /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
     fmtTargets, 'the builtins per-target breakdown'],
@@ -256,6 +298,31 @@ const PAGES = [
     'the table\'s provenance'],
   ['for-ai.txt', /## The \d+ keywords/, (f) => '## The ' + f.keywords.length + ' keywords', 'the for-ai.txt keyword count'],
   ['for-ai.html', /the \d+ keywords/, (f) => 'the ' + f.keywords.length + ' keywords', 'the for-ai.html keyword count'],
+  // The list itself, not only the number above it: the heading said 27 while the
+  // line under it held 25 words, because private and use were never added.
+  ['for-ai.txt', /^`[a-z]+(?: [a-z]+)*`$/m,
+    (f) => '`' + f.keywords.join(' ') + '`', 'the for-ai.txt keyword list'],
+  ['for-ai.txt', /\*\*6\. The name space is crowded\.\*\*[\s\S]*?`horse_w`, not `W`\./,
+    (f) => wrap('**6. The name space is crowded.** ' + f.reserved.keywords + ' keywords, ' + f.reserved.builtins +
+      ' built-ins and ' + f.reserved.library + ' library functions, ' + f.reserved.entries +
+      ' in total. A keyword cannot be defined at all; a built-in can be, and the definition shadows it for the whole program.' +
+      ' `W`, `H`, `px` and `zb` are library globals from `use model`. Before naming anything, prefer a name with a part in it:' +
+      ' `horse_w`, not `W`.', 95),
+    'the for-ai.txt name-space paragraph'],
+  // Five commands is right (run, build, test, check, pack). Five targets was right
+  // until web, windows and android existed; the count now comes from the compiler.
+  ['docs/cli.html', /The five Avelrik commands and the \w+ targets/g,
+    (f) => 'The five Avelrik commands and the ' + numWord(f.target_count) + ' targets', 'the cli.html descriptions'],
+  ['docs/cli.html', /Five commands and \w+ targets\./,
+    (f) => 'Five commands and ' + numWord(f.target_count) + ' targets.', 'the cli.html lede'],
+  ['index.html', /the five commands and the \w+ targets\./,
+    (f) => 'the five commands and the ' + numWord(f.target_count) + ' targets.', 'the home page target count'],
+  ['llms.txt', /the five commands, the \w+ targets, and the flags/,
+    (f) => 'the five commands, the ' + numWord(f.target_count) + ' targets, and the flags', 'the llms.txt target count'],
+  ['llms.txt', /Targets: [a-z]+(?:, [a-z]+)* and [a-z]+\./,
+    (f) => 'Targets: ' + listTargets(f.targets) + '.', 'the llms.txt target list'],
+  ['index.html', /is (?:this|a [\d.]+ snapshot of the) whole reference as plain text\./,
+    () => 'is a ' + snapshotVersion + ' snapshot of the whole reference as plain text.', 'the llms-full link text'],
 ];
 
 let facts;
@@ -359,13 +426,21 @@ const MUST = [
   ['docs/builtins.html', '+' + facts.files + ' for native files'],
   ['docs/builtins.html', facts.rows + ' rows of ' + facts.names + ' names'],
   ['llms.txt', 'all ' + facts.names + ' built-in names'],
-  ['llms-full.txt', facts.names + ' built-in names, ' + facts.rows + ' rows'],
-  ['llms-full.txt', '+' + facts.files + ' for native files'],
   ['for-ai.txt', 'The ' + facts.keywords.length + ' keywords'],
   ['for-ai.html', 'the ' + facts.keywords.length + ' keywords'],
+  ['for-ai.txt', '`' + facts.keywords.join(' ') + '`'],
+  ['for-ai.txt', facts.reserved.entries + ' in total'],
+  ['docs/cli.html', 'Five commands and ' + numWord(facts.target_count) + ' targets.'],
+  ['index.html', 'the five commands and the ' + numWord(facts.target_count) + ' targets.'],
+  ['llms.txt', 'Targets: ' + listTargets(facts.targets) + '.'],
+  ['index.html', 'a ' + snapshotVersion + ' snapshot of the whole reference'],
 ];
 for (const [file, needle] of MUST) {
-  if (!fs.readFileSync(path.join(root, file), 'utf8').includes(needle)) {
+  // Whitespace is normalised on both sides: a generated sentence in for-ai.txt is
+  // hard-wrapped, so a needle can land across a newline that the text itself
+  // considers a space.
+  const body = fs.readFileSync(path.join(root, file), 'utf8').replace(/\s+/g, ' ');
+  if (!body.includes(needle.replace(/\s+/g, ' '))) {
     console.error('gen-builtins: ' + file + ' does not carry "' + needle + '"');
     bad++;
   }

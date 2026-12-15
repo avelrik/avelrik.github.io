@@ -59,6 +59,7 @@ const ALLOWED = {
     "1.3.33": "named as history only: the release where exhausting memory was a silent kernel kill with exit 137",
   },
   "docs/builtins.html": {
+    "1.3.83": "the release the built-in, keyword and library-function counts and the table on this page were measured on, ahead of the installer this site serves",
     "1.3.42": "the release the built-in counts on this page were measured on before 1.3.44",
     "1.3.41": "the release the built-in, keyword and library-function counts on this page were measured on, before 1.3.42",
     "1.3.34": "the release the built-in, keyword and library-function counts were measured on, ahead of the installer this site serves",
@@ -66,6 +67,7 @@ const ALLOWED = {
     "1.3.20": "the release the table below the counts is a listing of, named as a snapshot",
   },
   "index.html": {
+    "1.3.7": "the release llms-full.txt says it is a snapshot of, named in the link text so a reader knows the file is not the current reference",
     "1.3.37": "the version the browser runner reports in its own /health, which is a separate deploy from the setup this site serves; check-limits-live compares this number against that endpoint every day",
     "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
     "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",

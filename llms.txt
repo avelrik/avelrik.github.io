@@ -2,7 +2,7 @@
 
 > Avelrik is a small, statically typed programming language. One source file compiles to a native binary, a browser page, a Windows .exe, an Android APK and the generated source. Version 1.3.54. The compiler is a few thousand lines; the runtime it needs ships with it. There is no package manager, no framework and no standard library to install.
 
-Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: js, c, web, wasm, native, windows and android. Commands: run, build, test, check, pack.
+Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn name(a: int) -> int { ... }`; strings interpolate with `"text {expr}"`; arrays are `[T]`; maps are `map[K, V]` created with `map_new()`; structs and enums exist; `match` is exhaustive; traits dispatch statically or through a method table; async runs on the page backend only. Targets: c, js, web, wasm, native, windows and android. Commands: run, build, test, check, pack.
 
 ## Reference
 
@@ -10,8 +10,8 @@ Key facts: `.avk` source files; `let` is immutable and `var` is mutable; `fn nam
 * [Rigs and animation](https://avelrik.github.io/docs/3d-rig.html): joints with parents, binding parts, poses, and the animation file format.
 * [3D methods](https://avelrik.github.io/docs/3d.html): a mesh from parts, the colour roles, a model on a page, one worked example, and the library's signatures.
 * [The model library](https://avelrik.github.io/models.html): being rebuilt. The previous catalogue has been removed.
-* [Built-ins](https://avelrik.github.io/docs/builtins.html): all 133 built-in names with signatures.
-* [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the five targets, and the flags.
+* [Built-ins](https://avelrik.github.io/docs/builtins.html): all 144 built-in names with signatures.
+* [Command line](https://avelrik.github.io/docs/cli.html): the five commands, the seven targets, and the flags.
 * [Compatibility](https://avelrik.github.io/compatibility.html): the 77 library functions that became private in 1.3.43, the public way to do each one, and the four gaps. Read this before upgrading a program written against 1.3.42 or earlier.
 * [for-ai](https://avelrik.github.io/for-ai.txt): the whole language in one plain-text file: keywords, types, every built-in grouped by target, and four complete programs. This is the file to paste at the top of a chat to have a model write Avelrik.
 * [Install](https://avelrik.github.io/install.html): the Windows setup and what it needs.

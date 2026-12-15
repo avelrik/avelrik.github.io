@@ -12,7 +12,7 @@ A small statically typed language with English keywords. One file is one program
 
 ## The 27 keywords
 
-`fn let var if else while for in return break continue struct true false and or not test enum match trait impl self async await`
+`and async await break continue else enum false fn for if impl in let match not or private return self struct test trait true use var while`
 
 Comments are `#` or `//`. Statements end at a newline or `;`. Strings are `"..."` with `{expr}` interpolation; write `\{` for a literal brace. `and`/`or`/`not` mean `&&`/`||`/`!`.
 
@@ -261,10 +261,10 @@ argument is up and is required - `draw_model(mesh, cam, focal, key, fill, 128, 9
 [3, 6, 9], 0.35)`, where the tint is an `[int]` list and not a `V3`, `vignette(0.22)`, and
 `frame_png("out.png")` with a filename.
 
-**6. The name space is crowded.** 26 keywords, 133 built-ins and 279 library names, 438 in
-total, and a name already taken cannot be reused. `W`, `H`, `px` and `zb` are library
-globals from `use model`. Before naming anything, prefer a name with a part in it:
-`horse_w`, not `W`.
+**6. The name space is crowded.** 27 keywords, 144 built-ins and 233 library functions, 404 in
+total. A keyword cannot be defined at all; a built-in can be, and the definition shadows it for
+the whole program. `W`, `H`, `px` and `zb` are library globals from `use model`. Before naming
+anything, prefer a name with a part in it: `horse_w`, not `W`.
 
 **7. A program that prints nothing still ran.** The runner returns `ok`, `stdout`, `error`
 and, when the program drew, an `image`. A run with `ok: true` and empty `stdout` has done
