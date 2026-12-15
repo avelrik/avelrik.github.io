@@ -890,3 +890,53 @@ rather than fixed, because the redeploy that would carry a service fix is waitin
 No visitor path reaches page or web: api.html documents /run only and no compile targets, no page offers
 either, and Build calls /run for the picture and /compile only for js, c and wasm. So no sentence on the
 site claims them and the Build button is not affected.
+
+## 15 December 2026: the counts were typed in four places and every one had drifted
+
+The audit that found this checked the site's claims against the thing itself rather than against the
+docs. Four of them were wrong, and they were wrong in the way hand-written numbers are always wrong:
+they were true when they were typed and nobody re-measured them.
+
+- docs/cli.html said "Five commands and five targets. That is the whole interface." and then documented
+  seven `--target` values: js, c, wasm, native, web, windows, android. index.html and llms.txt repeated
+  the five, and llms.txt's own Key facts line listed all seven three lines away.
+- for-ai.txt headed a section "The 27 keywords" and then printed 25, missing `private` and `use`; two
+  hundred lines later the same file said 26, and for-ai.html and docs/builtins.html said 27.
+- for-ai.txt said "133 built-ins and 279 library names, 438 in total" while docs/builtins.html said
+  "133 built-ins, 227 library functions: 387 reserved entries, 386 distinct names". 52 names apart.
+- docs/builtins.html cited `scripts/gen-reserved-names.js --check` and `scripts/check-builtin-closure.js`
+  and `docs/reserved-names.txt`; those live in the language tree, not in this repo, so a reader could not
+  check the sentence at all. Its table was the 1.3.20 listing while the counts above it were newer.
+
+The fix is the one the built-in count already had, extended to everything of this shape: measure the
+release's own compiler, write the measurement to one file, and stamp every page from it.
+`scripts/gen-builtins.mjs` now also reads the accepted target list out of `bin/avelrik.js`, from the
+message the compiler prints when it refuses a target, so a count of targets cannot outlive the set. Run
+against avelrik-1.3.83 (sha256 957657aa6b6570e07dd69bb022efebaf8d5cff6b4ebf742073b1e558a1ff11fa) it
+measured 144 built-ins in 152 rows, 27 keywords, 233 library functions, 404 reserved entries and 403
+distinct names, and seven targets.
+
+What changed on the pages, all of it stamped:
+
+- builtins-facts.json carries the 1.3.83 measurement, and the six tables on docs/builtins.html are
+  regenerated from it. The eleven canvas built-ins the site never listed are on the page now, gradient
+  among them, which is the feature the front page is about.
+- for-ai.txt's keyword list is the compiler's own 27, in the compiler's order, and the name-space
+  paragraph carries the measured counts. Its sentence "a name already taken cannot be reused" is gone:
+  the compiler's own reserved-names.txt says that was false for two of the three classes, because a
+  built-in can be redefined and the definition shadows it. The paragraph now says what the compiler does.
+- "five targets" is seven in docs/cli.html (the lede and four description tags), index.html and llms.txt,
+  and llms.txt's target list is stamped from the compiler.
+- index.html calls llms-full.txt "a 1.3.7 snapshot of the whole reference as plain text", the version read
+  from that file's own first line. llms-full.txt is not restamped: it is a snapshot and its numbers belong
+  to 1.3.7. The generator excludes it and says so, because its first version happily stamped 1.3.83's
+  counts into a document that says it is 1.3.7.
+- check-claims declares two versions those sentences now name: docs/builtins.html 1.3.83 (the release the
+  counts and table were measured on, ahead of the installer this site serves) and index.html 1.3.7 (the
+  snapshot the link names).
+
+Proved: `gen-builtins.mjs --check` exits 0 on the tree and 1 on a copy that had 144 changed to 133 on
+index.html, "seven targets" changed back to "five" on docs/cli.html, and the first three words of
+for-ai.txt's keyword list replaced; it named all three. check-claims PASS over 34 pages, stamp-pages
+--check PASS over 38, check-dup-keys PASS. The served pages were read after the push, not the working
+copy.
