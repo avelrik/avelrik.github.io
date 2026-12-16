@@ -1,0 +1,24 @@
+# The stranger watch, one line per check, kept in the repository on purpose.
+#
+# Why here: this file used to be a JSON in a workspace directory, and a box reset
+# deleted it overnight on 16 December 2026, which left the watch unable to tell a
+# quiet day from a day whose rows had been deleted. Commits survive a reset; a
+# workspace file does not.
+#
+# What a line may carry: the day, the time, the five counters, and how many people
+# were seen. Nothing else. The visitor ids, the addresses, the countries and the
+# user agents are deliberately NOT here, because this repository is public and a
+# pseudonymous visitor id is still somebody's. Anything that needs an id goes to
+# main in a message, never into this file.
+#
+# How to read it: within one day the counters only go up. So the last line for a
+# day is the floor for the next check of that day: if all_runs_today,
+# test_runs_today, runs_by_visitors_today or page_visitors_today reads LOWER than
+# the last line for the same day, rows were deleted, and that is the finding. A new
+# day starts at zero legitimately, and the first line of a new day is a baseline
+# rather than a comparison.
+#
+# day         time      all  test  visitors  page_visitors  real_users  people_seen
+2026-12-15  08:18     195  183   12        1              1           1   (baseline lost with the box; these are the figures recorded in the 08:20 report)
+2026-12-15  22:19     297  285   12        1              1           1
+2026-12-16  08:19       8    8    0        0              0           0   (first line after the wipe: a fresh baseline, no comparison with yesterday)
