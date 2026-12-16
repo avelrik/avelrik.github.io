@@ -308,6 +308,19 @@ async function instantiateBytes(bytes, opts = {}) {
     // rough width of the browser's 20px sans-serif
     text_width: (s) => { const t = str(s); ops.push('text_width ' + JSON.stringify(t)); return t.length * 11; },
     rect_outline(x, y, w, h, t) { ops.push('rect_outline ' + x + ',' + y + ',' + w + ',' + h + ',' + t); },
+    // the eleven the compiler's canvas gained in 1.3.83; recorded here so a headless
+    // run of a drawing program still finishes, and given pixels by the raster surface
+    triangle(x1, y1, x2, y2, x3, y3) { ops.push('triangle ' + x1 + ',' + y1 + ',' + x2 + ',' + y2 + ',' + x3 + ',' + y3); },
+    ellipse(cx, cy, rx, ry) { ops.push('ellipse ' + cx + ',' + cy + ',' + rx + ',' + ry); },
+    arc(cx, cy, r, a0, a1) { ops.push('arc ' + cx + ',' + cy + ',' + r + ',' + a0 + ',' + a1); },
+    pixel(x, y, ch) { ops.push('pixel ' + x + ',' + y + ',' + ch); return 0; },
+    polygon(pts) { ops.push('polygon ' + pts.join(',')); },
+    translate(dx, dy) { ops.push('translate ' + dx + ',' + dy); },
+    rotate(a) { ops.push('rotate ' + a); },
+    scale(sx, sy) { ops.push('scale ' + sx + ',' + sy); },
+    xform_push() { ops.push('xform_push'); },
+    xform_pop() { ops.push('xform_pop'); },
+    gradient(x1, y1, x2, y2, from, to) { ops.push('gradient ' + x1 + ',' + y1 + ',' + x2 + ',' + y2 + ' ' + str(from) + '->' + str(to)); },
     text_size(px) { ops.push('text_size ' + px); },
     frame_start() { ops.push('frame'); if (inst && inst.exports.tick) inst.exports.tick(1 / 60); },
   };
@@ -323,7 +336,20 @@ async function instantiateBytes(bytes, opts = {}) {
   // the page's canvas needs the host's string helpers: rgb() hands the module a
   // pointer to a colour string, and text()/key() read one
   if (typeof gui.bind === 'function') gui.bind({ put, str });
+  // polygon is the one canvas call that takes an array, and on wasm an array is a
+  // header: a length at hdr, the f64 buffer's pointer at hdr+8. The module hands the
+  // canvas a pointer, so it is read here once and the canvas gets plain numbers -
+  // the same decoding the release's own host does (runtime/wasm_host.js).
+  const readF64s = (hdr) => {
+    const d = dv();
+    const n = d.getInt32(hdr, true);
+    const buf = d.getInt32(hdr + 8, true);
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = d.getFloat64(buf + 8 * i, true);
+    return out;
+  };
   const merged = { ...env, ...gui };
+  if (typeof gui.polygon === 'function') merged.polygon = (hdr) => gui.polygon(readF64s(hdr));
   const { instance } = await WebAssembly.instantiate(bytes, { env: merged });
   inst = instance;
   instance.avelrikCanvasLog = gui.ops || null;

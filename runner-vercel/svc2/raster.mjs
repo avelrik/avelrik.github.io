@@ -67,6 +67,13 @@ export class Surface {
     this.ops = 0;
     this.frames = 0;
     this.started = false;
+    // the transform, in the same layout and the same composition order as the
+    // compiler's own canvas (runtime/windows/gui.c): x' = m0*x + m2*y + m4,
+    // y' = m1*x + m3*y + m5, and the call a program makes last applies first
+    this.m = [1, 0, 0, 1, 0, 0];
+    this.mstack = [];
+    // a linear gradient, when one is set, is the fill colour until fill() replaces it
+    this.grad = null;
   }
 
   // every drawing call spends one op; a program that draws in a loop hits this
@@ -105,6 +112,226 @@ export class Surface {
 
   setFill(rgba) {
     if (rgba) this.fill = rgba;
+    this.grad = null;
+  }
+
+  // ---- the transform ---------------------------------------------------
+  xfApply(x, y) {
+    const m = this.m;
+    return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  }
+
+  xfIdent() {
+    const m = this.m;
+    return m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0;
+  }
+
+  xfMul(a, b, c, d, e, f) {
+    const [m0, m1, m2, m3, m4, m5] = this.m;
+    this.m = [m0 * a + m2 * b, m1 * a + m3 * b, m0 * c + m2 * d, m1 * c + m3 * d,
+              m0 * e + m2 * f + m4, m1 * e + m3 * f + m5];
+  }
+
+  translate(dx, dy) { this.tick(); this.need(); this.xfMul(1, 0, 0, 1, dx, dy); }
+
+  scale(sx, sy) { this.tick(); this.need(); this.xfMul(sx, 0, 0, sy, 0, 0); }
+
+  rotate(a) { this.tick(); this.need(); const c = Math.cos(a), s = Math.sin(a); this.xfMul(c, s, -s, c, 0, 0); }
+
+  xformPush() { this.tick(); this.need(); this.mstack.push(this.m.slice()); }
+
+  // a pop with nothing pushed resets to no transform, the same way the C canvas does
+  xformPop() {
+    this.tick();
+    this.need();
+    this.m = this.mstack.length ? this.mstack.pop() : [1, 0, 0, 1, 0, 0];
+  }
+
+  // the colour of one pixel: the flat fill, or the gradient along its own axis
+  colAt(x, y) {
+    const g = this.grad;
+    if (!g || g.len2 <= 0) return this.fill;
+    let t = ((x + 0.5 - g.x1) * g.dx + (y + 0.5 - g.y1) * g.dy) / g.len2;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    const out = [0, 0, 0, 255];
+    for (let i = 0; i < 3; i++) {
+      const a = g.from[i], b = g.to[i];
+      let v = Math.trunc(a + (b - a) * t + 0.5);
+      if (v < 0) v = 0;
+      if (v > 255) v = 255;
+      out[i] = v;
+    }
+    out[3] = g.from[3];
+    return out;
+  }
+
+  put(x, y) {
+    const c = this.colAt(x, y);
+    this.blend(x, y, c[0], c[1], c[2], c[3]);
+  }
+
+  gradient(x1, y1, x2, y2, from, to) {
+    this.tick();
+    this.need();
+    const a = parseColor(from) || this.fill;
+    const b = parseColor(to) || this.fill;
+    this.grad = { x1, y1, dx: x2 - x1, dy: y2 - y1, len2: (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1), from: a, to: b };
+  }
+
+  // ---- the shapes 1.3.83 added ----------------------------------------
+  // A closed polygon, x and y alternating, filled by the even-odd rule on the
+  // scan lines: exactly the filler the compiler's own canvas uses, so a shape
+  // that crosses itself leaves the crossings it encloses empty.
+  polygon(pts) {
+    this.tick();
+    this.need();
+    if (!pts || pts.length < 6) return;
+    if (!this.xfIdent()) {
+      const t = new Array(pts.length);
+      for (let i = 0; i + 1 < pts.length; i += 2) {
+        const [ox, oy] = this.xfApply(pts[i], pts[i + 1]);
+        t[i] = ox; t[i + 1] = oy;
+      }
+      this.polyD(t);
+      return;
+    }
+    this.polyD(pts);
+  }
+
+  // the scanline fill itself, on points already in device space: split out so a
+  // transformed polygon fills through the same code instead of re-entering it
+  polyD(d) {
+    const n = d.length, count = n / 2;
+    let miny = d[1], maxy = d[1];
+    for (let i = 1; i < count; i++) {
+      const y = d[2 * i + 1];
+      if (y < miny) miny = y;
+      if (y > maxy) maxy = y;
+    }
+    const y0 = Math.floor(miny), y1 = Math.ceil(maxy);
+    const xs = new Array(count);
+    for (let y = y0; y <= y1; y++) {
+      const sy = y + 0.5;
+      let cnt = 0;
+      for (let i = 0; i < count; i++) {
+        const ax = d[2 * i], ay = d[2 * i + 1];
+        const j = (i + 1) % count;
+        const bx = d[2 * j], by = d[2 * j + 1];
+        if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs[cnt++] = ax + ((sy - ay) * (bx - ax)) / (by - ay);
+      }
+      for (let a = 1; a < cnt; a++) {
+        const v = xs[a];
+        let b = a - 1;
+        while (b >= 0 && xs[b] > v) { xs[b + 1] = xs[b]; b--; }
+        xs[b + 1] = v;
+      }
+      for (let a = 0; a + 1 < cnt; a += 2) {
+        const xa = Math.ceil(xs[a] - 0.5), xb = Math.floor(xs[a + 1] - 0.5);
+        for (let x = xa; x <= xb; x++) this.put(x, y);
+      }
+    }
+  }
+
+  // A filled triangle by its three corners: the three edges oriented by the sign of
+  // the whole area, so either winding fills the same and a degenerate one fills
+  // nothing. Under a transform it is the polygon, as on the compiler's canvas.
+  triangle(x1, y1, x2, y2, x3, y3) {
+    this.tick();
+    this.need();
+    if (!this.xfIdent()) {
+      const [ax, ay] = this.xfApply(x1, y1), [bx, by] = this.xfApply(x2, y2), [cx, cy] = this.xfApply(x3, y3);
+      this.polyD([ax, ay, bx, by, cx, cy]);
+      return;
+    }
+    const area = (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1);
+    if (area === 0) return;
+    if (area < 0) { const tx = x2, ty = y2; x2 = x3; y2 = y3; x3 = tx; y3 = ty; }
+    const minx = Math.floor(Math.min(x1, x2, x3)), maxx = Math.ceil(Math.max(x1, x2, x3));
+    const miny = Math.floor(Math.min(y1, y2, y3)), maxy = Math.ceil(Math.max(y1, y2, y3));
+    for (let y = miny; y <= maxy; y++) {
+      for (let x = minx; x <= maxx; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const w0 = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
+        const w1 = (x3 - x2) * (py - y2) - (px - x2) * (y3 - y2);
+        const w2 = (x1 - x3) * (py - y3) - (px - x3) * (y1 - y3);
+        if (w0 >= 0 && w1 >= 0 && w2 >= 0) this.put(x, y);
+      }
+    }
+  }
+
+  // An axis-aligned ellipse: the circle test with each axis divided by its radius, so
+  // rx == ry draws exactly what circle draws. Off-axis after a transform, it is a
+  // 32-sided polygon, the same flattening the compiler's canvas uses.
+  ellipse(cx, cy, rx, ry) {
+    this.tick();
+    this.need();
+    if (rx <= 0 || ry <= 0) return;
+    if (!this.xfIdent()) {
+      const p = [];
+      for (let i = 0; i < 32; i++) {
+        const a = (6.283185307179586 * i) / 32;
+        const [ox, oy] = this.xfApply(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+        p.push(ox, oy);
+      }
+      this.polyD(p);
+      return;
+    }
+    const ex = Math.ceil(rx), ey = Math.ceil(ry);
+    const ox = Math.round(cx), oy = Math.round(cy);
+    for (let y = -ey; y <= ey; y++) {
+      for (let x = -ex; x <= ex; x++) {
+        const u = x / rx, v = y / ry;
+        if (u * u + v * v <= 1) this.put(ox + x, oy + y);
+      }
+    }
+  }
+
+  // The wedge a circle covers between two angles in radians, measured from three
+  // o'clock with y growing down the screen; a whole turn or more is a circle.
+  arc(cx, cy, r, a0, a1) {
+    this.tick();
+    this.need();
+    if (r <= 0) return;
+    if (!this.xfIdent()) {
+      if (a1 - a0 >= 6.283185307179586) { this.circle(cx, cy, r); return; }
+      if (a1 < a0) { const t = a0; a0 = a1; a1 = t; }
+      const p = [];
+      const [sx, sy] = this.xfApply(cx, cy);
+      p.push(sx, sy);
+      for (let i = 0; i <= 32; i++) {
+        const a = a0 + ((a1 - a0) * i) / 32;
+        const [ox, oy] = this.xfApply(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        p.push(ox, oy);
+      }
+      this.polyD(p);
+      return;
+    }
+    if (a1 - a0 >= 6.283185307179586) { this.circle(cx, cy, r); return; }
+    if (a1 < a0) { const t = a0; a0 = a1; a1 = t; }
+    const R = Math.ceil(r);
+    const ox = Math.round(cx), oy = Math.round(cy);
+    for (let y = -R; y <= R; y++) {
+      for (let x = -R; x <= R; x++) {
+        if (x * x + y * y > R * R) continue;
+        let a = Math.atan2(y, x);
+        while (a < a0) a += 6.283185307179586;
+        if (a <= a1) this.put(ox + x, oy + y);
+      }
+    }
+  }
+
+  // One channel of one pixel out of the frame: 0 red, 1 green, 2 blue.
+  pixel(x, y, ch) {
+    this.tick();
+    this.need();
+    const ix = Math.round(x), iy = Math.round(y);
+    if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return 0;
+    const i = (iy * this.w + ix) * 4;
+    const which = Math.round(ch);
+    if (which === 0) return this.buf[i];
+    if (which === 1) return this.buf[i + 1];
+    return this.buf[i + 2];
   }
 
   blend(x, y, r, g, b, a) {
@@ -124,6 +351,15 @@ export class Surface {
   rect(x, y, w, h) {
     this.tick();
     this.need();
+    if (!this.xfIdent() || this.grad) {
+      const p = [];
+      for (const [px0, py0] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) {
+        const [ox, oy] = this.xfApply(px0, py0);
+        p.push(ox, oy);
+      }
+      this.polyD(p);
+      return;
+    }
     const [r, g, b, a] = this.fill;
     let x0 = Math.round(x), y0 = Math.round(y), x1 = Math.round(x + w), y1 = Math.round(y + h);
     if (x1 < x0) { const t = x0; x0 = x1; x1 = t; }
@@ -138,16 +374,25 @@ export class Surface {
   circle(cx, cy, rad) {
     this.tick();
     this.need();
+    if (!this.xfIdent()) {
+      const p = [];
+      for (let i = 0; i < 32; i++) {
+        const a = (6.283185307179586 * i) / 32;
+        const [ox, oy] = this.xfApply(cx + rad * Math.cos(a), cy + rad * Math.sin(a));
+        p.push(ox, oy);
+      }
+      this.polyD(p);
+      return;
+    }
     const [r, g, b, a] = this.fill;
     const rr = Math.max(0, rad);
-    const y0 = Math.max(0, Math.floor(cy - rr)), y1 = Math.min(this.h - 1, Math.ceil(cy + rr));
-    const x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(this.w - 1, Math.ceil(cx + rr));
-    const rr2 = rr * rr;
-    for (let yy = y0; yy <= y1; yy++) {
-      const dy = yy + 0.5 - cy;
-      for (let xx = x0; xx <= x1; xx++) {
-        const dx = xx + 0.5 - cx;
-        if (dx * dx + dy * dy <= rr2) this.blend(xx, yy, r, g, b, a);
+    // integer offsets from the rounded centre, which is how the compiler's own canvas
+    // draws a circle: it is what makes ellipse(cx, cy, r, r) identical to circle(cx, cy, r)
+    const R = Math.round(rr);
+    const ox = Math.round(cx), oy = Math.round(cy);
+    for (let y = -R; y <= R; y++) {
+      for (let x = -R; x <= R; x++) {
+        if (x * x + y * y <= R * R) this.blend(ox + x, oy + y, r, g, b, a);
       }
     }
   }
