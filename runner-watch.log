@@ -22,3 +22,10 @@
 2026-12-15  08:18     195  183   12        1              1           1   (baseline lost with the box; these are the figures recorded in the 08:20 report)
 2026-12-15  22:19     297  285   12        1              1           1
 2026-12-16  08:19       8    8    0        0              0           0   (first line after the wipe: a fresh baseline, no comparison with yesterday)
+2026-12-16  10:21      20   20    0        0              0           0
+2026-12-16  12:21      21   20    1        0              1           1   (the one visitor run was external and unattributed: not ours, three lanes checked; no address or name recorded)
+2026-12-16  14:19      34   33    1        0              1           1
+2026-12-16  16:19     130  129    1        0              1           1
+2026-12-16  18:19     138  137    1        0              1           1
+2026-12-16  20:19     138  137    1        0              1           1   (unchanged since 18:19)
+2026-12-16  22:19     138  137    1        0              1           1   (unchanged since 18:19; the box was wiped again at 22:21 and these lines were restored from the lane's own record of the checks, counts only)
