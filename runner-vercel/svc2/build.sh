@@ -30,4 +30,12 @@ cp dist/worker.js worker-src.txt
 ./node_modules/.bin/esbuild run.mjs --bundle --platform=node --format=cjs --outfile=dist/run.cjs --loader:.txt=text
 cp dist/run.cjs /tmp/proto/vercel/api/run.cjs
 
+# The order above is the whole point: worker.mjs -> worker-src.txt -> run.mjs. Run it
+# backwards and the bundle carries the previous worker and deploys cleanly, so the
+# build checks its own output rather than trusting the script it just ran.
+node check-bundle-order.mjs --bundle dist/run.cjs || {
+  echo "build: the bundle does not carry the worker in the tree, refusing to call this built" >&2
+  exit 1
+}
+
 echo "build: done, version.txt=$(cat version.txt), run.cjs $(wc -c < /tmp/proto/vercel/api/run.cjs) bytes"
