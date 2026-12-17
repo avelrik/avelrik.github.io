@@ -1135,8 +1135,8 @@ async function handleLabel(event, query, body) {
   const v = String(data.v || query.get("v") || "").trim();
   const label = String(data.label || query.get("as") || query.get("label") || "").trim();
   const note = data.note || query.get("note") || null;
-  const allowed = new Set(["owner", "team", "test", "stranger", "unknown"]);
-  if (!v) return json(400, { error: "which visitor id?", usage: 'POST /users/label {"v":"<visitor id>","label":"owner|team|test|stranger|unknown","note":"..."}' });
+  const allowed = new Set(["owner", "team", "test", "stranger", "unknown", "crawler"]);
+  if (!v) return json(400, { error: "which visitor id?", usage: 'POST /users/label {"v":"<visitor id>","label":"owner|team|test|stranger|unknown|crawler","note":"..."}' });
   if (!allowed.has(label)) return json(400, { error: "label must be one of " + [...allowed].join(", ") });
   // A label is a judgement made at a moment, not a fact forever. A browser we
   // labelled during a test must not quietly absorb its next real failure weeks
@@ -1193,6 +1193,12 @@ async function handlePeople(query, event) {
     attributed_team_today: count((p) => p.label === "team" || p.label === "test"),
     attributed_owner_today: count((p) => p.label === "owner"),
     marked_stranger_today: count((p) => p.label === "stranger"),
+    // A crawler is counted here and NOT as a customer. real_users keeps it, because
+    // "a browser whose program ran" is what that number means and deleting people from
+    // it silently is the worse failure; the customer number is the one said out loud,
+    // and a crawler in it is a lie. Named on its own so the exclusion is auditable
+    // rather than a gap somebody has to notice.
+    marked_crawler_today: count((p) => p.label === "crawler"),
     // the only people who can count as customers: nobody has said who they are,
     // or somebody has explicitly said they are a stranger
     customers_today: count((p) => !p.label || p.label === "stranger"),
@@ -1211,7 +1217,7 @@ async function handlePeople(query, event) {
     "Avelrik runner, real users, " + out.generated.slice(0, 16).replace("T", " ") + " UTC",
     "",
     day + ": " + out.real_users_today + " browsers ran a program (" + out.ok_runs_today + " successful runs of " + out.runs_today + " total; " + out.test_runs_today + " test runs excluded)",
-    "  unattributed: " + out.unidentified_today + "   ours: " + out.attributed_team_today + "   the owner: " + out.attributed_owner_today + "   marked stranger: " + out.marked_stranger_today,
+    "  unattributed: " + out.unidentified_today + "   ours: " + out.attributed_team_today + "   the owner: " + out.attributed_owner_today + "   marked stranger: " + out.marked_stranger_today + "   crawler (not a customer): " + out.marked_crawler_today,
     "all time: " + out.real_users_all_time + " browsers ran a program, " + out.customers_all_time + " of them unattributed or marked stranger",
     "customers today (the number to say out loud): " + out.customers_today,
     out.tried_and_failed_today ? "tried and only got errors: " + out.tried_and_failed_today + " (not counted as a customer, and it is the number to look at)" : "tried and only got errors: 0",
@@ -1478,7 +1484,7 @@ async function healthDraw() {
         "POST|GET /pv -> the page-view beacon",
         "GET /stats[?format=json] -> visitors and downloads",
         "GET /users[?format=json&day=YYYY-MM-DD] -> real users: distinct people whose program ran ok, test traffic excluded",
-        "POST /users/label {v, label: owner|team|test|stranger|unknown, note} -> record who a visitor id belongs to",
+        "POST /users/label {v, label: owner|team|test|stranger|unknown|crawler, note} -> record who a visitor id belongs to",
         "GET /errors?format=json[&day=YYYY-MM-DD] -> every failure today, with the error string, and whose it is",
         "GET /health",
         "GET /health?deep=1 -> the same, plus the version the compiler itself reports by running it",

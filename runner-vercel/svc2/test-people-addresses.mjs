@@ -65,5 +65,21 @@ check("address list with the token", (pa.address_list || []).slice().sort(), ["1
 const wrong = await call({ "x-avelrik-control": "not-the-token" }, { format: "json", addresses: "1" });
 check("a wrong token gets nothing", wrong.people_today.find((p) => p.visitor === "fp-aaa").address_list, undefined);
 
-console.log(bad === 0 ? "ALL PEOPLE-ADDRESS CHECKS PASS" : bad + " FAILED");
+
+// the crawler label: counted as a real user, excluded from customers, and named on
+// its own so the exclusion is visible rather than a silent subtraction
+const post = async (body, headers = {}) => {
+  const res = await handler({ httpMethod: "POST", path: "/users/label", rawUrl: "https://x/users/label", headers, body: JSON.stringify(body) });
+  return { status: res.statusCode, body: res.body };
+};
+const lab = await post({ v: "fp-aaa", label: "crawler", note: "three runs in 1.04s from a datacenter" });
+check("the crawler label is accepted", lab.status, 200);
+const after = await call({}, { format: "json" });
+check("a crawler still counts as a real user", after.real_users_today, 2);
+check("a crawler is not a customer", after.customers_today, 1);
+check("and it is named on its own", after.marked_crawler_today, 1);
+const refused = await post({ v: "fp-bbb", label: "robot" });
+check("a word outside the vocabulary is refused", refused.status, 400);
+
+console.log(bad === 0 ? "ALL PEOPLE-ADDRESS CHECKS PASS, crawler label included" : bad + " FAILED");
 process.exit(bad === 0 ? 0 : 1);
