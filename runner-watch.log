@@ -30,3 +30,10 @@
 2026-12-16  20:19     138  137    1        0              1           1   (unchanged since 18:19)
 2026-12-16  22:19     138  137    1        0              1           1   (unchanged since 18:19; the box was wiped again at 22:21 and these lines were restored from the lane's own record of the checks, counts only)
 2026-12-17  08:19       0    0    0        0              0           0   (first line of the day: a fresh baseline, no comparison with yesterday)
+2026-12-17  10:19      12   12    0        0              0           0
+2026-12-17  12:19      12   12    0        0              0           0   (unchanged since 10:19)
+2026-12-17  14:19      20   20    0        0              0           0
+2026-12-17  16:19      20   20    0        0              0           0   (unchanged since 14:19)
+2026-12-17  18:20      20   20    0        0              0           0   (unchanged since 14:19)
+2026-12-17  20:20      20   20    0        0              0           0   (unchanged since 14:19)
+2026-12-17  20:20      23   20    3        0              1           1   (three runs from one new fingerprint inside 1.04s, 19:22:44-45Z; reported to main as a pattern, no id and no address recorded here)
