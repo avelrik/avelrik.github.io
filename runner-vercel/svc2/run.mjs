@@ -864,6 +864,17 @@ function visitorOf(event, data, query) {
   return { id: "fp-" + fp, source: "ip+ua" };
 }
 
+// The control token is what a monitor holds. Anything that names a machine - an
+// address, a raw list of them - is answered only when it is presented, because
+// /users is a public page and an address in it is a stranger's address.
+function controlOk(event) {
+  const tok = process.env.AVELRIK_CONTROL_TOKEN;
+  if (!tok) return false;
+  const h = (event && event.headers) || {};
+  const given = h["x-avelrik-control"] || h["X-Avelrik-Control"] || "";
+  return String(given) === String(tok);
+}
+
 // A browser always says Mozilla. Anything else, or a run that says it is a test,
 // is ours and is recorded but never counted as a person.
 function isTestRun(event, data, query) {
@@ -1080,7 +1091,7 @@ function liveLabel(labels, visitor) {
   return rec;
 }
 
-function peopleOf(runs, sinceIso) {
+function peopleOf(runs, sinceIso, withAddresses) {
   const rows = runs.filter((r) => (!sinceIso || r.ts >= sinceIso) && !r.test);
   const by = new Map();
   for (const r of rows) {
@@ -1094,8 +1105,18 @@ function peopleOf(runs, sinceIso) {
     if (r.ts > p.last) p.last = r.ts;
     if (!p.country && r.country) p.country = r.country;
     if (!p.device && r.device) p.device = r.device;
+    // how many distinct addresses stand behind this fingerprint: the number that
+    // separates one machine from a fleet, and it identifies nobody on its own
+    if (r.ip) { if (!p.addr) p.addr = new Set(); p.addr.add(r.ip); }
   }
   const all = [...by.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
+  for (const p of all) {
+    p.addresses = p.addr ? p.addr.size : 0;
+    // the addresses themselves are the one thing here that identifies a machine, so
+    // they are only in the payload when the caller presented the control token
+    if (withAddresses && p.addr) p.address_list = [...p.addr];
+    delete p.addr;
+  }
   return {
     people: all.filter((p) => p.ok_runs > 0),
     failed_only: all.filter((p) => p.ok_runs === 0),
@@ -1127,7 +1148,7 @@ async function handleLabel(event, query, body) {
   return json(200, { ok: true, ...rec });
 }
 
-async function handlePeople(query) {
+async function handlePeople(query, event) {
   let runs = [];
   try {
     runs = (await listText("run:")).map((i) => { try { return JSON.parse(i.value); } catch (e) { return null; } }).filter(Boolean);
@@ -1149,8 +1170,9 @@ async function handlePeople(query) {
   };
   const day = query.get("day") || new Date().toISOString().slice(0, 10);
   const since = day + "T00:00:00.000Z";
-  const today = peopleOf(runs, since);
-  const ever = peopleOf(runs, null);
+  const wantAddresses = query.get("addresses") === "1" && controlOk(event);
+  const today = peopleOf(runs, since, wantAddresses);
+  const ever = peopleOf(runs, null, false);
   const byDay = {};
   for (const r of runs) { if (r.test) continue; const d = String(r.ts).slice(0, 10); byDay[d] = byDay[d] || { runs: 0, ok_runs: 0, visitors: new Set() }; byDay[d].runs++; if (r.ok) { byDay[d].ok_runs++; byDay[d].visitors.add(r.visitor || "?"); } }
   const days = Object.fromEntries(Object.entries(byDay).sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, v]) => [d, { real_users: v.visitors.size, runs: v.runs, ok_runs: v.ok_runs }]));
@@ -1533,7 +1555,7 @@ async function healthDraw() {
     const body = method === "POST" ? readBody(event) : "";
     return handleLabel(event, query, body);
   }
-  if (method === "GET" && (p === "/users" || p === "/real" || p === "/people")) return handlePeople(query);
+  if (method === "GET" && (p === "/users" || p === "/real" || p === "/people")) return handlePeople(query, event);
   if (method === "GET" && (p === "/downloads" || p === "/stats" || p === "/analytics")) return handleStats(query);
   if (method === "GET" && (p === "/errors" || p === "/fails" || p === "/failures")) return handleErrors(query);
   if ((method === "POST" || method === "GET") && (p === "/pv" || p === "/beacon")) {
