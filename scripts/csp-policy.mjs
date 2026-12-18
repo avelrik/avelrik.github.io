@@ -61,7 +61,7 @@ const tagFor = (m) =>
   '" content="' + POLICY + '">';
 
 const files = pages(root).sort();
-let bad = 0, firstTag = null, firstMode = null;
+let bad = 0, skipped = 0, firstTag = null, firstMode = null;
 for (const file of files) {
   const rel = file.slice(root.length + 1);
   const html = readFileSync(file, "utf8");
@@ -82,11 +82,11 @@ for (const file of files) {
     // straight after the charset declaration, which every page has and which has to
     // stay inside the first 1024 bytes for the browser to honour it
     const m = /<meta charset="[^"]*">\s*\n?/.exec(html) || /<head[^>]*>\s*\n?/i.exec(html);
-    if (!m) { bad++; console.log("NO HEAD  " + rel + " (a fragment, not a page: left alone)"); continue; }
+    if (!m) { skipped++; console.log("SKIP     " + rel + " (a fragment, not a page: left alone)"); continue; }
     next = html.slice(0, m.index + m[0].length) + tag + "\n" + html.slice(m.index + m[0].length);
   }
   if (next !== html) writeFileSync(file, next);
 }
-if (mode) console.log("csp-policy: " + mode + " tag written into " + files.length + " pages" + (bad ? ", " + bad + " skipped" : ""));
+if (mode) console.log("csp-policy: " + mode + " tag written into " + (files.length - skipped) + " pages, " + skipped + " fragments skipped" + (bad ? ", " + bad + " FAILED" : ""));
 if (check) console.log(bad === 0 ? "csp-policy: every page carries the same policy (" + firstMode + ")" : "csp-policy: " + bad + " of " + files.length + " pages do not carry it");
 process.exit(bad === 0 ? 0 : 1);
