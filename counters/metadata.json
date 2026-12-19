@@ -1,0 +1,11 @@
+{
+  "main_module": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "bindings": [
+    {
+      "type": "durable_object_namespace",
+      "name": "COUNTERS",
+      "class_name": "Counters"
+    }
+  ]
+}
