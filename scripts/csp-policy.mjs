@@ -15,7 +15,7 @@
 //   styles    /style.css, plus the inline <style> blocks in play.html and lab.html
 //   images    local files, and the PNG the playground receives as data:image/png
 //   media     the local films on index.html, 3d.html and film.html
-//   connect   the run service, and the lab's two API hosts
+//   connect   the run service, the counters host the pages beacon to, and the lab's two API hosts
 //   nothing else: no frames, no objects, no fonts from anywhere, no forms
 const POLICY = [
   "default-src 'none'",
@@ -24,7 +24,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self'",
   "font-src 'self'",
-  "connect-src 'self' https://avelrik-run.vercel.app https://avelrik-lab-api.kodeai.workers.dev https://avelrik-lab.netlify.app",
+  "connect-src 'self' https://avelrik-counters.kodeai.workers.dev https://avelrik-run.vercel.app https://avelrik-lab-api.kodeai.workers.dev https://avelrik-lab.netlify.app",
   "form-action 'none'",
   "base-uri 'none'",
   "object-src 'none'",

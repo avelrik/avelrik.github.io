@@ -47,3 +47,4 @@
 2026-12-19  08:07       0    0    0        0              0           0   (first line of the day: a fresh baseline, no comparison with yesterday)
 2026-12-19  10:38       0    0    0        0              0           0   (unchanged since 08:07; /stats answered in 85 s and /users returned nothing in 90)
 2026-12-19  12:42       0    0    0        0              0           0   (same as 08:07; /stats returned the same body and the same generated time as 10:38, /users nothing in 100 s)
+2026-12-19  16:43     118  118    0        0              0           0   (same day, counters up; all 118 runs today are test runs, no page view today, no people; /users 98.5 s, /stats 98.4 s, both fresh)

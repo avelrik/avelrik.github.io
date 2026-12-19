@@ -466,8 +466,12 @@ on exactly those two sentences.
 
 ## A watch that can tell a quiet day from a deleted one
 
-The stranger watch reads two endpoints, `https://avelrik-run.vercel.app/users?format=json` and
-`/stats?format=json`, and decides whether a person who is not ours has arrived. That decision
+The stranger watch reads two endpoints, `https://avelrik-counters.kodeai.workers.dev/users?format=json`
+and `/stats?format=json`, and decides whether a person who is not ours has arrived. It reads the
+counters host because that is where the numbers are read from since 19 December 2026: the same
+report keys, answered in about 50 ms instead of about 98 s. The old path at
+`https://avelrik-run.vercel.app` still answers, and the watch falls back to it rather than treating
+a counters-host failure as a quiet day. That decision
 has one failure mode that no amount of careful reading catches, and it happened on 10 December:
 a cleanup script deleted every row in both store tables at 11:07Z. A day that had read three
 runs read one, the one survivor being our own control written a minute after the delete. A day

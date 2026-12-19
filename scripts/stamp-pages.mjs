@@ -287,11 +287,18 @@ function benchmarksLoses() {
       `(${rows[p].js.toFixed(3)} against ${rows[p].handjs.toFixed(3)})`).join(', ') +
     '. The sieve is the widest gap because it uses a plain array of booleans where the ' +
     'hand-written version uses a typed array.</li>');
-  li.push('<li><b>Python 3</b> is ' +
-    `${secs(rows.mandel.py)} seconds on mandelbrot and ${secs(rows.matmul.py)} on matmul: ` +
-    `${Math.round(rows.mandel.py / rows.mandel.c)} and ${Math.round(rows.matmul.py / rows.matmul.c)} times C on those two programs. ` +
-    `It is ${secs(rows.fib.py)} seconds on fib and ${secs(rows.collatz.py)} on collatz, which is ` +
-    `${Math.round(rows.fib.py / rows.fib.c)} and ${Math.round(rows.collatz.py / rows.collatz.c)} times C.</li>`);
+  // A row whose Python run was skipped has no number, and the page must not invent
+  // one: the sentence is built only from the rows that were measured, and the ones
+  // that were skipped are named as skipped in the same sentence.
+  const pyRows = need.filter((p) => rows[p].py !== null && rows[p].py !== undefined);
+  const pySkipped = need.filter((p) => rows[p].py === null || rows[p].py === undefined);
+  if (pyRows.length) {
+    li.push('<li><b>Python 3</b> ' +
+      (pyRows.length === 1 ? 'was measured on one program in this run: ' : 'was measured on ' + pyRows.length + ' of the five programs in this run: ') +
+      pyRows.map((p) => `${label[p]} ${secs(rows[p].py)} seconds, ${Math.round(rows[p].py / rows[p].c)} times C`).join(', ') +
+      (pySkipped.length ? `. ${pySkipped.map((p) => label[p]).join(', ')} ${pySkipped.length === 1 ? 'was' : 'were'} skipped in this run, so the page carries no Python figure for ${pySkipped.length === 1 ? 'it' : 'them'}.` : '.') +
+      '</li>');
+  }
   return '<h2>Where Avelrik loses</h2>\n<ul>\n' + li.join('\n') + '\n</ul>';
 }
 const loses = benchmarksLoses();
