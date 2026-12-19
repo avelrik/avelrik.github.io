@@ -36,6 +36,17 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
    stamps from. Add the release line, run `node scripts/stamp-pages.mjs`, and read the
    diff: the setup's name, size and hash on install.html and download.html come from the
    record, not from a person.
+**One workflow in this repository is pinned to a release that was never published.**
+`.github/workflows/windows-setup.yml` decrypts `.github/private/avelrik-1.3.64.tar.gz.enc` and
+refuses the run unless the decrypted hash is the 1.3.64 one, then builds `windows/setup.nsi`, whose
+`VERSION` is `1.3.64`. The download directory holds 1.3.47, 1.3.51 and 1.3.54: 1.3.64 was cut and
+never published, so that job has had no working path since 1.3.54 and cannot build any later
+version without the write-only archive key. The setup is currently built with
+`scripts/windows-setup.nsi` from the release tree plus the runtime, launcher, licence texts and
+toolchain taken out of the last published setup. `verify-published-setup.yml` is the additive job
+that proves a published setup by downloading, installing and running it; it does not build
+anything, which is the point.
+
 6. **Say what is proved and what is not.** install.html states both: the payload is proved
    by extraction, and the install is proved on the Windows Server runner named in the release's
    record line - the
