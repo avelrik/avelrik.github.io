@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self' https://avelrik-run.vercel.app https://avelrik-lab-api.kodeai.workers.dev https://avelrik-lab.netlify.app; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avelrik changelog: every release, and what changed</title>
-<meta name="description" content="Every Avelrik release and what changed, newest first: the 1.3.54 notes and everything below them.">
+<meta name="description" content="Every Avelrik release and what changed, newest first: the 1.3.99 notes and everything below them.">
 <link rel="canonical" href="https://avelrik.github.io/changelog.html">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
 <meta property="og:title" content="Avelrik changelog: what changed, release by release">
-<meta property="og:description" content="Every Avelrik release and what changed, newest first: the 1.3.54 notes and everything below them.">
+<meta property="og:description" content="Every Avelrik release and what changed, newest first: the 1.3.99 notes and everything below them.">
 <meta property="og:url" content="https://avelrik.github.io/changelog.html">
 <meta property="og:image" content="https://avelrik.github.io/og-promo.png">
 <meta property="og:image:type" content="image/png">
@@ -23,18 +23,23 @@
 <meta property="og:image:alt" content="Avelrik: a small, statically typed programming language">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Avelrik changelog: what changed, release by release">
-<meta name="twitter:description" content="Every Avelrik release and what changed, newest first: the 1.3.54 notes and everything below them.">
+<meta name="twitter:description" content="Every Avelrik release and what changed, newest first: the 1.3.99 notes and everything below them.">
 <meta name="twitter:image" content="https://avelrik.github.io/og-promo.png">
 <link rel="stylesheet" href="/style.css?v=77b9b6522a5a">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what changed, release by release","description":"Every Avelrik release and what changed, newest first: the 1.3.54 notes and everything below them.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik changelog: what changed, release by release","description":"Every Avelrik release and what changed, newest first: the 1.3.99 notes and everything below them.","url":"https://avelrik.github.io/changelog.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"},"publisher":{"@id":"https://avelrik.github.io/#org"}}
 </script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a><a href="/examples.html">Examples</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-film.html">Films and cameras</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/compatibility.html">Compatibility</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html" aria-current="page">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
 <main>
 <h1>Changelog</h1>
 <p><b>Behaviour change in 1.3.39.</b> <code>str_split(s, "")</code> now splits into code points. It used to pass the empty separator through to <code>split</code>, which returns the whole string, so <code>str_split("ab", "")</code> gave one piece where <code>len</code> and <code>substr</code> count two. A program that relied on the old result should use <code>split(s, "")</code> or the whole string directly; the new result is what the name promised. It is the only change in these three releases that changes what an already-published program does.</p>
+<h2>v1.3.99 - a stream to write on, JSON to write it with, and a protocol server that answers</h2>
+<p><b>If you downloaded Avelrik before today, this is the release that fixes a bug you may have been hitting.</b> Programs with more than 512 top-level globals could lose live objects and crash at exit: the collector's root table was a fixed 512 entries and silently dropped every root past it, so a program with more globals than that had live objects freed under it and died somewhere unrelated, usually after it had written its output. Fixed since 1.3.60; the setup on the download page is the first one since 1.3.54, so anyone who downloaded before today is running the compiler that does it.</p>
+<p>A program can hold a conversation. <code>read_line</code> blocks until there is a line, <code>at_eof</code> separates an empty line from the end of input, and <code>flush</code> pushes an answer out before the next read, which is what a client on the other end needs. With <code>lib/json.avk</code> a program parses a frame and walks it, and <code>examples/mcp_server.avk</code> is a real MCP server that an official client lists tools from and calls.</p>
+<p>A scene can be lit by a lamp instead of painted: <code>light_point</code>, <code>light_off</code> and <code>light_intensity</code> put a light in the draw library, and a scene that asks for none renders the pixels it always rendered, byte for byte.</p>
+<p>A program can open a socket. <code>net_connect</code>, <code>net_listen</code>, <code>net_accept</code>, <code>net_send</code>, <code>net_recv</code> and <code>net_close</code>, plus the unix pair, native only. The gate drives a real X server over a unix socket and decodes a GetImage reply, so what is proved is a protocol and not just a connection.</p>
 <h2>v1.3.54 - the first ten minutes work</h2>
 <p><b>A program that draws to a page now names the command that runs it.</b> <code>avelrik run game.avk</code> on a program that uses a web-only built-in used to say <code>'key' is a web-only built-in. Compile with --target js, or run in the browser</code>, and following that advice lands on <code>runtime error: document is not defined</code> one step later, because those built-ins talk to a page's DOM and the JS backend needs a page too. The error now names the file it is compiling and the command that works, <code>build it with "avelrik build game.avk --target web -o game.html" and open game.html</code>, and it says why <code>--target js</code> is not enough.</p>
 <p><b>The getting-started guide stops pointing at programs that do not build.</b> <code>examples-pack/START.txt</code> said "Then try: shape.avk, model.avk, scene.avk, anim.avk, list_fn.avk", and three of those five stopped compiling when the <code>use models</code> module was removed on 9 December, so a person who followed the guide hit three dead programs out of six. The guide now lists the three that run, <code>hello.avk</code>, <code>list_fn.avk</code> and <code>shape.avk</code>, says in the same breath that the 3D pack is being rebuilt and why, and points at <code>avelrik new 3d</code>, which works today and writes a cube.obj and a cube.png. A row runs the guide on every cut: it runs each program the guide recommends and requires it to print something, and it runs the three the guide says are being rebuilt and requires them to still fail with the model-library message, so the guide and the pack cannot drift apart in either direction.</p>
@@ -280,6 +285,6 @@ if file_exists(&quot;save.txt&quot;) { best = int(file_read(&quot;save.txt&quot;
 <p>The whole file, including the 1.0.0 and 0.1.0 sections, is in the tarball as <code>CHANGELOG.md</code>. What this release does not do is in <a href="/docs/limits.html">the limits</a>.</p>
 
 </main>
-<footer><div class="bar"><p>Avelrik 1.3.54. This site is maintained by hand and served as plain files. Every version, size and hash on it comes from the build or is checked against it by a script. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.99. This site is maintained by hand and served as plain files. Every version, size and hash on it comes from the build or is checked against it by a script. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
 </body>
 </html>
