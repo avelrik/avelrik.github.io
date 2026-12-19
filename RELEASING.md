@@ -36,6 +36,12 @@ not the others is how the site came to serve a 1.3.20 setup beside a 1.3.34 lang
    stamps from. Add the release line, run `node scripts/stamp-pages.mjs`, and read the
    diff: the setup's name, size and hash on install.html and download.html come from the
    record, not from a person.
+**A push here publishes immediately, and Pages takes about a minute to serve it.** Right after a
+commit the new file's own URL answers 404 with a 5,268-byte error page; on 19 December the 1.3.99
+setup answered that six times over a minute before it went live. A check of a freshly pushed file
+has to retry for at least a minute, or it reports a good publish as a failure - and a cache-buster
+on the URL does not help, because the file is not there yet, not cached.
+
 **One workflow in this repository is pinned to a release that was never published.**
 `.github/workflows/windows-setup.yml` decrypts `.github/private/avelrik-1.3.64.tar.gz.enc` and
 refuses the run unless the decrypted hash is the 1.3.64 one, then builds `windows/setup.nsi`, whose
