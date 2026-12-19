@@ -39,3 +39,9 @@
 2026-12-17  20:20      23   20    3        0              1           1   (three runs from one new fingerprint inside 1.04s, 19:22:44-45Z; reported to main as a pattern, no id and no address recorded here)
 2026-12-18  08:19       0    0    0        0              0           0   (first line of the day: a fresh baseline, no comparison with yesterday)
 2026-12-18  10:19      12   12    0        0              0           0
+2026-12-18  12:19      43   40    3        2              2           2   (both people are known-ours ids: the lane's own browser checking the CSP)
+2026-12-18  16:39      54   48    6        2              3           3   (the new one is a self-identified GPTBot from a US datacenter: 3 runs, all ok, in 5.6s - below the threshold, noted not reported)
+2026-12-18  18:40      54   48    6        3              3           3   (unchanged people; one more page view)
+2026-12-18  20:07      54   48    6        3              3           3   (unchanged since 18:40)
+2026-12-18  22:07      54   48    6        3              3           3   (unchanged since 18:40)
+2026-12-19  08:07       0    0    0        0              0           0   (first line of the day: a fresh baseline, no comparison with yesterday)
