@@ -78,6 +78,7 @@ const ALLOWED = {
     "1.3.33": "named as history only: the release where exhausting memory was a silent kernel kill with exit 137",
   },
   "docs/builtins.html": {
+    "1.3.54": "the version the browser runner deploy reports, named in the sentence about what the playground can run",
     "1.3.83": "the release the built-in, keyword and library-function counts and the table on this page were measured on, ahead of the installer this site serves",
     "1.3.42": "the release the built-in counts on this page were measured on before 1.3.44",
     "1.3.41": "the release the built-in, keyword and library-function counts on this page were measured on, before 1.3.42",
@@ -86,10 +87,14 @@ const ALLOWED = {
     "1.3.20": "the release the table below the counts is a listing of, named as a snapshot",
   },
   "index.html": {
+    "1.3.54": "the version the browser runner deploy reports in its own /health, named beside the setup's version so a reader knows the two deploys differ",
     "1.3.7": "the release llms-full.txt says it is a snapshot of, named in the link text so a reader knows the file is not the current reference",
     "1.3.37": "the version the browser runner reports in its own /health, which is a separate deploy from the setup this site serves; check-limits-live compares this number against that endpoint every day",
     "1.3.34": "the language version the structured data states, stamped from limits.json's runner_version because that is what the runner serves",
     "1.2.0": "the release that added the four modules the homepage notes, which is a fact about 1.2.0 alone",
+  },
+  "playground.html": {
+    "1.3.54": "the version the browser runner deploy reports in its own /health; it is a separate deploy from the setup this site serves, and the page says so in the same sentence",
   },
   "download-archive.html": {
     "1.3.18": "a version in the download archive, which exists to list the setups this site used to serve and where each one went",
@@ -106,12 +111,14 @@ const ALLOWED = {
     "1.3.45": "a version in the download archive, which exists to list the setups this site used to serve and where each one went",
   },
   "compatibility.html": {
+    "1.3.54": "the release whose private-name count the paragraph states, in a run of sentences about what 1.3.43 through 1.3.54 shipped",
     "1.3.42": "the last release with no privacy in the library, named as the version a reader might be upgrading from",
     "1.3.43": "the release that made the 77 functions private, named as the break's own release",
     "1.3.47": "the release whose lib/ the 77 and the 293 were counted on, and the release that made the private-name message name the nearest public function",
     "1.3.49": "the release that published the six quat_* functions, dot3, sub3, mul3 and mix3 and added rig_find, quoted from its own CHANGELOG.md",
   },
   "benchmarks.html": {
+    "1.3.54": "the earlier results file, kept and linked because a live download is never removed; the page says it was measured on a different machine on 12 December 2026 and that its numbers are not row-for-row comparable with the 1.3.99 ones above",
     "1.3.49": "the release whose tarball the fib comparison is measured on: the depth guard's clamp test was deleted after it, and the pair is quoted as two releases rather than one",
     "1.3.50": "the release that deleted the depth guard's clamp test, named as the change rather than as a version anyone downloaded",
     "1.3.51": "the second tarball in the fib comparison, and the tree the 11 December table was measured on",
@@ -122,6 +129,7 @@ const ALLOWED = {
     "1.2.0": "the Mojo version in the dated history table, not a current comparison",
   },
   "install.html": {
+    "1.3.54": "the build whose 495 files were compared with the setup this site published at the time; a statement about that build, not about the one served now",
     "1.3.43": "the release that made 77 library functions private, named as the reason an old setup is for reproducing a build rather than for starting one",
     "16.2.0": "the GCC version the toolchain inside the setup carries, named in the licence paragraph",
     "14.0.0": "the mingw-w64 version whose headers and import libraries that toolchain carries",
@@ -131,6 +139,7 @@ const ALLOWED = {
   },
   "built-with.html": { "1.3.8": "the release the film was rendered on" },
   "examples.html": {
+    "1.3.54": "the version the browser runner deploy reports; the sentence names the setup's version beside it so a reader knows the two deploys differ",
     "1.3.37": "the version the browser runner reports in its own /health, which the run links on this page compile on; check-limits-live compares this number against that endpoint every day",
   },
   "docs/limits.html": {
@@ -150,6 +159,8 @@ const ALLOWED = {
     "1.3.35": "the release the silent cut was rendered on; the rebuild script checks that tree's compiler and model library by hash, so the page has to name it",
   },
   "download.html": {
+    "1.3.54": "the version the browser runner deploy reports, named beside the setup's own version because they are separate deploys",
+    "1.3.60": "the release that fixed the GC root cap, named as history in the sentence about what the setup fixes",
     "1.3.83": "the release these docs describe, named in the generated sentence that says the installer this site serves is older; the setup's own version is the site version beside it",
     "1.3.37": "the runner's version, named to say the playground runs on a separate deploy behind the site's language version",
     "1.3.34": "the source archive this page published while it was ahead of the installer, if a page sentence still names it",
