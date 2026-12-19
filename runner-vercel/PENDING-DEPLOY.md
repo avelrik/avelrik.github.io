@@ -1,3 +1,20 @@
+## 0. The counters read a round trip per record (this commit)
+
+/stats took 85 seconds on a store with under a thousand records and /users returned no bytes
+at all in 90. Not a scan and not work: store.mjs listText awaited one get per record, in
+series, so every request paid the store's ~90 ms per key, once per record ever written, and
+the cost grows with the history forever.
+
+listText now reads in bounded batches of 32 through one path for both backends. Proved without
+the real store by counting calls and timing a 20 ms round trip: svc2/test-store-reads.mjs,
+600 records 12,078 ms -> 391 ms, 200 records 4,028 -> 143 ms, 100 records 2,013 -> 83 ms, the
+same number of gets and the same order in every case. On the real store the timing proof is
+the first thing to do after the deploy, with the record count beside it.
+
+Still to come, and it is the real fix rather than this one: a day counters key incremented on
+the write path so /stats reads one key, all-time totals behind a periodic roll-up, and /users
+paginated with its first page sent as soon as it is built.
+
 # Everything waiting on one deploy
 
 Written 17 December 2026 because four separate changes are sitting behind the same

@@ -75,6 +75,24 @@ export function storeError() { return openError; }
 // caught and kept, so a failing put or get left the counters reading zero - a
 // plausible number - with nothing anywhere saying a write had failed.
 const last = { write: null, read: null, list: null };
+
+// HOW MANY STORE CALLS A REQUEST COSTS. The counters endpoint took 85 seconds on a
+// store with under a thousand records, which is not work - it is one network round
+// trip per record, in series. Counting calls is how that is proved and how a
+// regression is caught without a stopwatch: a request whose cost is proportional to
+// the answer makes a fixed number of calls, one proportional to the history makes
+// one per record.
+const calls = { list: 0, get: 0, put: 0 };
+export function storeCalls() { return { ...calls }; }
+
+// the keys under a prefix, without reading them - the harness needs the same list
+// the real path gets so the old loop and the new one read the same records
+export async function rowsForTest(prefix) {
+  const s = await store();
+  if (s) return (await s.list(prefix)).map((b) => ({ key: b.key }));
+  return fs.readdirSync(localBackend()).map((f) => decodeURIComponent(f)).filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key }));
+}
+export function storeCallsReset() { calls.list = 0; calls.get = 0; calls.put = 0; }
 const note = (slot, e, key) => { last[slot] = (key ? key + ': ' : '') + String((e && e.message) || e); };
 export function storeLast() { return { ...last }; }
 
@@ -95,21 +113,33 @@ export async function storeName() {
 }
 
 export async function putText(key, value) {
+  calls.put++;
   const s = await store();
   if (s) { try { return await s.put(key, value, "text/plain; charset=utf-8"); } catch (e) { note("write", e, key); throw e; } }
   fs.writeFileSync(path.join(localBackend(), encodeURIComponent(key)), value);
 }
 
 export async function getText(key) {
+  calls.get++;
   const s = await store();
   if (s) {
     let body;
     try { body = await s.get(key); } catch (e) { note("read", e, key); throw e; }
     return body ? Buffer.from(body).toString("utf8") : null;
   }
+  await fakeLatency();
   const f = path.join(localBackend(), encodeURIComponent(key));
   return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
 }
+
+// A round trip on a local directory costs nothing, which makes a timing test on it
+// meaningless. AVELRIK_STORE_LATENCY_MS puts the store's own cost back into the
+// directory backend so a harness can measure the difference between reading one key
+// at a time and reading thirty-two. It never touches Blob or Netlify.
+const fakeLatency = () => {
+  const ms = Number(process.env.AVELRIK_STORE_LATENCY_MS || 0);
+  return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
+};
 
 export async function putBytes(key, value) {
   const s = await store();
@@ -128,21 +158,47 @@ export async function getBytes(key) {
 }
 
 // every record under a prefix
+//
+// THE READS ARE CONCURRENT, IN BOUNDED BATCHES. This used to await one get at a time
+// for every row the list returned: a thousand records at the store's ~90 ms a round
+// trip is 90 seconds for one request, which is exactly what /stats and /users were
+// doing. Thirty-two at a time is 32 round trips in flight instead of one, the order
+// is kept, and the cost of a record is still one call - the number of calls is the
+// thing that has to change for the O(1) shape, and this is not that. It is the fix
+// that makes the site usable at the size it is today.
+const READ_BATCH = 32;
 export async function listText(prefix) {
   const s = await store();
-  const out = [];
+  calls.list++;
+  // one path for both backends, so the batching is exercised by the directory store
+  // in the test as well as by Blob in production - a fix that only exists on the
+  // backend the tests cannot reach is a fix nobody has run
+  let rows;
   if (s) {
-    let rows;
     try { rows = await s.list(prefix); } catch (e) { note("list", e, prefix); throw e; }
-    for (const b of rows) {
-      const body = await s.get(b.key);
-      if (body) out.push({ key: b.key, value: Buffer.from(body).toString("utf8") });
-    }
-    return out;
+  } else {
+    rows = fs.readdirSync(localBackend())
+      .map((f) => decodeURIComponent(f))
+      .filter((k) => k.startsWith(prefix))
+      .sort()
+      .map((key) => ({ key }));
   }
-  for (const f of fs.readdirSync(localBackend()).slice(0, 1000)) {
-    const key = decodeURIComponent(f);
-    if (key.startsWith(prefix)) out.push({ key, value: fs.readFileSync(path.join(localBackend(), f), "utf8") });
+  const out = [];
+  for (let i = 0; i < rows.length; i += READ_BATCH) {
+    const slice = rows.slice(i, i + READ_BATCH);
+    const got = await Promise.all(slice.map(async (b) => {
+      calls.get++;
+      if (s) {
+        try {
+          const body = await s.get(b.key);
+          return body ? { key: b.key, value: Buffer.from(body).toString("utf8") } : null;
+        } catch (e) { note("read", e, b.key); throw e; }
+      }
+      await fakeLatency();
+      const f = path.join(localBackend(), encodeURIComponent(b.key));
+      return fs.existsSync(f) ? { key: b.key, value: fs.readFileSync(f, "utf8") } : null;
+    }));
+    for (const g of got) if (g) out.push(g);
   }
   return out;
 }
