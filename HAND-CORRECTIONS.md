@@ -4,6 +4,11 @@
 
 Newest first. Each entry says what changed, where, and the reason.
 
+## 19 December 2026: what a wrapper needs from the command line
+
+- `docs/cli.html` gains a "Calling it from a wrapper" section, because Nufena runs Avelrik programs from its own wrapper and every one of these cost a run to find: `avelrik file.avk` with no command prints usage and exits 1 rather than running the file; the exit code is faithful (0, the program's own `exit(n)`, or 1 on a compile or runtime error); `node` must be on `PATH` because the compiler spawns it itself and otherwise stops with `spawnSync node ENOENT`; and no C compiler is needed because `run` falls back to the page backend, with `run file.avk --js` asking for it outright.
+- Every sentence there was measured on 1.3.99 on 19 December 2026, on a machine with node and gcc, with a PATH holding only a node symlink, and with a PATH holding nothing. Nothing in that section is inferred from the usage text.
+
 ## 16 December 2026: the runner's canvas gains the eleven calls 1.3.83 added
 
 - `runner-vercel/svc2/raster.mjs` draws triangle, ellipse, arc, pixel, polygon, translate, rotate, scale, xform_push, xform_pop and gradient, so a program compiled by 1.3.83 or later draws instead of failing to instantiate. The semantics are copied from the compiler's own canvas in `runtime/windows/gui.c`, not invented: the transform matrix and its composition order, the even-odd scanline polygon filler, the half-plane triangle test, the implicit ellipse test, the atan2 arc wedge, the per-pixel gradient projection, and the rule that a shape drawn under a transform is filled as a polygon.
