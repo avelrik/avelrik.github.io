@@ -358,9 +358,16 @@ text("drawn on the runner", 10.0, 24.0)
 
   function showResult(d) {
     clearResult();
-    if (d.stdout) {
+    // Warnings first, because they explain a result that looks like nothing: a program
+    // written as `fn main() { ... }` prints nothing at all, and "fn main is never called
+    // ... move those lines out of the function" is the difference between a beginner
+    // fixing their program and concluding the playground is broken.
+    var warns = (d.warnings && d.warnings.length)
+      ? d.warnings.map(function (w) { return "warning: " + (w.msg || w) + (w.line ? " (line " + w.line + ")" : ""); }).join("\n") + "\n\n"
+      : "";
+    if (warns || d.stdout) {
       out.hidden = false;
-      out.textContent = d.stdout;
+      out.textContent = warns + (d.stdout || "");
     }
     if (d.files && d.files.length) {
       files.textContent = "";

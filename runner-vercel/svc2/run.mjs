@@ -312,6 +312,11 @@ function result(result) {
     ok: !error,
     image,
     stdout: result.stdout || "",
+    // A warning is the compiler telling the writer something the program does not do.
+    // The CLI has always printed these; a host that only compiles dropped them, so a
+    // visitor who wrote `fn main` got an empty result box and no explanation. Present
+    // only when there is one, so an older client sees exactly the shape it saw before.
+    ...(Array.isArray(result.warnings) && result.warnings.length ? { warnings: result.warnings } : {}),
     error,
     width: result.width || 0,
     height: result.height || 0,
@@ -331,6 +336,10 @@ function describe(result, id) {
   const lines = [];
   if (result.error) lines.push(result.error);
   else lines.push("ok: the program ran");
+  if (Array.isArray(result.warnings) && result.warnings.length) {
+    lines.push("");
+    for (const w of result.warnings) lines.push("warning: " + String(w.msg || w) + (w.line ? " (line " + w.line + ")" : ""));
+  }
   if (result.stdout) {
     lines.push("");
     lines.push("stdout:");
