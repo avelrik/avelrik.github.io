@@ -1,0 +1,124 @@
+# Prove the setup the download page actually serves, on Windows.
+#
+# This is deliberately not the 1.3.64 job. That one builds a setup from an encrypted archive
+# committed to this repo, so it can only ever prove the version someone remembered to pin, and it
+# is pinned to a release that was never published. This one downloads the file a visitor
+# downloads, installs it, and runs it: an installer is proved by being installed, not by being
+# built.
+name: verify-published-setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version the setup must report (e.g. 1.3.99)'
+        required: true
+      setup:
+        description: 'The setup file name under /download/ (e.g. AvelrikSetup-1.3.99-fed26bd8.exe)'
+        required: true
+      sha256:
+        description: 'The sha256 the published file must have'
+        required: true
+
+jobs:
+  install-and-run:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: no C compiler on the runner before the install
+        shell: pwsh
+        run: |
+          # windows-latest ships gcc and clang from its mingw directory. The claim being tested is
+          # that the setup supplies a compiler, so the machine's are taken off PATH first and the
+          # run fails if any is still reachable: a compiler already present would make a green run
+          # prove nothing.
+          $names = 'gcc','g++','clang','clang++','cc','cl'
+          $keep = @()
+          foreach ($dir in ($env:PATH -split ';')) {
+            if ($dir -eq '') { continue }
+            $has = $false
+            foreach ($n in $names) { if (Test-Path (Join-Path $dir "$n.exe")) { $has = $true } }
+            if ($has) { Write-Host "off PATH for this job: $dir" } else { $keep += $dir }
+          }
+          $env:PATH = ($keep -join ';')
+          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $still = @()
+          foreach ($n in $names) { $c = Get-Command $n -ErrorAction SilentlyContinue; if ($c) { $still += "$n at $($c.Source)" } }
+          if ($still.Count -gt 0) { throw ("a compiler is still reachable, so this run cannot prove the setup supplies one: " + ($still -join '; ')) }
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host "runner OS: $($os.Caption) $($os.Version)"
+          Write-Host "no C compiler reachable before the install"
+
+      - name: download the file a visitor downloads, and check its hash
+        shell: pwsh
+        run: |
+          # cache-buster: this site's CDN serves a stale file for a while after a change, and a
+          # check against a stale copy would prove the wrong artifact.
+          $url = "https://avelrik.github.io/download/${{ inputs.setup }}?cb=${{ github.run_id }}"
+          Invoke-WebRequest -Uri $url -OutFile setup.exe
+          $h = (Get-FileHash setup.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "downloaded $url"
+          Write-Host "setup.exe $((Get-Item setup.exe).Length) bytes, sha256 $h"
+          if ($h -ne '${{ inputs.sha256 }}') { throw "the published file is not the release: $h" }
+
+      - name: install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath '.\setup.exe' -ArgumentList '/S' -Wait -PassThru
+          Write-Host "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "installer exited $($p.ExitCode)" }
+
+      - name: the install landed, the compiler is in it, PATH was written, the licences are there
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Avelrik'
+          if (-not (Test-Path (Join-Path $dir 'bin\avelrik.js'))) { throw "no bin\avelrik.js in $dir" }
+          if (-not (Test-Path (Join-Path $dir 'toolchain\mingw64\bin\x86_64-w64-mingw32-gcc.exe'))) { throw "the compiler the setup carries is not in the install" }
+          $path = [Environment]::GetEnvironmentVariable('Path','User')
+          if ($path -notlike "*$dir*") { throw "PATH was not written" }
+          $lic = Join-Path $dir 'LICENSES'
+          foreach ($f in 'COPYING3.txt','COPYING3.LIB.txt','COPYING.RUNTIME.txt','NOTICE.txt','SOURCES.txt') {
+            if (-not (Test-Path (Join-Path $lic $f))) { throw "LICENSES\$f is missing from the install" }
+          }
+          $notice = Get-Content (Join-Path $lic 'NOTICE.txt') -Raw
+          if ($notice -notmatch 'WRITTEN OFFER OF SOURCE') { throw 'NOTICE.txt carries no written offer of source' }
+          Write-Host "install at $dir, compiler inside it, PATH carries it, licence texts and offer present"
+
+      - name: avelrik reports the published version
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          $v = (& avelrik --version | Out-String).Trim()
+          Write-Host "avelrik --version: $v"
+          if ($v -notmatch [regex]::Escape('${{ inputs.version }}')) { throw "the installed compiler is not ${{ inputs.version }}: $v" }
+
+      - name: it builds natively with the compiler the setup carries, and the result runs
+        shell: pwsh
+        run: |
+          # 1.3.99 falls back to JavaScript silently when it finds no compiler, so the proof is not
+          # a message: it is an exe. JavaScript cannot produce one, and the machine's compilers are
+          # off PATH, so an exe that runs can only have come from toolchain\mingw64 in the install.
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          Set-Location "$env:LOCALAPPDATA\Avelrik"
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'hello-native.exe'
+          avelrik build examples\hello.avk --target native -o $exe
+          if (-not (Test-Path $exe)) { throw "no native exe produced, so the bundled compiler was not used" }
+          $o = & $exe | Out-String
+          Write-Host $o
+          if ($o -notmatch 'Hello, world!') { throw "the native exe did not run" }
+          Write-Host "built and ran a native exe with the compiler inside the install"
+
+      - name: a program runs, and the Windows target builds and runs
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:LOCALAPPDATA\Avelrik;$env:PATH"
+          Set-Location "$env:LOCALAPPDATA\Avelrik"
+          $out = & avelrik run examples\hello.avk 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'Hello, world!') { throw "the program did not print its output" }
+          $win = Join-Path $env:GITHUB_WORKSPACE 'hello-win.exe'
+          avelrik build examples\hello.avk --target windows -o $win
+          if (-not (Test-Path $win)) { throw "no Windows exe produced" }
+          $w = & $win | Out-String
+          if ($w -notmatch 'Hello, world!') { throw "the Windows exe did not run" }
+          Write-Host "the Windows target builds and runs"
