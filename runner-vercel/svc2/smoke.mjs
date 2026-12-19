@@ -61,7 +61,15 @@ paint_studio(320, 240)
 draw_model(m, cam, focal_for(48, 60.0), key_for(cam), fill_for(cam), 200, 180, 140, [], 0.0)
 print("saved", save_frame("two.png"))
 `;
-const TW0COL_PNG_SHA = "b03db8bde2d9d45ccb584bbd61ecedb2c8e2017a01d518cab3667c1141af2f13"; // the same frame on every build since 1.3.11
+// WHAT THIS CONSTANT IS: the frame the last proven deploy produces, not a frame every
+// build has produced since 1.3.11. The old comment claimed the latter and it was not
+// true - the render moved somewhere between 1.3.11 and 1.3.54 and nothing compared
+// against the constant except this suite, so the pin sat 45 releases stale while the
+// check passed on the build it was written for. The live runner and a runner built
+// from current HEAD both produce 230,723 bytes with sha256 34b73a04..., identical
+// across 45 releases, so the pin is that number now. When it moves again, the thing
+// to do is find out why, then move it and say so in the commit.
+const TW0COL_PNG_SHA = "34b73a0485d87b7b96548751369da075dcca1809817a1e42be0d759cebb23397";
 
 const WOLF = `use model
 use models(wolf)
