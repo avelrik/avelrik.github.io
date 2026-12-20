@@ -2,31 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self' https://avelrik-counters.kodeai.workers.dev https://avelrik-run.vercel.app https://avelrik-lab-api.kodeai.workers.dev https://avelrik-lab.netlify.app; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik model shelf: being rebuilt</title>
-<meta name="description" content="The model library is being rebuilt from the ground up. The previous catalogue has been removed. This page will describe the new one when it ships.">
+<title>Avelrik model shelf: 13 builders in one family</title>
+<meta name="description" content="What is in the model library, counted from its own files: 13 builders in one family. The release carries no variants.txt, so its shape and variant counts are unknown.">
 <link rel="canonical" href="https://avelrik.github.io/shelf.html">
-<meta name="robots" content="noindex">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
-<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik model shelf: being rebuilt">
-<meta property="og:description" content="The model library is being rebuilt from the ground up. The previous catalogue has been removed. This page will describe the new one when it ships.">
+<meta property="og:title" content="Avelrik model shelf: 13 builders in one family">
+<meta property="og:description" content="13 builders in one family; shape and variant counts are not declared in this release, counted from the library's own files.">
 <meta property="og:url" content="https://avelrik.github.io/shelf.html">
 <link rel="stylesheet" href="/style.css">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Avelrik model shelf: being rebuilt","description":"The model library is being rebuilt from the ground up. The previous catalogue has been removed. This page will describe the new one when it ships.","url":"https://avelrik.github.io/shelf.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Avelrik model shelf","description":"13 builders in one family, counted from the library's own files.","url":"https://avelrik.github.io/shelf.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"}}
+</script>
 <header><div class="bar"><a class="brand" href="/">Avelrik</a><nav><a href="/3d.html">3D</a><details><summary>Learn</summary><div class="menu"><a href="/playground.html">Playground</a><a href="/build.html">Build a file</a><a href="/examples.html">Examples</a></div></details><details><summary>Docs</summary><div class="menu"><a href="/docs/language.html">Language</a><a href="/docs/3d.html">3D methods</a><a href="/docs/3d-film.html">Films and cameras</a><a href="/docs/3d-rig.html">Rigs and animation</a><a href="/docs/builtins.html">Built-ins</a><a href="/docs/cli.html">Command line</a><a href="/docs/spec.html">Spec</a><a href="/docs/features.html">Features</a><a href="/docs/limits.html">Limits</a><a href="/docs/roadmap.html">Roadmap</a><a href="/compatibility.html">Compatibility</a><a href="/CHECKS.md">Checks</a></div></details><a href="/download.html">Download</a><a href="/changelog.html">Changelog</a><details><summary>More</summary><div class="menu"><a href="/for-ai.html">For AI</a><a href="/built-with.html">Built with</a></div></details></nav></div></header>
-<main>
+<main class="shelf">
 <h1>The model shelf</h1>
-<p class="lede">The model library is being rebuilt from the ground up. The previous catalogue has been removed. This page will describe the new one when it ships.</p>
+<p class="lede">What is in the model library: 13 builders in one family, counted from <code>lib/models/families.txt</code>. The shape and variant counts are <b>unknown for this release</b>, because its <code>lib/models</code> does not carry <code>variants.txt</code>; this page prints no number for them rather than a zero. The <a href="/gallery.html">gallery</a> has a picture of every builder.</p>
+<ul class="famnav"><li><a href="#fam-mammals">mammals <span>13</span></a></li></ul>
+<table><tr><th>Family</th><th>Builders</th></tr>
+<tr><td><a href="#fam-mammals">mammals</a></td><td>13</td></tr>
+<tr><td>All</td><td>13</td></tr>
+</table>
+<h2 class="mfam" id="fam-mammals">mammals</h2>
+<p class="mcount">13 builders</p>
+<ul>
+<li><code>bear</code></li>
+<li><code>boar</code></li>
+<li><code>cat</code></li>
+<li><code>cow</code></li>
+<li><code>deer</code></li>
+<li><code>dog</code></li>
+<li><code>fox</code></li>
+<li><code>goat</code></li>
+<li><code>hare</code></li>
+<li><code>horse</code></li>
+<li><code>mouse</code></li>
+<li><code>rabbit</code></li>
+<li><code>wolf</code></li>
+</ul>
+<h2>How these numbers were counted</h2>
+<p>The builder count on this page is counted from <code>lib/models/families.txt</code>, which says which builder belongs to which family. The shape and variant counts are not here because the release does not carry <code>lib/models/variants.txt</code>, the file they are counted from: they are unknown, not zero. The page is written by <code>scripts/gen-shelf.mjs</code>, which writes what it can source and names what it cannot.</p>
+<pre><code>node scripts/gen-shelf.mjs path/to/avelrik-1.3.99/lib/models</code></pre>
+<p>Counted from the files in the 1.3.99 release on 2026-12-20. Regenerate it when a release changes the library: a shelf whose counts are typed is a shelf that lies one release later.</p>
 </main>
-<footer><div class="bar"><p>Avelrik 1.3.99. This site is maintained by hand and served as plain files. Every version, size and hash on it comes from the build or is checked against it by a script. No cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p><p><a href="/terms.html">Terms</a>: what you may do with Avelrik, and what you may not.</p></div></footer>
+<footer><div class="bar"><p>Avelrik 1.3.99. This site is generated by a program written in Avelrik and served as plain files: no cookies, no analytics, nothing loaded from another host. No scripts.</p><p><a href="/api.html">API</a>: POST a program, get the picture back.</p><p><a href="/for-ai.txt">for-ai</a>: the whole language in one plain-text file, for a model or a crawler.</p></div></footer>
 </body>
 </html>

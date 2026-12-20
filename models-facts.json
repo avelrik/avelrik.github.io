@@ -1,0 +1,16 @@
+{
+  "source": "avelrik-1.3.99 lib/models",
+  "measured_from": "families.txt only: the artifact carries no lib/models/variants.txt, so the shape and variant counts are unknown for this release",
+  "builders": 13,
+  "shapes": null,
+  "variants": null,
+  "variants_known": false,
+  "families": 1,
+  "perFamily": {
+    "mammals": {
+      "builders": 13,
+      "shapes": 13,
+      "variants": 0
+    }
+  }
+}

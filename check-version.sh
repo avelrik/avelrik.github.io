@@ -319,7 +319,7 @@ if [ -n "$src" ]; then
        sed 's/^/  /' "$tmp/builtins.log" | head -10; countunrun=1 ;;
   esac
 elif [ "$srccovered" = "1" ]; then
-  if [ -n "$pages_verdict" ]; then echo "built-in count check: the pages carry $pages_verdict; the facts against the compiler are covered by the source report"; fi
+  if [ -n "$pages_verdict" ]; then echo "built-in count check: $pages_verdict; the facts against the compiler are covered by the source report"; fi
 else
   if [ -n "$pages_verdict" ]; then echo "built-in count check passed for $v for the pages only: $pages_verdict. The facts themselves were NOT checked against a compiler: no language tree"; fi
   countunrun=1

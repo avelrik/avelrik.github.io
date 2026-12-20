@@ -640,6 +640,23 @@ checker against it: exit 1 with a `DIFFERS` line naming the runner's version, ex
 exits before it measures looks like evidence while producing none; this one is run, and run against
 something that should make it fail.
 
+## The model shelf counts what the release ships, and says what it cannot (20 December 2026)
+
+`gen-shelf.mjs` read `lib/models/families.txt` and `lib/models/variants.txt` and exited on the missing
+one, which is how the model count came to be reported as FAILED on every run of the guard. The 1.3.99
+artifact carries `families.txt` and six `.avk` files and no `variants.txt`, so the failure looked like a
+missing input. It was not only that: the script also carried nine stamp rules for variant and shape
+counts on `gallery.html`, `models.html`, `llms.txt` and `llms-full.txt`, and none of the nine matches any
+page - the pages stopped describing the model library when the catalogue was retired, so every rule
+matched nothing, and a rule that matches nothing can never fail. They were removed rather than left as
+decoration.
+
+What the script does now: it counts builders per family from `families.txt`, writes `shelf.html` from
+that, and where `variants.txt` is absent it prints no shape or variant number and says in one sentence
+that they are unknown for this release because the artifact does not carry the file. The report carries
+the same fact in its machine-readable line. `--check` now compares the page with the measurement rather
+than with a page that no longer exists.
+
 ## The three checks that need the release tree are written down (20 December 2026)
 
 The doc check, the built-in count against the compiler and the model count compare the pages with

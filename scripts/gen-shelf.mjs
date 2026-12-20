@@ -27,7 +27,12 @@ if (!dir) {
 const version = fs.readFileSync(path.join(root, 'site-version.txt'), 'utf8').trim();
 
 const famText = fs.readFileSync(path.join(dir, 'families.txt'), 'utf8');
-const varText = fs.readFileSync(path.join(dir, 'variants.txt'), 'utf8');
+// variants.txt is not in every release. The 1.3.99 artifact ships families.txt and six
+// .avk files and no variants.txt, so the variant counts are unknown for it - unknown, not
+// zero - and the page says so rather than printing a number it cannot source.
+const varPath = path.join(dir, 'variants.txt');
+const variantsKnown = fs.existsSync(varPath);
+const varText = variantsKnown ? fs.readFileSync(varPath, 'utf8') : '';
 
 // families.txt: one "builder family" line each, comments and blanks skipped.
 const byFamily = new Map();
@@ -69,11 +74,11 @@ const varRows = [...summary.values()].reduce((n, s) => n + s.rows, 0);
 const totalModels = [...summary.values()].reduce((n, s) => n + s.models, 0);
 const totalVariants = [...summary.values()].reduce((n, s) => n + s.variants, 0);
 const variantNames = models.reduce((n, m) => n + m.variants.length, 0);
-if (famRows !== varRows) {
+if (variantsKnown && famRows !== varRows) {
   console.error('the two files disagree: families.txt lists ' + famRows + ' builders, variants.txt counts ' + varRows + ' rows');
   process.exit(1);
 }
-if (variantNames !== totalVariants) {
+if (variantsKnown && variantNames !== totalVariants) {
   console.error('variants.txt disagrees with itself: ' + totalVariants + ' declared variants in the summary, ' + variantNames + ' listed');
   process.exit(1);
 }
@@ -99,32 +104,25 @@ for (const f of famList) {
 }
 const facts = {
   source: path.basename(path.dirname(path.dirname(path.resolve(dir)))) + ' lib/models',
-  measured_from: 'families.txt (which builder is in which family) and variants.txt (the per-family summary and the variant blocks)',
+  measured_from: variantsKnown
+    ? 'families.txt (which builder is in which family) and variants.txt (the per-family summary and the variant blocks)'
+    : 'families.txt only: the artifact carries no lib/models/variants.txt, so the shape and variant counts are unknown for this release',
   builders: famRows,
-  shapes: totalModels,
-  variants: totalVariants,
+  shapes: variantsKnown ? totalModels : null,
+  variants: variantsKnown ? totalVariants : null,
+  variants_known: variantsKnown,
   families: famList.length,
   perFamily,
 };
 
-const STAMPS = [
-  ['gallery.html', /(\d+) pictures, one for each builder/g, (f) => f.builders + ' pictures, one for each builder', 'the gallery count'],
-  ['gallery.html', /(\d+) pictures: one for each builder in the model library, (\d+) shapes and (\d+) declared variants/g,
-    (f) => f.builders + ' pictures: one for each builder in the model library, ' + f.shapes + ' shapes and ' + f.variants + ' declared variants', 'the gallery lede'],
-  ['gallery.html', /: (\d+) shapes and (\d+) declared variants, grouped by family/g,
-    (f) => ': ' + f.shapes + ' shapes and ' + f.variants + ' declared variants, grouped by family', 'the gallery second sentence'],
-  ['models.html', /(\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families/g,
-    (f) => f.builders + ' builders in ' + famWord + ' families', 'the models count'],
-  ['models.html', /(\d+) shapes, and the (\d+) declared variants/g,
-    (f) => f.shapes + ' shapes, and the ' + f.variants + ' declared variants', 'the models shapes sentence'],
-  ['models.html', /See all (\d+) models/g, (f) => 'See all ' + f.builders + ' models', 'the gallery button'],
-  ['llms.txt', /(\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families, the call for each/g,
-    (f) => f.builders + ' builders in ' + famWord + ' families, the call for each', 'the llms.txt model line'],
-  ['llms-full.txt', /The library carries (\d+) builders in (?:eight|nine|ten|seven|six|five|four|three|two|one|\d+) families, (\d+) shapes and (\d+) declared variants/g,
-    (f) => 'The library carries ' + f.builders + ' builders in ' + famWord + ' families, ' + f.shapes + ' shapes and ' + f.variants + ' declared variants', 'the llms-full model line'],
-  ['models.html', /(\d+) names in the taxonomy, (\d+) builder functions, (\d+) of them declared variants/g,
-    (f) => f.builders + ' names in the taxonomy, ' + f.builders + ' builder functions, ' + f.variants + ' of them declared variants', 'the cross-check sentence'],
-];
+// The nine stamp rules that used to live here stamped variant and shape counts into
+// gallery.html, models.html, llms.txt and llms-full.txt. None of them matches a page any
+// more: when the catalogue was retired the pages stopped describing the model library, so
+// every one of the nine matched nothing, and a rule that matches nothing can never fail.
+// They were removed on 20 December 2026 rather than left as decoration; CHECKS.md records
+// why. What remains is this script's real job: write shelf.html and models-facts.json from
+// the files the release actually ships.
+const STAMPS = [];
 
 let bad = 0;
 for (const [file, re, build, what] of STAMPS) {
@@ -143,95 +141,92 @@ for (const [file, re, build, what] of STAMPS) {
   if (after !== before) { fs.writeFileSync(p, after); console.log('  ' + file + ': ' + what + ' -> ' + want); }
 }
 
-// the family chips on models.html: one <span>N</span> per family, the shape count
-{
-  const p = path.join(root, 'models.html');
-  let html = fs.readFileSync(p, 'utf8');
-  const before = html;
-  for (const f of famList) {
-    const re = new RegExp('(<a href="#fam-' + f + '">[A-Za-z]+ <span>)(\\d+)(</span>)', 'g');
-    if (!re.test(html)) { console.error('gen-shelf: models.html has no chip for ' + f); bad++; continue; }
-    html = html.replace(re, '$1' + perFamily[f].shapes + '$3');
-  }
-  if (checkOnly) { if (html !== before) { console.error('gen-shelf: models.html family chips do not match the library'); bad++; } }
-  else if (html !== before) { fs.writeFileSync(p, html); console.log('  models.html: family chips restamped'); }
-}
-
 if (bad) { console.error('gen-shelf: ' + bad + ' problem(s)'); process.exit(1); }
-if (checkOnly) {
-  console.log('gen-shelf check passed: both pages carry ' + facts.builders + ' builders, ' + facts.shapes + ' shapes, ' + facts.variants + ' variants, ' + famWord + ' families');
-  process.exit(0);
-}
-fs.writeFileSync(path.join(root, 'models-facts.json'), JSON.stringify(facts, null, 2) + '\n');
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const slug = (s) => 'fam-' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const today = new Date().toISOString().slice(0, 10);
-
 const fams = famList;
 const famCountWord = famWord;
-const head = `<!doctype html>
+const famPhrase = famWord + (famList.length === 1 ? ' family' : ' families');
+
+function shelfPage() {
+  const variantsClause = variantsKnown
+    ? ', ' + totalModels + ' shapes and ' + totalVariants + ' declared variants'
+    : '. The release carries no variants.txt, so its shape and variant counts are unknown';
+  const head = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avelrik model shelf: ${famRows} builders in ${famCountWord} families</title>
-<meta name="description" content="What is in the model library, counted from its own files: ${famRows} builders in ${famCountWord} families, ${totalModels} shapes and ${totalVariants} declared variants, family by family.">
+<title>Avelrik model shelf: ${famRows} builders in ${famPhrase}</title>
+<meta name="description" content="What is in the model library, counted from its own files: ${famRows} builders in ${famPhrase}${variantsClause}.">
 <link rel="canonical" href="https://avelrik.github.io/shelf.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Avelrik">
-<meta property="og:title" content="Avelrik model shelf: ${famRows} builders in ${famCountWord} families">
-<meta property="og:description" content="${famRows} builders, ${totalModels} shapes, ${totalVariants} declared variants, counted from the library's own families.txt and variants.txt.">
+<meta property="og:title" content="Avelrik model shelf: ${famRows} builders in ${famPhrase}">
+<meta property="og:description" content="${famRows} builders in ${famPhrase}${variantsKnown ? ', ' + totalModels + ' shapes, ' + totalVariants + ' declared variants' : '; shape and variant counts are not declared in this release'}, counted from the library's own files.">
 <meta property="og:url" content="https://avelrik.github.io/shelf.html">
 <link rel="stylesheet" href="/style.css">
 <meta name="generator" content="Avelrik">
 </head>
 <body>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Avelrik model shelf","description":"${famRows} builders in ${famCountWord} families, counted from the library's own files.","url":"https://avelrik.github.io/shelf.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"Avelrik model shelf","description":"${famRows} builders in ${famPhrase}, counted from the library's own files.","url":"https://avelrik.github.io/shelf.html","inLanguage":"en","isPartOf":{"@id":"https://avelrik.github.io/#site"}}
 </script>`;
 
-const navMatch = /<header><div class="bar">[\s\S]*?<\/header>/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
-if (!navMatch) { console.error('gen-shelf: cannot find the header in index.html'); process.exit(1); }
+  const navMatch = /<header><div class="bar">[\s\S]*?<\/header>/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+  if (!navMatch) { console.error('gen-shelf: cannot find the header in index.html'); process.exit(1); }
 
-const rows = fams.map((f) => {
-  const s = summary.get(f) || { rows: byFamily.get(f).length, models: byFamily.get(f).length, variants: 0 };
-  return `<tr><td><a href="#${slug(f)}">${f}</a></td><td>${s.rows}</td><td>${s.models}</td><td>${s.variants}</td></tr>`;
-}).join('\n');
+  const rows = fams.map((f) => variantsKnown
+    ? `<tr><td><a href="#${slug(f)}">${f}</a></td><td>${perFamily[f].builders}</td><td>${perFamily[f].shapes}</td><td>${perFamily[f].variants}</td></tr>`
+    : `<tr><td><a href="#${slug(f)}">${f}</a></td><td>${perFamily[f].builders}</td></tr>`).join('\n');
+  const tableHead = variantsKnown
+    ? '<table><tr><th>Family</th><th>Builders</th><th>Shapes</th><th>Declared variants</th></tr>'
+    : '<table><tr><th>Family</th><th>Builders</th></tr>';
+  const tableFoot = variantsKnown
+    ? `<tr><td>All</td><td>${famRows}</td><td>${totalModels}</td><td>${totalVariants}</td></tr>`
+    : `<tr><td>All</td><td>${famRows}</td></tr>`;
 
-const nav = fams.map((f) => `<li><a href="#${slug(f)}">${f} <span>${(summary.get(f) || { rows: byFamily.get(f).length }).rows}</span></a></li>`).join('');
+  const nav = fams.map((f) => `<li><a href="#${slug(f)}">${f} <span>${perFamily[f].builders}</span></a></li>`).join('');
 
-const sections = fams.map((f) => {
-  const s = summary.get(f) || { rows: byFamily.get(f).length, models: byFamily.get(f).length, variants: 0 };
-  // The list is every builder families.txt gives this family - all of them, not
-  // only the ones variants.txt mentions - with its declared variant named under
-  // the model it belongs to. This is the second rendering of the same data the
-  // table counts, so the two are checked against each other below.
-  const items = byFamily.get(f).map((name) => {
-    const m = models.find((x) => x.name === name);
-    return m && m.variants.length
-      ? `<li><code>${esc(name)}</code> and the declared variant ${m.variants.map((v) => '<code>' + esc(v) + '</code>').join(', ')}</li>`
-      : `<li><code>${esc(name)}</code></li>`;
-  }).join('\n');
-  return `<h2 class="mfam" id="${slug(f)}">${f}</h2>
-<p class="mcount">${s.rows} builders, ${s.models} shapes, ${s.variants} declared ${s.variants === 1 ? 'variant' : 'variants'}</p>
+  const sections = fams.map((f) => {
+    const items = byFamily.get(f).map((name) => {
+      const m = models.find((x) => x.name === name);
+      return m && m.variants.length
+        ? `<li><code>${esc(name)}</code> and the declared variant ${m.variants.map((v) => '<code>' + esc(v) + '</code>').join(', ')}</li>`
+        : `<li><code>${esc(name)}</code></li>`;
+    }).join('\n');
+    const count = variantsKnown
+      ? `${perFamily[f].builders} builders, ${perFamily[f].shapes} shapes, ${perFamily[f].variants} declared ${perFamily[f].variants === 1 ? 'variant' : 'variants'}`
+      : `${perFamily[f].builders} builders`;
+    return `<h2 class="mfam" id="${slug(f)}">${f}</h2>
+<p class="mcount">${count}</p>
 <ul>
 ${items}
 </ul>`;
-}).join('\n');
+  }).join('\n');
 
-const body = `${head}
+  const lede = variantsKnown
+    ? `What is in the model library: ${famRows} builders in ${famPhrase}, ${totalModels} shapes and ${totalVariants} declared variants. A declared variant is one shape distinguished by colour, size or ornament, measured at two scales and written down in <code>variants.txt</code>, so it counts inside the family of the model it belongs to. The <a href="/gallery.html">gallery</a> has a picture of every builder; <a href="/models.html">the model library page</a> has the call for each family.`
+    : `What is in the model library: ${famRows} builders in ${famPhrase}, counted from <code>lib/models/families.txt</code>. The shape and variant counts are <b>unknown for this release</b>, because its <code>lib/models</code> does not carry <code>variants.txt</code>; this page prints no number for them rather than a zero. The <a href="/gallery.html">gallery</a> has a picture of every builder.`;
+
+  const how = variantsKnown
+    ? `<p>Every number on this page is counted from the library's own files, not typed: <code>lib/models/families.txt</code> says which builder belongs to which family, and <code>lib/models/variants.txt</code> carries the per-family summary line and the variant blocks. The page is written by <code>scripts/gen-shelf.mjs</code>, which refuses to write it if the two files disagree about how many builders there are or if the variant summary disagrees with the variant list.</p>`
+    : `<p>The builder count on this page is counted from <code>lib/models/families.txt</code>, which says which builder belongs to which family. The shape and variant counts are not here because the release does not carry <code>lib/models/variants.txt</code>, the file they are counted from: they are unknown, not zero. The page is written by <code>scripts/gen-shelf.mjs</code>, which writes what it can source and names what it cannot.</p>`;
+
+  return `${head}
 ${navMatch[0]}
 <main class="shelf">
 <h1>The model shelf</h1>
-<p class="lede">What is in the model library: ${famRows} builders in ${famCountWord} families, ${totalModels} shapes and ${totalVariants} declared variants. A declared variant is one shape distinguished by colour, size or ornament, measured at two scales and written down in <code>variants.txt</code>, so it counts inside the family of the model it belongs to. The <a href="/gallery.html">gallery</a> has a picture of every builder; <a href="/models.html">the model library page</a> has the call for each family.</p>
+<p class="lede">${lede}</p>
 <ul class="famnav">${nav}</ul>
-<table><tr><th>Family</th><th>Builders</th><th>Shapes</th><th>Declared variants</th></tr>
+${tableHead}
 ${rows}
-<tr><td>All</td><td>${famRows}</td><td>${totalModels}</td><td>${totalVariants}</td></tr>
+${tableFoot}
 </table>
 ${sections}
 <h2>How these numbers were counted</h2>
-<p>Every number on this page is counted from the library's own files, not typed: <code>lib/models/families.txt</code> says which builder belongs to which family, and <code>lib/models/variants.txt</code> carries the per-family summary line and the variant blocks. The page is written by <code>scripts/gen-shelf.mjs</code>, which refuses to write it if the two files disagree about how many builders there are or if the variant summary disagrees with the variant list.</p>
+${how}
 <pre><code>node scripts/gen-shelf.mjs path/to/avelrik-${version}/lib/models</code></pre>
 <p>Counted from the files in the ${version} release on ${today}. Regenerate it when a release changes the library: a shelf whose counts are typed is a shelf that lies one release later.</p>
 </main>
@@ -239,6 +234,19 @@ ${sections}
 </body>
 </html>
 `;
+}
 
-fs.writeFileSync(path.join(root, 'shelf.html'), body);
-console.log('shelf.html written: ' + famRows + ' builders, ' + totalModels + ' shapes, ' + totalVariants + ' declared variants, ' + fams.length + ' families');
+if (checkOnly) {
+  const want = shelfPage();
+  const have = fs.readFileSync(path.join(root, 'shelf.html'), 'utf8');
+  if (want !== have) { console.error('gen-shelf: shelf.html does not match the library files: re-run without --check'); process.exit(1); }
+  console.log('gen-shelf check passed: shelf.html carries ' + facts.builders + ' builders, ' +
+    (variantsKnown ? facts.shapes + ' shapes, ' + facts.variants + ' variants, ' : 'shape and variant counts unknown, ') + famPhrase);
+  process.exit(0);
+}
+
+fs.writeFileSync(path.join(root, 'models-facts.json'), JSON.stringify(facts, null, 2) + '\n');
+fs.writeFileSync(path.join(root, 'shelf.html'), shelfPage());
+console.log('shelf.html written: ' + famRows + ' builders, ' +
+  (variantsKnown ? totalModels + ' shapes, ' + totalVariants + ' declared variants, ' : 'shape and variant counts unknown, ') +
+  fams.length + ' families');
