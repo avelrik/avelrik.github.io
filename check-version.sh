@@ -210,6 +210,27 @@ else
   fi
 fi
 
+# No tree here. The three checks that need one - the doc check, the built-in count against
+# the compiler, and the model count - are covered by the report written at prepublish, on
+# the unpacked release, and this verifies that report instead of the tree: it must exist,
+# name this release, describe the archive the release record names, and say every check
+# passed. Missing, stale or mismatched is a failure, and so is a check that failed in it.
+# The archive being absent is no longer a red: the comparison it stood for has already
+# happened and been written down. Only an unreadable file is "could not run".
+srccovered=0
+srcreportfail=0
+if [ -z "$src" ]; then
+  if node scripts/check-source-report.mjs > "$tmp/srcreport.log" 2>&1; then
+    sed 's/^/  /' "$tmp/srcreport.log" | tail -4
+    echo "source checks: covered by source-report.json for $v (no tree here to compare with)"
+    srccovered=1
+  else
+    echo "source report FAILED for $v: the doc, built-in and model checks are not covered"
+    sed 's/^/  /' "$tmp/srcreport.log" | head -20
+    srcreportfail=1
+  fi
+fi
+
 stampfail=0
 stampbad=0
 node scripts/stamp-pages.mjs --check > "$tmp/stamp.log" 2>&1 || stampbad=$?
@@ -230,8 +251,11 @@ if [ -n "$src" ]; then
     1) echo "doc check FAILED for $v"; docfail=1 ;;
     *) echo "doc check NOT run for $v (exit $docbad)"; docunrun=1 ;;
   esac
+elif [ "$srccovered" = "1" ]; then
+  echo "doc check: covered by the source report"
 else
   echo "doc check NOT run: it compares the pages against the artifact's docs/SPEC.md"
+  docunrun=1
 fi
 
 # Two halves, and they are reported apart because they answer different
@@ -294,6 +318,8 @@ if [ -n "$src" ]; then
     *) echo "built-in count check NOT run for $v against the compiler: gen-builtins --verify-source exited $srcbad"
        sed 's/^/  /' "$tmp/builtins.log" | head -10; countunrun=1 ;;
   esac
+elif [ "$srccovered" = "1" ]; then
+  if [ -n "$pages_verdict" ]; then echo "built-in count check: the pages carry $pages_verdict; the facts against the compiler are covered by the source report"; fi
 else
   if [ -n "$pages_verdict" ]; then echo "built-in count check passed for $v for the pages only: $pages_verdict. The facts themselves were NOT checked against a compiler: no language tree"; fi
   countunrun=1
@@ -304,7 +330,9 @@ fi
 # missing file: that used to be reported as FAILED, which is a check crying wolf
 # about a directory nobody shipped. Look for the directory first and say so.
 shelffail=0; shelfunrun=0
-if [ -z "$src" ]; then
+if [ -z "$src" ] && [ "$srccovered" = "1" ]; then
+  echo "model count check: covered by the source report"
+elif [ -z "$src" ]; then
   echo "model count check NOT run: it counts the builders in the artifact's lib/models"
   shelfunrun=1
 elif [ ! -d "$src/lib/models" ]; then
@@ -593,6 +621,7 @@ if [ "${shelffail:-0}" = "1" ]; then exit 1; fi
 if [ "${wasmfail:-0}" = "1" ]; then exit 1; fi
 if [ "${docfail:-0}" = "1" ]; then exit 1; fi
 if [ "${exfail:-0}" = "1" ]; then exit 1; fi
+if [ "${srcreportfail:-0}" = "1" ]; then exit 1; fi
 if [ "${countunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${runnerunrun:-0}" = "1" ]; then exit 2; fi
 if [ "${shelfunrun:-0}" = "1" ]; then exit 2; fi

@@ -169,5 +169,14 @@ rm -rf "$TMP"
 echo '== the Windows setup against the archive it claims'
 sh scripts/check-setup-payload.sh
 
+echo '== the source report CI reads instead of the tree'
+# The doc check, the built-in count against the compiler and the model count all need the
+# release tree, and CI has none: the archive is committed encrypted because this repo is
+# public. So the three are written down here, from the same unpacked release this gate just
+# checked, and CI verifies the record: that it exists, names this release, describes the
+# archive the release record names, and says every check passed. A report that records a
+# failure fails the build - it is a record of a run, not a claim that the run went well.
+node scripts/make-source-report.mjs --tree "$DIR" --archive "$ARCHIVE"
+
 [ -z "$ARCHIVE_TMP" ] || rm -rf "$ARCHIVE_TMP"
 echo 'prepublish: all checks passed, including the ones that need the release tree'

@@ -640,6 +640,27 @@ checker against it: exit 1 with a `DIFFERS` line naming the runner's version, ex
 exits before it measures looks like evidence while producing none; this one is run, and run against
 something that should make it fail.
 
+## The three checks that need the release tree are written down (20 December 2026)
+
+The doc check, the built-in count against the compiler and the model count compare the pages with
+the release's own tree. CI has no tree, because the archive is committed encrypted and its key is a
+vault tap, so for two days those three checks did not run and the guard said so by exiting 2 - a
+permanent red that nobody read. Worse, when they were finally run by hand against the real 1.3.99
+tree all three were red: SPEC.md names `floats_new` and the pages do not, the compiler's probe accepts
+157 calls while its own tables name 146, and the artifact's `lib/models` has no `variants.txt`.
+
+So the comparison moved to where the tree is. `scripts/make-source-report.mjs` runs at prepublish on
+the unpacked release and writes `source-report.json`: the version, the archive's name, bytes and
+sha256, the time, and one line per check marked pass, fail or cannot-run with the sentence that says
+why. It records what happened rather than claiming a pass. `scripts/check-source-report.mjs` is what
+CI reads: the report must exist, name the version in `site-version.txt`, describe the archive
+`source-archive.txt` records for that version, and say every check passed. Missing, stale, mismatched
+or a failed check is exit 1; only an unreadable file is exit 2. `scripts/prove-source-report.sh` proves
+it: a truthful report passes, and a report for 1.3.98, a report with a wrong sha256, a missing report
+and a report whose model check failed all fail, each with its own line.
+
+`source-archive.txt` is a record, not a served file: the source is still not distributed.
+
 ## The CI state is read every day (20 December 2026)
 
 The claims workflow went red at 08:29 on 19 December 2026, on the commit that moved the site to
