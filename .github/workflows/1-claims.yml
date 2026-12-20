@@ -41,7 +41,9 @@ jobs:
         # names the one cause that is not a defect in a page: no encrypted archive for
         # the release, so the tree checks compared nothing and the guard said so by
         # exiting 2 instead of passing.
-        if: steps.guard.outcome == 'failure'
+        # failure() is not optional here: an if without a status function inherits
+        # success(), which is why this step was skipped on the run that proved it.
+        if: failure() && steps.guard.outcome == 'failure'
         run: |
           v=$(cat site-version.txt)
           {
