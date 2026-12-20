@@ -14,14 +14,45 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: wabt, so the wasm instantiate check can run
+        # That check needs wabt, and it used to come from the release tree's node_modules,
+        # which exists only when the encrypted archive decrypts. So it reported "cannot
+        # run" on every CI run for a reason that has nothing to do with the archive. wabt
+        # is a public npm package and needs no key from anyone: install it here.
+        run: npm install --no-save --no-package-lock wabt
       - name: version guard
+        id: guard
         # The archive these checks read is committed encrypted at .github/private/,
         # because the site stopped serving it on 12 December 2026 and this repo is
         # public. Without the secret the tree checks cannot run and the guard exits 2,
         # which is not a pass.
         env:
           AVELRIK_ARCHIVE_KEY: ${{ secrets.AVELRIK_ARCHIVE_KEY }}
-        run: sh check-version.sh
+          AVELRIK_WABT: ${{ github.workspace }}/node_modules/wabt
+        run: |
+          set +e
+          sh check-version.sh 2>&1 | tee "$RUNNER_TEMP/guard.log"
+          code=${PIPESTATUS[0]}
+          echo "$code" > "$RUNNER_TEMP/guard.code"
+          exit $code
+      - name: say why the guard did not pass
+        # A red step whose reason is 400 lines into a log nobody opens is a red step
+        # nobody reads. This puts the guard's own last lines in the run summary, and
+        # names the one cause that is not a defect in a page: no encrypted archive for
+        # the release, so the tree checks compared nothing and the guard said so by
+        # exiting 2 instead of passing.
+        if: steps.guard.outcome == 'failure'
+        run: |
+          v=$(cat site-version.txt)
+          {
+            echo "### claims: the version guard did not pass (exit $(cat "$RUNNER_TEMP/guard.code" 2>/dev/null || echo unknown))"
+            echo '```'
+            tail -25 "$RUNNER_TEMP/guard.log" 2>/dev/null || echo "(no output was captured)"
+            echo '```'
+            if [ ! -f ".github/private/avelrik-$v.tar.gz.enc" ]; then
+              echo "**No encrypted archive for $v.** \`.github/private/avelrik-$v.tar.gz.enc\` does not exist, so the doc, built-in-count and model checks compared nothing. The guard exits 2 rather than passing, by design. Those checks need the release tree: it is committed encrypted because this repo is public, and the key is the \`AVELRIK_ARCHIVE_KEY\` secret."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: claims guard
         run: node scripts/check-claims.mjs
       - name: the Windows version against the run that produced the setup
