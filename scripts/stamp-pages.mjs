@@ -267,26 +267,73 @@ function benchmarksLoses() {
   const byC = need.slice().sort((a, b) => rows[a].checked / rows[a].c - rows[b].checked / rows[b].c);
   const byJs = need.slice().sort((a, b) => rows[a].js / rows[a].handjs - rows[b].js / rows[b].handjs);
   const li = [];
-  li.push('<li><b>It is behind C on every program in the table.</b> ' +
+  // Every headline in this list is a claim about the figures printed beside it, so each one
+  // is derived from the same rows instead of being fixed prose. The 1.3.99 run came back with
+  // collatz at 0.97 times C and with --unsafe making no difference to matmul, and the old
+  // template would have printed "behind C on every program" and "bounds checks cost real
+  // time" directly above figures saying otherwise. The run decides which sentence is true.
+  const behindC = need.filter((p) => rows[p].checked > rows[p].c);
+  const levelC = need.filter((p) => rows[p].checked <= rows[p].c);
+  const headC = behindC.length === need.length
+    ? '<b>It is behind C on every program in the table.</b> '
+    : levelC.length === need.length
+      ? '<b>It is not behind C on any program in the table.</b> '
+      : '<b>It is behind C on ' + ['no', 'one', 'two', 'three', 'four', 'five'][behindC.length] + ' of the five programs in the table.</b> ';
+  li.push('<li>' + headC +
     byC.map((p) => `${r(rows[p].checked, rows[p].c)} times C on ${label[p]}`).join(', ') +
-    '. The closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.</li>');
-  li.push('<li><b>Bounds checks cost real time on array-heavy code.</b> matmul is ' +
-    `${r(rows.matmul.checked, rows.matmul.c)} times C on the checked build ` +
-    `(${rows.matmul.checked.toFixed(3)} against ${rows.matmul.c.toFixed(3)}) and ` +
-    `${r(rows.matmul.unsafe, rows.matmul.c)} with <code>--unsafe</code> (${rows.matmul.unsafe.toFixed(3)}), ` +
-    'so part of that gap is the check and part is the emitted code. sieve is ' +
-    `${r(rows.sieve.checked, rows.sieve.c)} times on the checked build ` +
-    `(${rows.sieve.checked.toFixed(3)} against ${rows.sieve.c.toFixed(3)}) and ` +
-    `${r(rows.sieve.unsafe, rows.sieve.c)} with <code>--unsafe</code> (${rows.sieve.unsafe.toFixed(3)}), ` +
-    'because it is not index-heavy.</li>');
-  li.push('<li><b>Recursion is the worst case here.</b> fib is ' +
-    `${r(rows.fib.checked, rows.fib.c)} times C, and the collector is not the reason: the ` +
-    'collector table further down puts it within about two percent on these programs.</li>');
-  li.push('<li><b>The JS backend is behind hand-written JS on every program in the table.</b> ' +
+    '. The closest rows are within the noise of a single run pair, and the page does not read them as a tie it won.' +
+    (levelC.length
+      ? ' ' + levelC.map((p) => `${label[p]} at ` +
+          `${rows[p].checked.toFixed(3)} against ${rows[p].c.toFixed(3)} s is ` +
+          `${Math.abs(Math.round((rows[p].checked / rows[p].c - 1) * 100))} per cent, and this page reads it as level ` +
+          'with C rather than as a win.').join(' ')
+      : '') +
+    '</li>');
+  // The bounds-check bullet, derived the same way: the check costs what the run says it costs
+  // on the program it is measured on, and a program where --unsafe changed nothing says so.
+  const BOUNDS = ['matmul', 'sieve'];
+  const delta = (p) => rows[p].checked - rows[p].unsafe;   // seconds the check costs on p
+  const costs = (p) => delta(p) > 0.0005;
+  const bounds = (p) => `${label[p]} is ${r(rows[p].checked, rows[p].c)} times C on the checked build ` +
+    `(${rows[p].checked.toFixed(3)} against ${rows[p].c.toFixed(3)}) and ` +
+    `${r(rows[p].unsafe, rows[p].c)} with <code>--unsafe</code> (${rows[p].unsafe.toFixed(3)})` +
+    (costs(p)
+      ? `, so the check itself costs ${delta(p).toFixed(3)} s there and part of that gap is the check`
+      : delta(p) < -0.0005
+        ? ', which is slower than the checked build, and this page does not read that as a saving'
+        : ', the same time to the millisecond, so the check cost nothing measurable there');
+  const costly = BOUNDS.filter(costs);
+  const headBounds = costly.length === 0
+    ? '<b>Bounds checks cost nothing measurable in this run.</b> '
+    : costly.length === BOUNDS.length
+      ? '<b>Bounds checks cost real time on array-heavy code.</b> '
+      : '<b>Bounds checks cost real time on one array-heavy program and nothing measurable on the other in this run.</b> ';
+  li.push('<li>' + headBounds + bounds('matmul') + ', and ' + bounds('sieve') +
+    (costs('matmul') && costs('sieve') ? ', because sieve is not index-heavy' : '') + '.</li>');
+  // "Recursion is the worst case" is a claim about which row is largest, so it is only
+  // printed when fib is that row.
+  const worst = byC[byC.length - 1];
+  li.push(worst === 'fib'
+    ? '<li><b>Recursion is the worst case here.</b> fib is ' +
+      `${r(rows.fib.checked, rows.fib.c)} times C, and the collector is not the reason: the ` +
+      'collector table further down puts it within about two percent on these programs.</li>'
+    : `<li><b>The worst case here is ${label[worst]}</b>, at ${r(rows[worst].checked, rows[worst].c)} times C. ` +
+      `fib is ${r(rows.fib.checked, rows.fib.c)} times C, and the collector is not the reason for that: the ` +
+      'collector table further down puts it within about two percent on these programs.</li>');
+  // Same for the JS comparison: behind on every program is printed only when it is.
+  const behindJs = need.filter((p) => rows[p].js > rows[p].handjs);
+  const headJs = behindJs.length === need.length
+    ? '<b>The JS backend is behind hand-written JS on every program in the table.</b> '
+    : behindJs.length === 0
+      ? '<b>The JS backend is not behind hand-written JS on any program in the table.</b> '
+      : '<b>The JS backend is behind hand-written JS on ' + ['no', 'one', 'two', 'three', 'four', 'five'][behindJs.length] + ' of the five programs in the table.</b> ';
+  const widest = byJs[byJs.length - 1];
+  li.push('<li>' + headJs +
     byJs.map((p) => `${label[p]} ${r(rows[p].js, rows[p].handjs)} times hand-written JS ` +
       `(${rows[p].js.toFixed(3)} against ${rows[p].handjs.toFixed(3)})`).join(', ') +
-    '. The sieve is the widest gap because it uses a plain array of booleans where the ' +
-    'hand-written version uses a typed array.</li>');
+    (widest === 'sieve'
+      ? '. The sieve is the widest gap because it uses a plain array of booleans where the hand-written version uses a typed array.</li>'
+      : `. The widest gap is ${label[widest]}, at ${r(rows[widest].js, rows[widest].handjs)} times hand-written JS.</li>`));
   // A row whose Python run was skipped has no number, and the page must not invent
   // one: the sentence is built only from the rows that were measured, and the ones
   // that were skipped are named as skipped in the same sentence.
