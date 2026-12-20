@@ -62,6 +62,18 @@ for f in *.html docs/*.html 3d/*.html; do
     bad=1
   done
 done
+# A page that names no version at all is the other way this goes stale. The home page still
+# said 1.3.37 while the download had moved to 1.3.99 and nothing failed, because nothing
+# required a page to name the release it describes. Three files are exempt, each for a
+# reason: the search-engine verification file, whose content is its identity and must not
+# change, and two interactive pages that run the runner rather than describe a release.
+for f in *.html docs/*.html 3d/*.html; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    googled35e34a10a4e2d55.html|lab.html|play.html) continue ;;
+  esac
+  grep -q "$v" "$f" || { echo "$f names no version, and a page that describes this release has to name $v"; bad=1; }
+done
 if [ "$bad" = "1" ]; then echo "version drift found; expected $v"; exit 1; fi
 echo "every page carries $v"
 
@@ -176,7 +188,7 @@ else
   page_b=$(echo "$page" | grep -o ', [0-9]* bytes' | grep -o '[0-9]*')
   frc=0; get "https://avelrik.github.io/download/$arc?cb=$(date +%s)" "$tmp/$arc" || frc=$?
   if [ "$frc" != "0" ]; then
-    echo "source checks NOT run: the site did not hand back $arc (curl exit $frc), so there is no tree to read"
+    echo "no tree here: the site did not hand back $arc (curl exit $frc). The three checks that need one are covered by source-report.json, verified below"
   elif [ -z "$page_s" ]; then
     echo "source checks NOT run: download.html does not state a size and SHA-256 for $arc in one sentence, so the served bytes cannot be tied to the page"
   elif [ "$(sum "$tmp/$arc")" != "$page_s" ] || [ "$(size "$tmp/$arc")" != "$page_b" ]; then

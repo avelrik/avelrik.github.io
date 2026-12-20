@@ -640,6 +640,19 @@ checker against it: exit 1 with a `DIFFERS` line naming the runner's version, ex
 exits before it measures looks like evidence while producing none; this one is run, and run against
 something that should make it fail.
 
+## A page that names no version is a page that can go stale quietly (20 December 2026)
+
+The version lives in one place, `site-version.txt`, and `scripts/stamp-pages.mjs` writes it into the
+pages; `check-version.sh` already failed a page that named a version the release does not carry, unless
+the sentence around it said the number was measured or was history. What it did not catch was a page
+that names no version at all, which is how the home page still said 1.3.37 while the download had moved
+on. The guard now requires every page to name the release at least once. Three files are exempt, each
+for a reason written beside it: the search-engine verification file, whose content is its identity, and
+`lab.html` and `play.html`, which run the runner rather than describe a release.
+
+Proved by deleting the version from a copy of `install.html` and running the guard: "install.html names
+no version, and a page that describes this release has to name 1.3.99", exit 1.
+
 ## The model shelf counts what the release ships, and says what it cannot (20 December 2026)
 
 `gen-shelf.mjs` read `lib/models/families.txt` and `lib/models/variants.txt` and exited on the missing

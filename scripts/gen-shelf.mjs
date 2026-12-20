@@ -249,4 +249,4 @@ fs.writeFileSync(path.join(root, 'models-facts.json'), JSON.stringify(facts, nul
 fs.writeFileSync(path.join(root, 'shelf.html'), shelfPage());
 console.log('shelf.html written: ' + famRows + ' builders, ' +
   (variantsKnown ? totalModels + ' shapes, ' + totalVariants + ' declared variants, ' : 'shape and variant counts unknown, ') +
-  fams.length + ' families');
+  famPhrase);
