@@ -56,15 +56,22 @@ const checkOnly = process.argv.includes('--check');
 const verifySource = process.argv.includes('--verify-source');
 const srcDir = process.argv.slice(2).find((a) => !a.startsWith('-'));
 
+// Every exported table in the release's src/compiler.js. BUFFER and STDIO were
+// missing from this list, so the measurement counted 146 names while the release's own
+// probe accepted 157: the eleven byte-buffer and stdio calls were in the compiler, in the
+// probe and in SPEC.md, and invisible to this generator. The probe is the authority, and
+// the tables it reads are these seven.
 const TARGETS = [
   ['canvas', ['WEB']],
   ['window', ['GUI_ONLY']],
   ['files', ['DOWNLOAD', 'NATIVE_FS']],
   ['media', ['MEDIA']],
   ['ai', ['AI']],
+  ['bytes', ['BUFFER']],
+  ['stdio', ['STDIO']],
 ];
 const NOT_A_BUILTIN = ['match']; // a case label in the typing switch, but the match expression
-const SECTIONS = ['core', 'canvas', 'window', 'files', 'media', 'ai'];
+const SECTIONS = ['core', 'canvas', 'window', 'files', 'media', 'ai', 'bytes', 'stdio'];
 
 function reserved(dir) {
   const file = path.join(dir, 'docs', 'reserved-names.txt');
@@ -78,10 +85,15 @@ function reserved(dir) {
   const all = [...kw, ...bi, ...lib];
   const seen = new Map();
   for (const n of all) seen.set(n, (seen.get(n) || 0) + 1);
+  // The library list is not a list of hand-written helpers: in 1.3.99, 22,332 of its
+  // 23,062 names are the generated model operations, which is why the count is stated
+  // with that fact beside it rather than on its own.
+  const generated = lib.filter((n) => /^g_/.test(n)).length;
   return {
     keywords: kw.length,
     builtins: bi.length,
     library: lib.length,
+    generated,
     entries: all.length,
     distinct: seen.size,
     duplicates: [...seen].filter(([, c2]) => c2 > 1).map(([n]) => n).sort(),
@@ -160,7 +172,7 @@ function measure(dir) {
     source: 'avelrik-' + pkg.version + ' src/compiler.js',
     release: pkg.version,
     measured_at: new Date().toISOString().slice(0, 10),
-    measured_from: 'the switch that types a call and the WEB, GUI_ONLY, DOWNLOAD, NATIVE_FS, MEDIA and AI tables; the release\'s own scripts/builtin-probe.js for the keyword and built-in classes (a name is a built-in only if a call to it compiles, a keyword only if a definition of it is refused); docs/reserved-names.txt for the library functions and the distinct count',
+    measured_from: 'the switch that types a call and the WEB, GUI_ONLY, DOWNLOAD, NATIVE_FS, MEDIA, AI, BUFFER and STDIO tables; the release\'s own scripts/builtin-probe.js for the keyword and built-in classes (a name is a built-in only if a call to it compiles, a keyword only if a definition of it is refused); docs/reserved-names.txt for the library functions and the distinct count',
     names: all.size,
     rows,
     core: core.length,
@@ -169,6 +181,8 @@ function measure(dir) {
     files: per.files,
     media: per.media,
     ai: per.ai,
+    bytes: per.bytes,
+    stdio: per.stdio,
     shared,
     keywords: p.keywords,
     targets,
@@ -176,7 +190,7 @@ function measure(dir) {
     modules,
     module_count: modules.length,
     arity: Object.fromEntries(p.builtins),
-    sections: { core, canvas: tables.WEB, window: tables.GUI_ONLY, files: [...tables.DOWNLOAD, ...tables.NATIVE_FS], media: tables.MEDIA, ai: tables.AI },
+    sections: { core, canvas: tables.WEB, window: tables.GUI_ONLY, files: [...tables.DOWNLOAD, ...tables.NATIVE_FS], media: tables.MEDIA, ai: tables.AI, bytes: tables.BUFFER, stdio: tables.STDIO },
     reserved: res,
   };
 }
@@ -266,7 +280,8 @@ const prettyDate = (iso) => {
 
 const fmtTargets = (f) =>
   'Per target: ' + f.core + ' in the core, on every target, +' + f.canvas + ' for the browser canvas, +' + f.window +
-  ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls.';
+  ' for the native window, +' + f.files + ' for native files, +' + f.media + ' for media, +' + f.ai + ' for AI calls, +' +
+  f.bytes + ' for byte buffers and +' + f.stdio + ' for standard input and output.';
 
 // The one paragraph in for-ai.txt that carries these counts is hard-wrapped at 95
 // columns like the rest of the file, so the generated sentence is wrapped here
@@ -287,7 +302,28 @@ const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 const numWord = (n) => NUM_WORDS[n] || String(n);
 const listTargets = (t) => t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1];
 const listBackticked = (m) => m.slice(0, -1).map((x) => '`' + x + '`').join(', ') + ' and `' + m[m.length - 1] + '`';
-const listUse = (m) => m.slice(0, -1).map((x) => '`use ' + x + '`').join(', ') + ' and `use ' + m[m.length - 1] + '`';
+// 43 module names in a sentence is not a sentence a person reads. The seven the site has
+// always named stay named, the rest are counted, and every one of them is in the table on
+// docs/builtins.html, which the sentence points at.
+const NAMED_MODULES = ['film', 'model', 'nativefile', 'palette', 'shape', 'sky', 'str'];
+// What the modules the site has always named are for. A module nobody has described here
+// gets an empty cell rather than a guessed sentence: the table is a list of what the
+// release ships, and an invented description is worse than a blank one.
+const MODULE_NOTES = {
+  film: 'video and image work through ffmpeg',
+  model: 'the model catalog',
+  nativefile: 'native file access for a program that writes files',
+  palette: 'the colours a scanned mesh already carries, turned into a part',
+  shape: 'geometry a program can build and transform',
+  sky: 'the sky and lighting the renderer uses',
+  str: 'string helpers: find, split, join, trim, case, pad, replace',
+};
+const listUse = (m) => {
+  const named = NAMED_MODULES.filter((x) => m.includes(x));
+  const rest = m.length - named.length;
+  const list = named.slice(0, -1).map((x) => '`use ' + x + '`').join(', ') + ' and `use ' + named[named.length - 1] + '`';
+  return rest > 0 ? list + ', and ' + rest + ' more' : list;
+};
 
 // The version llms-full.txt says it is a snapshot of, read from its own first line.
 const snapshotVersion = (() => {
@@ -304,8 +340,10 @@ const PAGES = [
   ['index.html', /(\d+) built-in names, with signatures/,
     (f) => f.names + ' built-in names, with signatures', 'the home page count'],
   ['llms.txt', /all \d+ built-in names/, (f) => 'all ' + f.names + ' built-in names', 'the llms.txt count'],
-  ['docs/builtins.html',
-    /Per target: \d+ in the core, on every target, \+\d+ for the browser canvas, \+\d+ for the native window, \+\d+ for native files, \+\d+ for media, \+\d+ for AI calls\./,
+  // The sentence is rebuilt whole, so its pattern only has to find its start: it grew two
+  // groups when BUFFER and STDIO were measured, and a pattern listing every group would
+  // have gone stale on the same commit that made it right.
+  ['docs/builtins.html', /Per target: \d+ in the core[^<]*\./,
     fmtTargets, 'the builtins per-target breakdown'],
   ['docs/builtins.html', /Measured on \d+\.\d+\.\d+, not parsed: the release's own probe was run on \d+ \w+ \d+ and this is what it printed\./,
     (f) => 'Measured on ' + f.release + ", not parsed: the release's own probe was run on " + prettyDate(f.measured_at) + ' and this is what it printed.',
@@ -313,7 +351,8 @@ const PAGES = [
   ['docs/builtins.html',
     /gives \d+ keywords, \d+ built-ins, \d+ library functions[^.]*\./,
     (f) => 'gives ' + f.reserved.keywords + ' keywords, ' + f.reserved.builtins + ' built-ins, ' + f.reserved.library +
-      ' library functions: ' + f.reserved.entries + ' reserved entries, ' + f.reserved.distinct + ' distinct names' +
+      ' library functions' + (f.reserved.generated ? ' (' + f.reserved.generated + ' of them generated model operations, named g_*)' : '') +
+      ': ' + f.reserved.entries + ' reserved entries, ' + f.reserved.distinct + ' distinct names' +
       (f.reserved.duplicates.length
         ? ', because ' + f.reserved.duplicates.join(' and ') + (f.reserved.duplicates.length > 1 ? ' are' : ' is') + ' both a built-in and a library function'
         : '') + '.',
@@ -362,7 +401,13 @@ const PAGES = [
     () => '`str` (find, split, join, trim, case, pad, replace) and `palette` (the colours a scanned mesh already carries, turned into a part).',
     'the for-ai.txt module list'],
   ['for-ai.txt', /the \w+ standard modules \(`use [^)]*\)/,
-    (f) => 'the ' + numWord(f.module_count) + ' standard modules (' + listUse(f.modules) + ')', 'the for-ai.txt module count (names)'],
+    (f) => 'the ' + numWord(f.module_count) + ' standard modules (' + listUse(f.modules) + ')',
+    'the for-ai.txt module count (names)'],
+  // The full list, addressable: one row per module, generated, so 43 modules cost a table
+  // rather than a paragraph.
+  ['docs/builtins.html', /(<tbody id="module-rows">)[\s\S]*?(<\/tbody>)/,
+    (f) => '$1' + f.modules.map((m) => '<tr><td class="sig">use ' + m + '</td><td>' + (MODULE_NOTES[m] || '') + '</td></tr>').join('') + '$2',
+    'the module table'],
 ];
 
 let facts;
