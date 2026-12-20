@@ -616,6 +616,29 @@ sentence was a claim about the service in the page's own words, and nothing comp
 service could reword its message and the page would go on quoting the old one. The daily comparison now
 reads the quoted message out of the page and posts `record(4)` to the runner, and fails when the two
 differ. Proved by editing the page's quote and watching it fail.
+**Both numbers in the version sentence, on every page that carries one (20 December 2026).** The front
+page, `examples.html` and `download.html` each tell a visitor which compiler the browser runner is on.
+That sentence has two true forms - "That runner is on 1.X.Y, the same release the setup carries" when
+they agree, "That runner is on 1.X.Y while the setup carries 1.Z.W" when they do not - and the check
+used to match the sentence as a whole, so it could see the words and not the numbers. Now each number
+is compared on each page: the runner's against `/health`, the setup's against `site-version.txt`. Three
+outcomes, kept apart on purpose:
+
+- the page names a version the runner or the setup does not carry: `DIFFERS`, exit 1. The page may be
+  lying to a visitor about which compiler their program runs on.
+- the page stopped making the claim at all: `DIFFERS`, exit 1. A page that no longer says it is a page
+  that no longer gets checked.
+- the page makes the claim in words the check does not know: exit 2, and the line begins **`STALE
+  CHECK, not a failure`**, names the page, and says to update the patterns. The page may be right and
+  the check behind it, and a red run must not be the way that is discovered.
+
+`scripts/prove-limits-check.sh` proves all three by copying this checkout to `/tmp`, tampering the
+sentence on `index.html` in each of the three ways, serving the copy locally and running the real
+checker against it: exit 1 with a `DIFFERS` line naming the runner's version, exit 1 with the
+`carries no sentence` line, and exit 2 with `STALE CHECK`. It also asserts that `download.html` stays
+`MATCHED` in the first case, so the check is shown to point at the page that is wrong. A guard that
+exits before it measures looks like evidence while producing none; this one is run, and run against
+something that should make it fail.
 
 ## The daily limits check says what actually happened (13 December 2026)
 

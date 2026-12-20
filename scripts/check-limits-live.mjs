@@ -108,7 +108,16 @@ ok("the pages served are the pages in this checkout", `${site} matches index.htm
 // words, compared against /health on each page that carries it, so the day the runner moves every
 // page that has to change is named in one line.
 const live = String(health.avelrik || "").split("+")[0];
-const sameRelease = new Set();
+// The sentence comes in two forms, and both are true statements about a different day:
+//   "That runner is on 1.X.Y, the same release the setup carries"  - when they are the same
+//   "That runner is on 1.X.Y while the setup carries 1.Z.W"        - when they are not
+// Both are compared, number by number, against /health and site-version.txt. A third form
+// this check does not know is STALE, not a failure: the page may be right and the check
+// behind it, and the two must not look the same in the log.
+const SAME = /That runner is on (1\.\d+\.\d+), the same release the setup carries/;
+const GAP = /That runner is on (1\.\d+\.\d+) (?:while|and) the setup carries (1\.\d+\.\d+)/;
+const claims = [];
+const stale = [];
 for (const page of ["/", "/examples.html", "/download.html"]) {
   let text = "";
   try {
@@ -117,23 +126,22 @@ for (const page of ["/", "/examples.html", "/download.html"]) {
     console.error(`check-limits-live: cannot read ${site}${page} to compare the runner version it names: ${e.message}`);
     process.exit(2);
   }
-  const named = (text.match(/That runner is on (1\.\d+\.\d+)/) || [])[1];
-  if (!named) {
-    console.error(`check-limits-live: ${page} no longer says which version the browser runner is on, so this check cannot run`);
-    process.exit(2);
+  const same = SAME.exec(text);
+  const gap = GAP.exec(text);
+  if (same) {
+    claims.push({ page, runner: same[1], setup: same[1], same: true });
+  } else if (gap) {
+    claims.push({ page, runner: gap[1], setup: gap[2], same: false });
+  } else if (/That runner is on/.test(text)) {
+    // the page still makes the claim, in words this check does not know
+    stale.push(page);
+  } else {
+    bad(`${page} says which version the browser runner is on`,
+      `the page carries no sentence saying which compiler a visitor's program runs on: that claim is what this check exists to compare`);
   }
-  named === live
-    ? ok(`${page} names the runner's version`, `the page says ${named}, /health says ${live}`)
-    : bad(`${page} names the runner's version`, `the page says ${named}, /health says ${live}: update ${page}, or the runner if it is the one behind`);
-  const claimsSame = /That runner is on 1\.\d+\.\d+, the same release the setup carries/.test(text);
-  if (claimsSame) sameRelease.add(page);
 }
 
-// The sentence on those pages also says the runner and the setup are the same release. That half is a
-// claim about site-version.txt, not about /health, so it needs its own comparison: on 14 December the
-// runner was moved to 1.3.54 and both pages still called it 1.3.37, and nothing compared the setup's
-// release with the runner's. When this fails, the words on the page are the thing to change: name the
-// gap, do not delete it.
+// site-version.txt is the other half of the claim: what the setup carries.
 let setupVersion = "";
 try {
   setupVersion = (await (await fetch(`${site}/site-version.txt`, { signal: AbortSignal.timeout(20000) })).text()).trim();
@@ -145,13 +153,33 @@ if (!setupVersion) {
   console.error(`check-limits-live: ${site}/site-version.txt is empty, so the setup-versus-runner sentence cannot be checked`);
   process.exit(2);
 }
-for (const page of sameRelease) {
-  setupVersion === live
-    ? ok(`${page} says the runner and the setup are the same release`, `setup ${setupVersion}, /health ${live}`)
-    : bad(`${page} says the runner and the setup are the same release`, `the setup carries ${setupVersion}, the runner is on ${live}: rewrite that sentence on ${page} to name the gap`);
+
+for (const c of claims) {
+  c.runner === live
+    ? ok(`${c.page} names the runner's version`, `the page says ${c.runner}, /health says ${live}`)
+    : bad(`${c.page} names the runner's version`, `the page says ${c.runner}, /health says ${live}: the page is behind the runner, or the runner moved and the page did not`);
+  c.setup === setupVersion
+    ? ok(`${c.page} names the setup's version`, `the page says ${c.setup}, site-version.txt says ${setupVersion}`)
+    : bad(`${c.page} names the setup's version`, `the page says ${c.setup}, site-version.txt says ${setupVersion}: the release moved and the sentence did not`);
+  if (c.same && live !== setupVersion) {
+    bad(`${c.page} says the runner and the setup are the same release`,
+      `the setup carries ${setupVersion}, the runner is on ${live}: rewrite that sentence to name the gap`);
+  }
+  if (!c.same && live === setupVersion) {
+    bad(`${c.page} names a gap that is not there`,
+      `the page says the runner is on ${c.runner} while the setup carries ${c.setup}, and both are ${live}: rewrite that sentence`);
+  }
 }
-if (sameRelease.size === 0) {
-  console.error("check-limits-live: no page says the runner and the setup are the same release, so that comparison cannot run");
+
+if (stale.length) {
+  console.error(
+    `check-limits-live: STALE CHECK, not a failure: ${stale.join(", ")} carries a runner-version sentence in words this check does not know, ` +
+    "so it cannot compare the numbers in it. Update the SAME and GAP patterns in scripts/check-limits-live.mjs. Nothing here says the page is wrong."
+  );
+  process.exit(2);
+}
+if (claims.length === 0) {
+  console.error("check-limits-live: no page carries a runner-version sentence in either known form, so the runner-versus-setup comparison cannot run");
   process.exit(2);
 }
 
