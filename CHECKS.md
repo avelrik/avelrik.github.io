@@ -640,6 +640,27 @@ checker against it: exit 1 with a `DIFFERS` line naming the runner's version, ex
 exits before it measures looks like evidence while producing none; this one is run, and run against
 something that should make it fail.
 
+## The CI state is read every day (20 December 2026)
+
+The claims workflow went red at 08:29 on 19 December 2026, on the commit that moved the site to
+1.3.99, and stayed red through eight more pushes. The failure was real and the guard was right: the
+`version guard` step exited 2 because `.github/private/` has no encrypted archive for 1.3.99, so the
+source checks could not run, and this script's own rule is that a check which cannot run is not a pass.
+The check was not wrong. Nobody read it, and a red run that nobody reads is worth the same as no run.
+
+Two things changed. `scripts/ci-status.mjs` reads the public API for the head of main and prints one
+line naming each watched workflow and, when one is red, the step that failed - a check that lost a
+comparison and a check that never got to compare look different in that line, which is the same
+distinction the limits check keeps. The daily 08:30 check runs it beside `check-limits-live.mjs` and
+appends the line to `ci-watch.log`, so the state is a history and a change is reported rather than
+waited for. The script's own first run was against a red workflow and named the step, which is the
+only proof of a reader that matters.
+
+The underlying gap is not closed by reading it: closing it needs `.github/private/avelrik-1.3.99.tar.gz.enc`,
+produced with the key in the vault item `avelrik archive key`, which the vault will not hand to this
+sandbox until the user allows it. Until then the claims workflow is red for a known reason, and that
+reason is written here and in `ci-watch.log` rather than rediscovered each morning.
+
 ## The daily limits check says what actually happened (13 December 2026)
 
 The limits-live workflow ran red for a day on a failure it had mislabelled. The check exited 2 - it
