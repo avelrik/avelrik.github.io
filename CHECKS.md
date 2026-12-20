@@ -640,6 +640,25 @@ checker against it: exit 1 with a `DIFFERS` line naming the runner's version, ex
 exits before it measures looks like evidence while producing none; this one is run, and run against
 something that should make it fail.
 
+## Two checks, one pair, and a hand list that can no longer drift (20 December 2026)
+
+The built-in count is checked twice on purpose, and the pair is what would have caught this morning's
+defect. `gen-builtins.mjs --verify-source` checks the pages against the compiler: it measures the
+release's own tables and the probe and fails when the pages disagree. `check-version.sh`'s stale-page
+rule checks that a page is not telling its readers it is out of date: a page that names no version, or
+names one the release does not carry without saying the number was measured or is history, fails the
+build. One catches a page that is wrong about the language; the other catches a page that is wrong
+about itself. `docs/builtins.html` was both - "Measured on 1.3.83" over a 1.3.99 site - and neither
+check existed in a form that could see it.
+
+The eight tables in `TARGETS` are a hand list, because the compiler lives in another repository and
+cannot be imported here. So the generator asks the release's own `scripts/check-builtin-closure.js`
+what the compiler dispatches on and compares the two: a table the compiler reads and the list does not
+fails the build with its name, and so does a count that disagrees. Proved by deleting STDIO from
+TARGETS: "the release dispatches on tables this generator does not read: STDIO is in the compiler and
+not in TARGETS - the built-in count would be wrong, so nothing is written". If a future release carries
+no closure check, the generator says the comparison could not be made rather than passing quietly.
+
 ## A page that names no version is a page that can go stale quietly (20 December 2026)
 
 The version lives in one place, `site-version.txt`, and `scripts/stamp-pages.mjs` writes it into the

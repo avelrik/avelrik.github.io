@@ -44,6 +44,7 @@
 // section and names in total - not a sentence. A check that matches a sentence
 // breaks the day someone rewrites the sentence, and then it is a check people
 // switch off; a check that counts rows cannot go stale without saying so.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -100,6 +101,41 @@ function reserved(dir) {
   };
 }
 
+// The eight tables in TARGETS are a hand list in this repo, and the compiler cannot be
+// imported from here: the site and the language are separate repositories. So the release's
+// own closure check is asked what it dispatches on, and the two are compared. That check
+// prints which tables the compiler calls names from; a ninth table in a future release
+// appears in that line, disagrees with this list, and fails the build here instead of
+// costing a version two releases later - which is how BUFFER and STDIO went missing.
+function closureAgainstTables(dir, allSize) {
+  const script = path.join(dir, 'scripts', 'check-builtin-closure.js');
+  if (!fs.existsSync(script)) return { ran: false, why: 'the release carries no scripts/check-builtin-closure.js' };
+  let out = '';
+  try {
+    out = execFileSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    return { ran: false, why: 'the closure check exited ' + (e.status ?? 'non-zero') + ': ' + String(e.stdout || e.stderr || '').split('\n').filter(Boolean).slice(-1)[0] };
+  }
+  const m = /the compiler calls them: (\d+) \(([^)]+?) tables plus case labels\)/.exec(out);
+  if (!m) return { ran: false, why: 'the closure check did not print the table list this compares against' };
+  const named = m[2].split('/').map((x) => x.trim()).filter(Boolean);
+  const mine = new Set(TARGETS.flatMap(([, names]) => names));
+  const theirs = new Set(named);
+  const missing = [...theirs].filter((t) => !mine.has(t)).sort();
+  const extra = [...mine].filter((t) => !theirs.has(t)).sort();
+  if (missing.length || extra.length) {
+    throw new Error('the release dispatches on tables this generator does not read' +
+      (missing.length ? ': ' + missing.join(', ') + ' is in the compiler and not in TARGETS' : '') +
+      (extra.length ? (missing.length ? '; ' : ': ') + extra.join(', ') + ' is in TARGETS and not in the compiler' : '') +
+      ' - the built-in count would be wrong, so nothing is written');
+  }
+  if (Number(m[1]) !== allSize) {
+    throw new Error('the closure check says the compiler calls ' + m[1] + ' names and these tables name ' + allSize +
+      '; one of the two is wrong and this cannot guess which');
+  }
+  return { ran: true, tables: named, count: Number(m[1]) };
+}
+
 function measure(dir) {
   const file = path.join(dir, 'src', 'compiler.js');
   const src = fs.readFileSync(file, 'utf8');
@@ -133,6 +169,9 @@ function measure(dir) {
 
   const rows = core.length + Object.values(per).reduce((a, b) => a + b, 0);
   const shared = rows - all.size;
+
+  const closure = closureAgainstTables(dir, all.size);
+  if (!closure.ran) console.log('gen-builtins: the closure check could not be compared: ' + closure.why);
 
   // the release's own probe: compiles a call to every candidate, and a definition
   // of every candidate, so neither class is read off a list
